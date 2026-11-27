@@ -1486,7 +1486,11 @@ export function MeetingRoom({
                   <select
                     id="stt-lang-select"
                     value={speechLanguage}
-                    disabled={busy || sttModel === SEA_LIVE_MODEL}
+                    disabled={
+                      busy ||
+                      (sttProvider === 'server' &&
+                        (sttModel === SEA_LIVE_MODEL || sttModel === MING_LIVE_MODEL))
+                    }
                     onChange={event =>
                       setSpeechLanguage(event.target.value as 'id-ID' | 'en-US')
                     }

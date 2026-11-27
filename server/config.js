@@ -5,6 +5,7 @@ import { MING_LIVE_MODEL } from './mingLiveConfig.js';
 
 export const PYANNOTE_JSWOOK = 'pyannote-jswook';
 export const QWEN_STT_MODEL = 'qwen3-asr-0.6b';
+export const SEA_BATCH_MODEL = 'sea';
 export const QWEN_GGUF_MODEL = 'qwen3-asr-0.6b-gguf-q8';
 export function availableSttModels(config) {
   const models = config.sttModels?.length ? config.sttModels : (config.sttModel ? [config.sttModel] : []);
@@ -66,6 +67,8 @@ export function loadConfig(env = process.env) {
     recordingSttUrl: env.RECORDING_STT_URL || '',
     recordingSttModel: env.RECORDING_STT_MODEL || env.STT_MODEL || '',
     recordingSttKey: env.RECORDING_STT_API_KEY || env.STT_API_KEY || '',
+    seaBatchSttUrl: env.SEA_BATCH_STT_URL || '',
+    seaBatchSttKey: env.SEA_BATCH_API_KEY || '',
     recordingPyannoteUrl: env.RECORDING_PYANNOTE_URL || '',
     recordingPyannoteKey: '',
     recordingDiarization: env.RECORDING_DIARIZATION === 'true',
@@ -165,6 +168,14 @@ export function loadConfig(env = process.env) {
   if (!Number.isInteger(config.recordingPollMs) || config.recordingPollMs < 1000 || config.recordingPollMs > 60000) throw new Error('RECORDING_POLL_MS must be 1000–60000 milliseconds');
   if (!Number.isInteger(config.recordingMaxProcessMin) || config.recordingMaxProcessMin < 1 || config.recordingMaxProcessMin > 1440) throw new Error('RECORDING_MAX_PROCESS_MIN must be an integer from 1 to 1440');
   if (config.recordingSttUrl && !['http:', 'https:'].includes(new URL(config.recordingSttUrl).protocol)) throw new Error('Invalid recordingSttUrl protocol');
+  if (config.seaBatchSttUrl) {
+    const url = new URL(config.seaBatchSttUrl);
+    if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
+        url.username || url.password || url.search || url.hash || config.seaBatchSttKey.length < 32) {
+      throw new Error('SEA batch requires a local HTTP endpoint and a key of at least 32 characters');
+    }
+    config.recordingSttModels.push(SEA_BATCH_MODEL);
+  }
   config.recordingLlmModels = [...new Set([config.llmModel, ...config.recordingLlmModels])];
   config.recordingSttModels = [...new Set([config.recordingSttModel, ...config.recordingSttModels].filter(Boolean))];
   for (const name of [...config.recordingLlmModels, ...config.recordingSttModels]) {
