@@ -1,9 +1,11 @@
 import multer from 'multer';
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { openAsBlob } from 'node:fs';
-import { lstat, mkdir, open, rename, rm } from 'node:fs/promises';
+import { lstat, mkdir, open, rename, rm, stat } from 'node:fs/promises';
 import { dirname, extname, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { promisify } from 'node:util';
 import { fetchJson, ServiceError, summarize } from './providers.js';
 import { PYANNOTE_JSWOOK, QWEN_GGUF_MODEL, QWEN_STT_MODEL } from './config.js';
 import { getPool } from './db.js';
@@ -58,7 +60,27 @@ async function workerError(response) {
   return new ServiceError(detail ? `Worker STT: ${detail}` : `Worker STT mengembalikan HTTP ${response.status}`, 502);
 }
 
-export function attachRecordingUploads(app, config, { fetchImpl = fetch } = {}) {
+const execFileAsync = promisify(execFile);
+
+async function defaultExtractAudioFromMp4(sourcePath, outputPath) {
+  await execFileAsync(
+    'ffmpeg',
+    [
+      '-y', '-nostdin', '-v', 'error',
+      '-i', sourcePath,
+      '-vn', '-ac', '1', '-ar', '16000',
+      '-c:a', 'libmp3lame', '-b:a', '64k',
+      outputPath,
+    ],
+    { timeout: 120_000, windowsHide: true }
+  );
+  const info = await stat(outputPath);
+  if (!info.isFile() || info.size <= 0) {
+    throw new Error('Extracted audio file is empty');
+  }
+}
+
+export function attachRecordingUploads(app, config, { fetchImpl = fetch, extractAudio = defaultExtractAudioFromMp4 } = {}) {
   async function recordingCapabilities() {
     const probe = async (base, key) => {
       if (!base) return null;
@@ -200,64 +222,97 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch } = {}) 
       sttModelUsed, diarizerUsed, diarizationStatus };
   }
 
-  async function transcribeFile(row) {
-    if (row.diarizer === PYANNOTE_JSWOOK) {
-      const form = new FormData();
-      await appendRecording(form, row.file_path);
-      form.append('language', row.language);
-      const response = await fetchImpl(`${config.recordingPyannoteUrl.replace(/\/+$/, '')}/audio/transcriptions`, {
-        method: 'POST', body: form, headers: { Authorization: `Bearer ${config.recordingPyannoteKey}` },
-        signal: AbortSignal.timeout(5 * 60_000),
-      }).catch(() => { throw new ServiceError('Worker Pyannote JSWOOK tidak dapat dijangkau.', 502); });
-      if (!response.ok) throw await workerError(response);
-      const result = await response.json().catch(() => null);
-      return normalizeResult(result, row);
+  async function prepareAudioForTranscription(filePath) {
+    if (recordingExtension(filePath) !== '.mp4') {
+      return { path: filePath, cleanup: async () => {} };
     }
-    const isQwen = row.stt_model === QWEN_STT_MODEL;
-    const isQ8 = row.stt_model === QWEN_GGUF_MODEL;
-    const endpoint = isQ8 ? config.qwenQ8BatchUrl : isQwen ? config.qwenSttBaseUrl : config.recordingSttUrl;
-    if (!endpoint) throw new ServiceError('Worker untuk model transkripsi ini belum dikonfigurasi.', 503);
-    const base = endpoint.replace(/\/+$/, '');
-    const sttKey = isQ8 ? config.qwenQ8BatchKey : isQwen ? config.qwenSttKey : config.recordingSttKey;
-    const headers = sttKey ? { Authorization: `Bearer ${sttKey}` } : {};
-    const form = new FormData();
-    // File-backed Blob: streams from disk instead of loading the whole recording into RAM.
-    await appendRecording(form, row.file_path);
-    form.append('model', row.stt_model || config.recordingSttModel);
-    form.append('language', row.language);
-    const diarizer = isQ8 ? 'nemotron' : row.diarizer;
-    const useDiarizer = diarizer && diarizer !== 'none';
-    form.append('diarize', String(Boolean(useDiarizer)));
-    if (useDiarizer) form.append('diarizer', diarizer);
-    const submitResponse = await fetchImpl(`${base}/audio/transcriptions/jobs`,
-      { method: 'POST', headers, body: form, signal: AbortSignal.timeout(10 * 60 * 1000) })
-      .catch(() => { throw new ServiceError('Worker STT tidak dapat dijangkau. Pastikan worker berjalan.', 502); });
-    if (!submitResponse.ok) throw await workerError(submitResponse);
-    const submitted = await submitResponse.json().catch(() => null);
-    if (typeof submitted?.job_id !== 'string') throw new ServiceError('Worker tidak mengembalikan job_id.');
-    await uploads.updateUpload(row.id, { workerJobId: submitted.job_id });
+    const extractedPath = resolve(dirname(filePath), `.${randomUUID()}.audio.mp3`);
+    try {
+      await extractAudio(filePath, extractedPath);
+      const [origInfo, audioInfo] = await Promise.all([
+        stat(filePath).catch(() => null),
+        stat(extractedPath).catch(() => null),
+      ]);
+      if (origInfo?.size && audioInfo?.size) {
+        console.info('[RECORDING] Extracted audio-only MP3 from MP4 before transcription:', {
+          originalBytes: origInfo.size,
+          audioBytes: audioInfo.size,
+        });
+      }
+      return {
+        path: extractedPath,
+        cleanup: () => rm(extractedPath, { force: true }).catch(() => {}),
+      };
+    } catch {
+      await rm(extractedPath, { force: true }).catch(() => {});
+      // Fallback safely to original MP4 if ffmpeg is unavailable or file is a test stub.
+      return { path: filePath, cleanup: async () => {} };
+    }
+  }
 
-    const deadline = Date.now() + config.recordingMaxProcessMin * 60_000;
-    let failures = 0;
-    for (;;) {
-      if (Date.now() > deadline) throw new ServiceError('Pemrosesan rekaman melebihi batas waktu.', 504);
-      await delay(config.recordingPollMs);
-      let job;
-      try {
-        job = await fetchJson(`${base}/audio/transcriptions/jobs/${submitted.job_id}`, { headers }, 15000, fetchImpl);
-        failures = 0;
-      } catch (error) {
-        if (/HTTP 404/.test(error.message)) throw new ServiceError('Worker kehilangan job ini (kemungkinan worker restart). Unggah ulang rekaman.');
-        if (!error.retryable || ++failures >= 5) throw error;
-        continue;
+  async function transcribeFile(row) {
+    const media = await prepareAudioForTranscription(row.file_path);
+    try {
+      if (row.diarizer === PYANNOTE_JSWOOK) {
+        const form = new FormData();
+        await appendRecording(form, media.path);
+        form.append('language', row.language);
+        const response = await fetchImpl(`${config.recordingPyannoteUrl.replace(/\/+$/, '')}/audio/transcriptions`, {
+          method: 'POST', body: form, headers: { Authorization: `Bearer ${config.recordingPyannoteKey}` },
+          signal: AbortSignal.timeout(5 * 60_000),
+        }).catch(() => { throw new ServiceError('Worker Pyannote JSWOOK tidak dapat dijangkau.', 502); });
+        if (!response.ok) throw await workerError(response);
+        const result = await response.json().catch(() => null);
+        return normalizeResult(result, row);
       }
-      if (job.status === 'failed') throw new ServiceError(job.error || 'Transkripsi gagal di worker.');
-      if (job.status === 'done') {
-        if (isQ8 && (job.result?.model !== QWEN_GGUF_MODEL || job.result?.diarizer !== 'nemotron' || job.result?.speaker_scope !== 'recording')) {
-          throw new ServiceError('Worker tidak mengembalikan hasil Q8 + Nemotron yang valid.');
+      const isQwen = row.stt_model === QWEN_STT_MODEL;
+      const isQ8 = row.stt_model === QWEN_GGUF_MODEL;
+      const endpoint = isQ8 ? config.qwenQ8BatchUrl : isQwen ? config.qwenSttBaseUrl : config.recordingSttUrl;
+      if (!endpoint) throw new ServiceError('Worker untuk model transkripsi ini belum dikonfigurasi.', 503);
+      const base = endpoint.replace(/\/+$/, '');
+      const sttKey = isQ8 ? config.qwenQ8BatchKey : isQwen ? config.qwenSttKey : config.recordingSttKey;
+      const headers = sttKey ? { Authorization: `Bearer ${sttKey}` } : {};
+      const form = new FormData();
+      // File-backed Blob: streams audio-only (or original file on fallback) from disk instead of RAM.
+      await appendRecording(form, media.path);
+      form.append('model', row.stt_model || config.recordingSttModel);
+      form.append('language', row.language);
+      const diarizer = isQ8 ? 'nemotron' : row.diarizer;
+      const useDiarizer = diarizer && diarizer !== 'none';
+      form.append('diarize', String(Boolean(useDiarizer)));
+      if (useDiarizer) form.append('diarizer', diarizer);
+      const submitResponse = await fetchImpl(`${base}/audio/transcriptions/jobs`,
+        { method: 'POST', headers, body: form, signal: AbortSignal.timeout(10 * 60 * 1000) })
+        .catch(() => { throw new ServiceError('Worker STT tidak dapat dijangkau. Pastikan worker berjalan.', 502); });
+      if (!submitResponse.ok) throw await workerError(submitResponse);
+      const submitted = await submitResponse.json().catch(() => null);
+      if (typeof submitted?.job_id !== 'string') throw new ServiceError('Worker tidak mengembalikan job_id.');
+      await uploads.updateUpload(row.id, { workerJobId: submitted.job_id });
+
+      const deadline = Date.now() + config.recordingMaxProcessMin * 60_000;
+      let failures = 0;
+      for (;;) {
+        if (Date.now() > deadline) throw new ServiceError('Pemrosesan rekaman melebihi batas waktu.', 504);
+        await delay(config.recordingPollMs);
+        let job;
+        try {
+          job = await fetchJson(`${base}/audio/transcriptions/jobs/${submitted.job_id}`, { headers }, 15000, fetchImpl);
+          failures = 0;
+        } catch (error) {
+          if (/HTTP 404/.test(error.message)) throw new ServiceError('Worker kehilangan job ini (kemungkinan worker restart). Unggah ulang rekaman.');
+          if (!error.retryable || ++failures >= 5) throw error;
+          continue;
         }
-        return normalizeResult(job.result, row);
+        if (job.status === 'failed') throw new ServiceError(job.error || 'Transkripsi gagal di worker.');
+        if (job.status === 'done') {
+          if (isQ8 && (job.result?.model !== QWEN_GGUF_MODEL || job.result?.diarizer !== 'nemotron' || job.result?.speaker_scope !== 'recording')) {
+            throw new ServiceError('Worker tidak mengembalikan hasil Q8 + Nemotron yang valid.');
+          }
+          return normalizeResult(job.result, row);
+        }
       }
+    } finally {
+      await media.cleanup();
     }
   }
 
