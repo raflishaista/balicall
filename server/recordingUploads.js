@@ -230,32 +230,6 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
     if (recordingExtension(filePath) !== '.mp4') {
       return { path: filePath, cleanup: async () => {} };
     }
-<<<<<<< HEAD
-    const isQwen = row.stt_model === QWEN_STT_MODEL;
-    const isQ8 = row.stt_model === QWEN_GGUF_MODEL;
-    const isSea = row.stt_model === SEA_BATCH_MODEL;
-    const endpoint = isSea ? config.seaBatchSttUrl : isQ8 ? config.qwenQ8BatchUrl : isQwen ? config.qwenSttBaseUrl : config.recordingSttUrl;
-    if (!endpoint) throw new ServiceError('Worker untuk model transkripsi ini belum dikonfigurasi.', 503);
-    const base = endpoint.replace(/\/+$/, '');
-    const sttKey = isSea ? config.seaBatchSttKey : isQ8 ? config.qwenQ8BatchKey : isQwen ? config.qwenSttKey : config.recordingSttKey;
-    const headers = sttKey ? { Authorization: `Bearer ${sttKey}` } : {};
-    const form = new FormData();
-    // File-backed Blob: streams from disk instead of loading the whole recording into RAM.
-    await appendRecording(form, row.file_path);
-    form.append('model', row.stt_model || config.recordingSttModel);
-    form.append('language', row.language);
-    const diarizer = isQ8 ? 'nemotron' : row.diarizer;
-    const useDiarizer = diarizer && diarizer !== 'none';
-    form.append('diarize', String(Boolean(useDiarizer)));
-    if (useDiarizer) form.append('diarizer', diarizer);
-    const submitResponse = await fetchImpl(`${base}/audio/transcriptions/jobs`,
-      { method: 'POST', headers, body: form, signal: AbortSignal.timeout(10 * 60 * 1000) })
-      .catch(() => { throw new ServiceError('Worker STT tidak dapat dijangkau. Pastikan worker berjalan.', 502); });
-    if (!submitResponse.ok) throw await workerError(submitResponse);
-    const submitted = await submitResponse.json().catch(() => null);
-    if (typeof submitted?.job_id !== 'string') throw new ServiceError('Worker tidak mengembalikan job_id.');
-    await uploads.updateUpload(row.id, { workerJobId: submitted.job_id });
-=======
     const extractedPath = resolve(dirname(filePath), `.${randomUUID()}.audio.mp3`);
     try {
       await extractAudio(filePath, extractedPath);
@@ -279,7 +253,6 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
       return { path: filePath, cleanup: async () => {} };
     }
   }
->>>>>>> f8b1a4238f3b4529a52c7564aee14305b158dccc
 
   async function transcribeFile(row) {
     const media = await prepareAudioForTranscription(row.file_path);
