@@ -39,18 +39,54 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, tim
     throw new ApiError('Koneksi layanan gagal atau melewati batas waktu. Periksa layanan lalu coba kembali.');
   }
   const data = await response.json().catch(() => null);
-  if (response.status === 401 && csrfToken && !path.startsWith('/auth/') && typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
-  if (!response.ok) {
-    const reference=response.headers.get('X-Request-ID')||data?.requestId;
+  return readApiResponse<T>(path, response.status, data, response.headers.get('X-Request-ID'));
+}
+
+function readApiResponse<T>(path: string, status: number, data: { error?: string; requestId?: string; code?: string } | null, requestReference: string | null): T {
+  if (status === 401 && csrfToken && !path.startsWith('/auth/') && typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+  if (status < 200 || status >= 300) {
+    const reference=requestReference||data?.requestId;
     const requestId=typeof reference==='string'&&/^[a-f0-9-]{36}$/i.test(reference)?reference:undefined;
-    const message=response.status>=500
-      ? `Layanan mengalami gangguan (HTTP ${response.status}). Coba lagi atau hubungi admin.${requestId?` Referensi: ${requestId}.`:''}`
-      : data?.error || `Layanan mengembalikan HTTP ${response.status}`;
+    const message=status>=500
+      ? `Layanan mengalami gangguan (HTTP ${status}). Coba lagi atau hubungi admin.${requestId?` Referensi: ${requestId}.`:''}`
+      : data?.error || `Layanan mengembalikan HTTP ${status}`;
     const code = typeof data?.code === 'string' ? data.code : undefined;
-    throw new ApiError(message, response.status, requestId, code, data);
+    throw new ApiError(message, status, requestId, code, data);
   }
   if (!data) throw new ApiError('Respons layanan tidak valid', 502);
   return data as T;
+}
+
+export type UploadProgress =
+  | { phase: 'sending'; fraction: number | null }
+  | { phase: 'confirming' };
+
+export function apiUpload<T>(path: string, body: FormData, timeoutMs: number, onProgress: (progress: UploadProgress) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    const connectionError = () => reject(new ApiError('Koneksi layanan gagal atau melewati batas waktu. Periksa layanan lalu coba kembali.'));
+    request.upload.addEventListener('progress', event => {
+      const fraction = event.lengthComputable && event.total > 0 ? Math.min(1, event.loaded / event.total) : null;
+      onProgress({ phase: 'sending', fraction });
+    });
+    request.upload.addEventListener('load', () => onProgress({ phase: 'confirming' }));
+    request.open('POST', `${API_BASE}${path}`);
+    request.withCredentials = true;
+    request.responseType = 'json';
+    request.timeout = timeoutMs;
+    if (csrfToken) request.setRequestHeader('X-CSRF-Token', csrfToken);
+    request.addEventListener('load', () => {
+      try {
+        resolve(readApiResponse<T>(path, request.status, request.response, request.getResponseHeader('X-Request-ID')));
+      } catch (error) {
+        reject(error);
+      }
+    });
+    request.addEventListener('error', connectionError);
+    request.addEventListener('timeout', connectionError);
+    request.addEventListener('abort', connectionError);
+    request.send(body);
+  });
 }
 
 export function meetingPath(id: string, endpoint: string) {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, FileVideo, Loader2, RefreshCw, Trash2, Upload } from 'lucide-react';
-import { featureError } from './api';
+import { AlertCircle, Check, ChevronLeft, ChevronRight, FileVideo, Loader2, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { featureError, type UploadProgress } from './api';
 import {
   MAX_UPLOAD_MB, deleteUpload, formatDuration, formatSize, getUpload, isActive, listUploads,
   resummarizeUpload, statusLabel, SttLabels, getOptions,DiarizerLabels, uploadRecording, uploadMediaUrl, type RecordingUpload,
@@ -12,6 +12,54 @@ import './RecordingUpload.css';
 
 const POLL_MS = 4000;
 const date = (value: string) => new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+const uploadSize = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+const recordingSteps = ['Dalam antrean', 'Mentranskripsi', 'Membuat ringkasan', 'Selesai'];
+
+function FileUploadProgress({ file, progress }: { file: File; progress: UploadProgress }) {
+  const confirming = progress.phase === 'confirming';
+  const fraction = confirming ? 1 : progress.fraction;
+  const percent = fraction === null ? null : Math.floor(fraction * 100);
+  const sizeMb = file.size / (1024 * 1024);
+  return (
+    <div className="rec-upload-progress">
+      <div className="rec-upload-progress-heading">
+        <strong role="status">{confirming ? 'Menunggu konfirmasi server…' : `Mengunggah ${file.name}`}</strong>
+        {percent !== null && <span className="rec-upload-percent" aria-hidden="true">{percent}%</span>}
+      </div>
+      <div className="rec-upload-track" role="progressbar" aria-label="Transfer file rekaman"
+        aria-valuenow={percent ?? undefined} aria-valuemin={0} aria-valuemax={100}>
+        <span className={percent === null ? 'rec-upload-fill is-indeterminate' : 'rec-upload-fill'}
+          style={percent === null ? undefined : { width: `${percent}%` }} />
+      </div>
+      {fraction !== null && <p>{uploadSize.format(fraction * sizeMb)} dari {uploadSize.format(sizeMb)} MB terkirim</p>}
+      <p className="rec-hint">Tetap di halaman ini sampai server menerima file.</p>
+    </div>
+  );
+}
+
+function RecordingSteps({ item }: { item: RecordingUpload }) {
+  const current = item.status === 'queued' ? 0
+    : item.stage === 'transcribing' ? 1
+    : item.stage === 'summarizing' ? 2 : null;
+  return (
+    <div className="rec-steps-container">
+      <span className="rec-visually-hidden" role="status">{statusLabel(item)}</span>
+      <ol className="rec-steps" aria-label="Tahap pemrosesan rekaman" role="list">
+        {recordingSteps.map((label, index) => {
+          const complete = current === null ? index === 0 : index < current;
+          const active = index === current;
+          return (
+            <li key={label} className={complete ? 'is-complete' : active ? 'is-current' : undefined}
+              aria-current={active ? 'step' : undefined}>
+              <span className="rec-step-dot" aria-hidden="true">{complete && <Check size={10} />}</span>
+              <span>{label}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
 
 function formatTimestamp(seconds: number) {
   if (!Number.isFinite(seconds)) return '00:00';
@@ -129,12 +177,9 @@ function RecordingDetail({ id, llmModels, onBack, onDeleted }: { id: string; llm
           </header>
 
           {active && (
-            <div className="summary-processing-notice">
-              <Loader2 className="ui-spinner" size={22} />
-              <div>
-                <strong>{statusLabel(upload)}…</strong>
-                <p>Halaman ini diperbarui otomatis. Anda boleh meninggalkannya; proses berjalan di server.</p>
-              </div>
+            <div className="rec-detail-progress">
+              <RecordingSteps item={upload} />
+              <p className="rec-hint">Anda boleh meninggalkan halaman ini. Pemrosesan berjalan di server.</p>
             </div>
           )}
 
@@ -260,7 +305,9 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
   const [manualTitle, setManualTitle] = useState<string | null>(null);
   const title = manualTitle ?? file?.name.replace(/\.mp[34]$/i, '') ?? '';
   const [language, setLanguage] = useState<'id' | 'en'>('id');
-  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<UploadProgress | null>(null);
+  const [uploadAccepted, setUploadAccepted] = useState(false);
+  const uploading = progress !== null;
   const [formError, setFormError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -313,6 +360,7 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
 
   const pickFiles = (files: FileList | null) => {
     if (uploading || !files?.length) return;
+    setUploadAccepted(false);
     setFormError(null);
     if (files.length !== 1) {
       setFormError('Pilih satu file rekaman MP3 atau MP4.');
@@ -328,18 +376,21 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
 
   const submit = async () => {
     if (!file || uploading || loadingOptions || !sttModel || !uploadDiarizer) return;
-    setUploading(true); setFormError(null);
+    setProgress({ phase: 'sending', fraction: null });
+    setUploadAccepted(false);
+    setFormError(null);
     try {
       const { upload } = await uploadRecording(
         file, title.trim(), uploadLanguage, llmModel, sttModel,
-        uploadDiarizer,
+        uploadDiarizer, setProgress,
       );
-      setItems(prev => [upload, ...prev]);
+      setItems(prev => [upload, ...prev.filter(item => item.id !== upload.id)]);
       setFile(null); setManualTitle(null);
+      setUploadAccepted(true);
     } catch (e) {
       setFormError(featureError('Mengunggah rekaman', e));
     } finally {
-      setUploading(false);
+      setProgress(null);
     }
   };
 
@@ -454,9 +505,10 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
         {formError && <div className="summary-note" role="alert"><AlertCircle size={16} />{formError}</div>}
         {optionsError && <div className="summary-note" role="alert"><AlertCircle size={16} />{optionsError}</div>}
         <button type="button" className="button-primary" disabled={!file || uploading || loadingOptions || !sttModel || !uploadDiarizer} onClick={() => void submit()}>
-          {uploading ? <><Loader2 size={14} className="ui-spinner" /> Mengunggah…</> : <><Upload size={14} /> Unggah & proses</>}
+          {uploading ? <><Loader2 size={14} className="ui-spinner" /> {progress.phase === 'confirming' ? 'Menunggu server…' : 'Mengunggah…'}</> : <><Upload size={14} /> Unggah & proses</>}
         </button>
-        {uploading && <p className="rec-hint">Jangan tutup halaman ini sampai unggahan selesai. File besar membutuhkan waktu.</p>}
+        {file && progress && <FileUploadProgress file={file} progress={progress} />}
+        {uploadAccepted && <p className="rec-upload-accepted" role="status"><Check size={16} /> File diterima. Anda boleh meninggalkan halaman ini.</p>}
       </section>
 
       {listError && <div className="summary-note" role="alert"><AlertCircle size={16} />{listError}</div>}
@@ -482,6 +534,7 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
                       : `${item.originalFilename || 'Rekaman'} · ${formatSize(item.fileSize)} · durasi ${formatDuration(item.durationSeconds)}`}
                   </p>
                 </div>
+                {isActive(item) && <RecordingSteps item={item} />}
                 <div className="schedule-card-actions">
                   <button type="button" className="button-primary compact-btn"
                     onClick={e => { e.stopPropagation(); setSelectedId(item.id); }}>
