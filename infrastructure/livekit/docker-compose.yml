@@ -54,8 +54,25 @@ services:
     depends_on:
       - redis
       - livekit
+    shm_size: "2gb"
     cap_add:
       - SYS_ADMIN
+    networks:
+      - livekit
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: balicall-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-balicall-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-balicall-minio-secret-2026}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
     networks:
       - livekit
 
@@ -64,3 +81,4 @@ networks:
 
 volumes:
   redis_data:
+  minio_data:

@@ -80,7 +80,7 @@ async function defaultExtractAudioFromMp4(sourcePath, outputPath) {
   }
 }
 
-export function attachRecordingUploads(app, config, { fetchImpl = fetch, extractAudio = defaultExtractAudioFromMp4 } = {}) {
+export function attachRecordingUploads(app, config, { fetchImpl = fetch, extractAudio = defaultExtractAudioFromMp4, storage } = {}) {
   async function recordingCapabilities() {
     const probe = async (base, key) => {
       if (!base) return null;
@@ -177,6 +177,9 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
 
   async function stageMediaRemoval(filePath) {
     if (!filePath) return null;
+    if (storage?.uploads) {
+      return storage.uploads.stageMediaRemoval(filePath);
+    }
     const directory = resolve(config.recordingUploadDir);
     const source = resolve(filePath);
     if (dirname(source) !== directory || !recordingMimeTypes.has(recordingExtension(source))) {
@@ -251,8 +254,12 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
   }
 
   async function transcribeFile(row) {
-    const media = await prepareAudioForTranscription(row.file_path);
+    const source = storage?.uploads
+      ? await storage.uploads.acquireLocalFile(row.file_path)
+      : { path: row.file_path, cleanup: async () => {} };
+    let media = null;
     try {
+      media = await prepareAudioForTranscription(source.path);
       if (row.diarizer === PYANNOTE_JSWOOK) {
         const form = new FormData();
         await appendRecording(form, media.path);
@@ -312,7 +319,8 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
         }
       }
     } finally {
-      await media.cleanup();
+      if (media) await media.cleanup();
+      await source.cleanup();
     }
   }
 
@@ -344,7 +352,11 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
       // Clean up uploaded media file only on failure
       const row = await uploads.getUploadRow(id).catch(() => null);
       if (row?.file_path) {
-        await rm(row.file_path, { force: true }).catch(() => {});
+        if (storage?.uploads) {
+          await storage.uploads.removeStoredMedia(row.file_path).catch(() => {});
+        } else {
+          await rm(row.file_path, { force: true }).catch(() => {});
+        }
         await uploads.updateUpload(id, { filePath: null }).catch(() => {});
       }
       await fail(id, error);
@@ -398,13 +410,22 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
       }
       const title = String(req.body?.title || '').trim().slice(0, 255)
         || file.originalname.slice(0, -extension.length).slice(0, 255) || 'Rekaman';
-      const created = await uploads.createUpload({
-        id: randomUUID(), ownerId: req.recordingActor.id, ownerName: req.recordingActor.name,
-        title, originalFilename: file.originalname.slice(0, 255), filePath: file.path,
-        fileSize: file.size, llmModel, sttModel, language,diarizer,
-      });
-      enqueue(() => processUpload(created.id));
-      res.status(202).json({ success: true, upload: created });
+      const uploadId = randomUUID();
+      const stored = storage?.uploads
+        ? await storage.uploads.storeUploadedFile(uploadId, file.path, extension)
+        : { filePath: file.path, cleanupOnFailure: discard };
+      try {
+        const created = await uploads.createUpload({
+          id: uploadId, ownerId: req.recordingActor.id, ownerName: req.recordingActor.name,
+          title, originalFilename: file.originalname.slice(0, 255), filePath: stored.filePath,
+          fileSize: file.size, llmModel, sttModel, language, diarizer,
+        });
+        enqueue(() => processUpload(created.id));
+        res.status(202).json({ success: true, upload: created });
+      } catch (dbErr) {
+        await stored.cleanupOnFailure();
+        throw dbErr;
+      }
     } catch (error) {
       await discard();
       throw error;
@@ -440,6 +461,9 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
   app.get('/api/recording-uploads/:id/media', requireActor, asyncRoute(async (req, res) => {
     const row = await findOwned(req, res);
     if (!row) return;
+    if (storage?.uploads) {
+      return storage.uploads.sendMedia(row, req, res);
+    }
     if (!row.file_path) return res.status(404).json({ error: 'Berkas audio rekaman tidak ditemukan.' });
     res.sendFile(resolve(row.file_path));
   }));

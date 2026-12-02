@@ -25,6 +25,7 @@ const server = app.listen(config.port, () => {
   console.log(`🧠 LLM Provider: ${config.llmProvider} (${config.llmModel})`);
   console.log(`🎙️ Speech-to-text: ${config.sttProvider}`);
   console.log(`💾 Meeting storage: ${config.dataFile}`);
+  console.log(`🪣 Recording storage: ${config.minioEndpoint ? `MinIO (${config.minioEndpoint} / bucket: ${config.minioBucket})` : `local (${config.livekitRecordingsDir})`}`);
   if (!config.databaseUrl) {
     console.log(`ℹ️ PostgreSQL DATABASE_URL not set in server/.env.`);
   }

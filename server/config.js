@@ -76,6 +76,15 @@ export function loadConfig(env = process.env) {
     recordingDiarizers: (env.RECORDING_DIARIZERS || '').split(',').map(value => value.trim()).filter(Boolean),
     livekitRecordingsDir: env.LIVEKIT_RECORDINGS_DIR || fileURLToPath(new URL('../infrastructure/livekit/recordings', import.meta.url)),
    
+    // Object Storage (MinIO ). 
+    minioEndpoint: (env.MINIO_ENDPOINT || '').trim().replace(/\/+$/, ''),
+    minioEgressEndpoint: (env.MINIO_EGRESS_ENDPOINT || env.MINIO_ENDPOINT || '').trim().replace(/\/+$/, ''),
+    minioAccessKey: env.MINIO_ACCESS_KEY || '',
+    minioSecretKey: env.MINIO_SECRET_KEY || '',
+    minioBucket: (env.MINIO_BUCKET || 'recordings').trim(),
+    minioRegion: (env.MINIO_REGION || 'us-east-1').trim(),
+    minioForcePathStyle: env.MINIO_FORCE_PATH_STYLE !== 'false',
+
     qwenSttBaseUrl: env.QWEN_STT_BASE_URL || '',
     qwenGgufSttBaseUrl: env.QWEN_GGUF_STT_BASE_URL || '',
     qwenQ8BatchUrl: env.QWEN_Q8_BATCH_URL || '',
@@ -189,6 +198,24 @@ export function loadConfig(env = process.env) {
     config.recordingPyannoteKey = readFileSync(env.RECORDING_PYANNOTE_KEY_FILE, 'utf8').trim();
     if (!config.recordingPyannoteKey) throw new Error('Recording Pyannote key file is empty');
     if (config.recordingSttModels.includes('small')) config.recordingDiarizers.push(PYANNOTE_JSWOOK);
+  }
+
+  // Validate MinIO configuration
+  if (config.minioEndpoint) {
+    const minioUrl = new URL(config.minioEndpoint);
+    if (!['http:', 'https:'].includes(minioUrl.protocol)) {
+      throw new Error('MINIO_ENDPOINT must use http or https protocol');
+    }
+    if (!config.minioAccessKey || !config.minioSecretKey) {
+      throw new Error('MINIO_ENDPOINT requires MINIO_ACCESS_KEY and MINIO_SECRET_KEY');
+    }
+    if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(config.minioBucket)) {
+      throw new Error('MINIO_BUCKET must be a valid S3 bucket name (lowercase letters, numbers, dots, or hyphens)');
+    }
+    const egressUrl = new URL(config.minioEgressEndpoint);
+    if (!['http:', 'https:'].includes(egressUrl.protocol)) {
+      throw new Error('MINIO_EGRESS_ENDPOINT must use http or https protocol');
+    }
   }
   return config;
 }
