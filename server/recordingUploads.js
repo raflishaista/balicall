@@ -1,15 +1,17 @@
 import multer from 'multer';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { openAsBlob } from 'node:fs';
-import { lstat, mkdir, open, rename, rm, stat } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, rename, rm, stat } from 'node:fs/promises';
 import { dirname, extname, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { fetchJson, ServiceError, summarize } from './providers.js';
-import { PYANNOTE_JSWOOK, QWEN_GGUF_MODEL, QWEN_STT_MODEL, SEA_BATCH_MODEL } from './config.js';
+import { PYANNOTE_JSWOOK, QWEN_GGUF_MODEL, QWEN_STT_MODEL, SEA_BATCH_MODEL, SEA_KENLM_BATCH_MODEL, WHISPER_TURBO_ID_MODEL, QWEN_17B_BATCH_MODEL } from './config.js';
+
 import { getPool } from './db.js';
 import * as uploads from './recordingStore.js';
+
+const seaModels = new Set([SEA_BATCH_MODEL, SEA_KENLM_BATCH_MODEL]);
 
 const asyncRoute = handler => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 
@@ -21,7 +23,7 @@ export const DiarizerLabels = {
   [PYANNOTE_JSWOOK]: 'Pyannote JSWOOK',
 };
 
-const recordingMimeTypes = new Map([['.mp3', 'audio/mpeg'], ['.mp4', 'video/mp4']]);
+const recordingMimeTypes = new Map([['.mp3', 'audio/mpeg'], ['.mp4', 'video/mp4'], ['.m4a', 'audio/mp4']]);
 const recordingExtension = filename => extname(filename).toLowerCase();
 
 async function matchesRecordingFormat(path, extension) {
@@ -29,7 +31,9 @@ async function matchesRecordingFormat(path, extension) {
   try {
     const buffer = Buffer.alloc(12);
     const { bytesRead } = await handle.read(buffer, 0, 12, 0);
-    if (extension === '.mp4') return bytesRead >= 12 && buffer.toString('latin1', 4, 8) === 'ftyp';
+    if (extension === '.mp4' || extension === '.m4a') {
+      return bytesRead >= 12 && buffer.toString('latin1', 4, 8) === 'ftyp';
+    }
     if (extension !== '.mp3' || bytesRead < 4) return false;
     if (buffer.toString('latin1', 0, 3) === 'ID3') {
       if (bytesRead < 10 || buffer[3] < 2 || buffer[3] > 4) return false;
@@ -51,7 +55,8 @@ async function matchesRecordingFormat(path, extension) {
 
 async function appendRecording(form, path) {
   const extension = recordingExtension(path);
-  form.append('file', await openAsBlob(path, { type: recordingMimeTypes.get(extension) }), `recording${extension}`);
+  const buffer = await readFile(path);
+  form.append('file', new Blob([buffer], { type: recordingMimeTypes.get(extension) }), `recording${extension}`);
 }
 
 async function workerError(response) {
@@ -62,7 +67,7 @@ async function workerError(response) {
 
 const execFileAsync = promisify(execFile);
 
-async function defaultExtractAudioFromMp4(sourcePath, outputPath) {
+async function defaultExtractAudio(sourcePath, outputPath) {
   await execFileAsync(
     'ffmpeg',
     [
@@ -80,7 +85,7 @@ async function defaultExtractAudioFromMp4(sourcePath, outputPath) {
   }
 }
 
-export function attachRecordingUploads(app, config, { fetchImpl = fetch, extractAudio = defaultExtractAudioFromMp4 } = {}) {
+export function attachRecordingUploads(app, config, { fetchImpl = fetch, extractAudio = defaultExtractAudio, notify } = {}) {
   async function recordingCapabilities() {
     const probe = async (base, key) => {
       if (!base) return null;
@@ -89,12 +94,14 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
           { headers: key ? { Authorization: `Bearer ${key}` } : {} }, 2000, fetchImpl);
       } catch { return null; }
     };
-    const [whisper, qwen, q8, pyannote, sea] = await Promise.all([
+    const [whisper, qwen, q8, pyannote, sea, turboId, qwen17] = await Promise.all([
       probe(config.recordingSttUrl, config.recordingSttKey),
       probe(config.qwenSttBaseUrl, config.qwenSttKey),
       probe(config.qwenQ8BatchUrl, config.qwenQ8BatchKey),
       probe(config.recordingPyannoteUrl, config.recordingPyannoteKey),
       probe(config.seaBatchSttUrl, config.seaBatchSttKey),
+      probe(config.recordingTurboIdUrl, config.recordingTurboIdKey),
+      probe(config.recordingQwen17Url, config.recordingQwen17Key),
     ]);
     const advertised = (worker, model) => {
       const entry = Array.isArray(worker?.recordingModels)
@@ -104,13 +111,16 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
     const byModel = new Map();
     for (const model of config.recordingSttModels) {
       let candidates;
-      if (model === SEA_BATCH_MODEL) {
+      if (seaModels.has(model)) {
         candidates = sea?.ready === true ? advertised(sea, model).filter(name =>
+          name === 'none' || (name === 'nemotron' && config.recordingDiarizers.includes(name))) : [];
+      } else if (model === WHISPER_TURBO_ID_MODEL) {
+        candidates = turboId?.model === model ? advertised(turboId, model).filter(name =>
           name === 'none' || (name === 'nemotron' && config.recordingDiarizers.includes(name))) : [];
       } else if (model === QWEN_GGUF_MODEL) {
         candidates = q8?.ready === true && q8.model === model && q8.batchDiarization === true ? ['nemotron'] : [];
-      } else if (model === QWEN_STT_MODEL) {
-        candidates = advertised(qwen, model)
+      } else if (model === QWEN_STT_MODEL || model === QWEN_17B_BATCH_MODEL) {
+        candidates = advertised(model === QWEN_17B_BATCH_MODEL ? qwen17 : qwen, model)
           .filter(name => name === 'none' || (name === 'nemotron' && config.recordingDiarizers.includes(name)));
       } else {
         candidates = advertised(whisper, model).filter(name => name !== PYANNOTE_JSWOOK);
@@ -131,9 +141,20 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
   const describe = error => error instanceof ServiceError
     ? error.message
     : 'Pemrosesan gagal. Periksa log server.';
+  async function notifyResult(item) {
+    if (!notify || !item?.ownerId) return;
+    const kind = item.status === 'done' ? 'recording_ready' : 'recording_failed';
+    try {
+      await notify(item.ownerId, { key: `${kind}:${item.id}:${new Date(item.updatedAt).toISOString()}`,
+        kind, roomName: item.title, meetingId: item.id });
+    } catch (error) {
+      console.warn('[RECORDING] Could not notify recording owner:', error.message);
+    }
+  }
   const fail = (id, error) => {
     console.error('[RECORDING] Processing failed:', { id, message: error.message });
-    return uploads.updateUpload(id, { status: 'failed', stage: null, error: describe(error) })
+    return uploads.updateUpload(id, { status: 'failed', error: describe(error) }, ['processing'])
+      .then(notifyResult)
       .catch(dbError => console.error('[RECORDING] Could not record failure:', dbError.message));
   };
 
@@ -147,7 +168,7 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
     limits: { fileSize: config.recordingUploadMaxMb * 1024 * 1024, files: 1, fields: 5 },
     fileFilter: (_req, file, cb) => recordingMimeTypes.has(recordingExtension(file.originalname))
       ? cb(null, true)
-      : cb(new ServiceError('Hanya file MP3 dan MP4 yang didukung.', 415)),
+      : cb(new ServiceError('Hanya file MP3, MP4, dan M4A yang didukung.', 415)),
   });
 
   const receive = (req, res, next) => upload.single('file')(req, res, error => {
@@ -227,7 +248,8 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
   }
 
   async function prepareAudioForTranscription(filePath) {
-    if (recordingExtension(filePath) !== '.mp4') {
+    const extension = recordingExtension(filePath);
+    if (extension !== '.mp4' && extension !== '.m4a') {
       return { path: filePath, cleanup: async () => {} };
     }
     const extractedPath = resolve(dirname(filePath), `.${randomUUID()}.audio.mp3`);
@@ -238,7 +260,8 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
         stat(extractedPath).catch(() => null),
       ]);
       if (origInfo?.size && audioInfo?.size) {
-        console.info('[RECORDING] Extracted audio-only MP3 from MP4 before transcription:', {
+        console.info('[RECORDING] Extracted MP3 before transcription:', {
+          sourceFormat: extension,
           originalBytes: origInfo.size,
           audioBytes: audioInfo.size,
         });
@@ -249,6 +272,9 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
       };
     } catch {
       await rm(extractedPath, { force: true }).catch(() => {});
+      if (extension === '.m4a') {
+        throw new ServiceError('Audio M4A tidak dapat dikonversi. Pastikan file dapat diputar atau unggah versi MP3.', 422);
+      }
       // Fallback safely to original MP4 if ffmpeg is unavailable or file is a test stub.
       return { path: filePath, cleanup: async () => {} };
     }
@@ -257,6 +283,7 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
   async function transcribeFile(row) {
     const media = await prepareAudioForTranscription(row.file_path);
     try {
+      await uploads.updateUpload(row.id, { stage: 'transcribing' });
       if (row.diarizer === PYANNOTE_JSWOOK) {
         const form = new FormData();
         await appendRecording(form, media.path);
@@ -271,13 +298,16 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
       }
       const isQwen = row.stt_model === QWEN_STT_MODEL;
       const isQ8 = row.stt_model === QWEN_GGUF_MODEL;
-      const endpoint = isQ8 ? config.qwenQ8BatchUrl : isQwen ? config.qwenSttBaseUrl : config.recordingSttUrl;
+      const isSea = seaModels.has(row.stt_model);
+      const isTurboId = row.stt_model === WHISPER_TURBO_ID_MODEL;
+      const isQwen17 = row.stt_model === QWEN_17B_BATCH_MODEL;
+    const endpoint = isQwen17 ? config.recordingQwen17Url : isTurboId ? config.recordingTurboIdUrl : isSea ? config.seaBatchSttUrl : isQ8 ? config.qwenQ8BatchUrl : isQwen ? config.qwenSttBaseUrl : config.recordingSttUrl;
       if (!endpoint) throw new ServiceError('Worker untuk model transkripsi ini belum dikonfigurasi.', 503);
       const base = endpoint.replace(/\/+$/, '');
-      const sttKey = isQ8 ? config.qwenQ8BatchKey : isQwen ? config.qwenSttKey : config.recordingSttKey;
+      const sttKey = isQwen17 ? config.recordingQwen17Key : isTurboId ? config.recordingTurboIdKey : isSea ? config.seaBatchSttKey : isQ8 ? config.qwenQ8BatchKey : isQwen ? config.qwenSttKey : config.recordingSttKey;
       const headers = sttKey ? { Authorization: `Bearer ${sttKey}` } : {};
       const form = new FormData();
-      // File-backed Blob: streams audio-only (or original file on fallback) from disk instead of RAM.
+      // In-memory Blob avoids Node openAsBlob/BlobReader NotReadableError crashes during fetch.
       await appendRecording(form, media.path);
       form.append('model', row.stt_model || config.recordingSttModel);
       form.append('language', row.language);
@@ -295,6 +325,7 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
 
       const deadline = Date.now() + config.recordingMaxProcessMin * 60_000;
       let failures = 0;
+      let lastCompleted = -1;
       for (;;) {
         if (Date.now() > deadline) throw new ServiceError('Pemrosesan rekaman melebihi batas waktu.', 504);
         await delay(config.recordingPollMs);
@@ -303,7 +334,7 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
           job = await fetchJson(`${base}/audio/transcriptions/jobs/${submitted.job_id}`, { headers }, 15000, fetchImpl);
           failures = 0;
         } catch (error) {
-          if (/HTTP 404/.test(error.message)) throw new ServiceError('Worker kehilangan job ini (kemungkinan worker restart). Unggah ulang rekaman.');
+          if (/HTTP 404/.test(error.message)) throw new ServiceError('Worker kehilangan pekerjaan ini. Coba proses ulang rekaman.');
           if (!error.retryable || ++failures >= 5) throw error;
           continue;
         }
@@ -313,6 +344,16 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
             throw new ServiceError('Worker tidak mengembalikan hasil Q8 + Nemotron yang valid.');
           }
           return normalizeResult(job.result, row);
+        }
+        const { completed, total, elapsedSeconds } = job.progress ?? {};
+        if (Number.isSafeInteger(completed) && Number.isSafeInteger(total) && total > 0 &&
+            completed > lastCompleted && completed >= 0 && completed <= total &&
+            Number.isFinite(elapsedSeconds) && elapsedSeconds >= 0) {
+          const remaining = elapsedSeconds / completed * (total - completed);
+          const etaSeconds = completed >= 2 && completed < total && elapsedSeconds > 0 &&
+            Number.isFinite(remaining) && remaining > 0 ? Math.ceil(remaining) : null;
+          await uploads.updateUpload(row.id, { transcriptionProgress: { completed, total, etaSeconds } });
+          lastCompleted = completed;
         }
       }
     } finally {
@@ -330,27 +371,23 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
       ...await summarize(meeting, { ...config, llmModel: llmModel || config.llmModel }, fetchImpl),
       generatedAt: new Date().toISOString(),
     };
-    await uploads.updateUpload(id, {
+    const updated = await uploads.updateUpload(id, {
       summary, provider: summary.provider, status: 'done', stage: null, error: null,
       completedAt: new Date().toISOString(),
     });
+    await notifyResult(updated);
   }
 
   async function processUpload(id) {
     try {
       const row = await uploads.getUploadRow(id);
       if (!row) return;
-      await uploads.updateUpload(id, { status: 'processing', stage: 'transcribing', error: null });
+      const claimed = await uploads.updateUpload(id, { status: 'processing', stage: 'preprocessing', error: null }, ['queued']);
+      if (!claimed) return;
       const transcript = await transcribeFile(row);
       await uploads.updateUpload(id, { transcript, durationSeconds: transcript.durationSeconds });
       await summarizeTranscript(id, row.title, transcript, row.llm_model);
     } catch (error) {
-      // Clean up uploaded media file only on failure
-      const row = await uploads.getUploadRow(id).catch(() => null);
-      if (row?.file_path) {
-        await rm(row.file_path, { force: true }).catch(() => {});
-        await uploads.updateUpload(id, { filePath: null }).catch(() => {});
-      }
       await fail(id, error);
     }
   }
@@ -365,7 +402,13 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
     }
   }
 
-  uploads.failInterrupted().catch(error => console.warn('[RECORDING] Startup cleanup skipped:', error.message));
+  const startup = uploads.failInterrupted().catch(error => {
+    console.warn('[RECORDING] Startup cleanup skipped:', error.message);
+    return [];
+  });
+  void startup.then(async items => {
+    for (const item of items) await notifyResult(item);
+  });
 
   // ---- Routes --------------------------------------------------------------
   app.post('/api/recording-uploads', requireActor, receive, asyncRoute(async (req, res) => {
@@ -390,9 +433,12 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
       }
       const capabilities = await recordingCapabilities();
       const sttModel = String(req.body?.sttModel || config.recordingSttModel || '').trim();
-      if (sttModel === SEA_BATCH_MODEL && language !== 'id') {
+      if (seaModels.has(sttModel) && language !== 'id') {
         await discard();
         return res.status(400).json({ error: 'SEA-ASR-ID untuk unggahan hanya mendukung Bahasa Indonesia.' });
+      }
+      if (sttModel === WHISPER_TURBO_ID_MODEL && language !== 'id') {
+        throw new ServiceError('Whisper Turbo ID mendukung Bahasa Indonesia.', 400);
       }
       const supportedDiarizers = capabilities.get(sttModel);
       if (!supportedDiarizers) {
@@ -406,6 +452,7 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
       }
       const title = String(req.body?.title || '').trim().slice(0, 255)
         || file.originalname.slice(0, -extension.length).slice(0, 255) || 'Rekaman';
+      await startup;
       const created = await uploads.createUpload({
         id: randomUUID(), ownerId: req.recordingActor.id, ownerName: req.recordingActor.name,
         title, originalFilename: file.originalname.slice(0, 255), filePath: file.path,
@@ -449,7 +496,8 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
     const row = await findOwned(req, res);
     if (!row) return;
     if (!row.file_path) return res.status(404).json({ error: 'Berkas audio rekaman tidak ditemukan.' });
-    res.sendFile(resolve(row.file_path));
+    const mime = recordingMimeTypes.get(recordingExtension(row.file_path));
+    res.sendFile(resolve(row.file_path), mime ? { headers: { 'Content-Type': mime } } : {});
   }));
 
   app.post('/api/recording-uploads/:id/summarize', requireActor, asyncRoute(async (req, res) => {
@@ -470,7 +518,15 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
     if (!outcome.ok) return res.status(outcome.status).json({ error: outcome.error });
     res.json({ success: true, mediaCleanupPending: outcome.mediaCleanupPending });
   }));
-  async function retryUpload(id, { actorId } = {}) {
+  app.post('/api/recording-uploads/:id/retry', requireActor, asyncRoute(async (req, res) => {
+    const row = await findOwned(req, res);
+    if (!row) return;
+    const outcome = await retryUpload(row.id);
+    if (!outcome.ok) return res.status(outcome.status).json({ error: outcome.error });
+    res.status(202).json({ success: true });
+  }));
+
+  async function retryUpload(id) {
     const row = await uploads.getUploadRow(id);
     if (!row) {
       return { ok: false, status: 404, error: 'Rekaman tidak ditemukan.' };
@@ -522,6 +578,8 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
         status: 'queued',
         stage: 'queued',
         error: null,
+        workerJobId: null,
+        transcriptionProgress: null,
       }, ['failed']);
       if (!updated) return changedBeforeProcessing;
       enqueue(() => processUpload(row.id));

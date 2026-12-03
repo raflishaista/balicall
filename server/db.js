@@ -234,6 +234,7 @@ export async function initDb(customUrl) {
       await client.query(`ALTER TABLE balicall_recording_uploads ADD COLUMN IF NOT EXISTS llm_model VARCHAR(64);`);
       await client.query(`ALTER TABLE balicall_recording_uploads ADD COLUMN IF NOT EXISTS stt_model VARCHAR(64);`);
       await client.query(`ALTER TABLE balicall_recording_uploads ADD COLUMN IF NOT EXISTS diarizer VARCHAR(16);`);
+      await client.query(`ALTER TABLE balicall_recording_uploads ADD COLUMN IF NOT EXISTS transcription_progress JSONB;`);
       await client.query(`
         CREATE TABLE IF NOT EXISTS balicall_meeting_files (
           id VARCHAR(64) PRIMARY KEY,

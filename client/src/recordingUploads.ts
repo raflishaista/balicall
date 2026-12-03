@@ -1,4 +1,4 @@
-import { apiRequest } from './api';
+import { apiRequest, apiUpload, type UploadProgress } from './api';
 import type { MeetingSummary } from './summaryHistory';
 
 export type UploadStatus = 'queued' | 'processing' | 'done' | 'failed';
@@ -30,6 +30,7 @@ export interface RecordingUpload {
   completedAt: string | null;
   hasSummary: boolean;
   hasMedia?: boolean;
+  transcriptionProgress?: { completed: number; total: number; etaSeconds: number | null } | null;
   transcript?: RecordingTranscript | null;
   summary?: MeetingSummary | null;
   diarizer: string | null;
@@ -45,8 +46,13 @@ export const isActive = (item: Pick<RecordingUpload, 'status'>) =>
 export const uploadMediaUrl = (id: string) => `/api/recording-uploads/${encodeURIComponent(id)}/media`;
 
 export function statusLabel(item: Pick<RecordingUpload, 'status' | 'stage'>) {
-  if (item.status === 'queued') return 'Antre';
-  if (item.status === 'processing') return item.stage === 'summarizing' ? 'Menyusun ringkasan' : 'Transkripsi suara';
+  if (item.status === 'queued') return 'Dalam antrean';
+  if (item.status === 'processing') {
+    if (item.stage === 'summarizing') return 'Membuat ringkasan';
+    if (item.stage === 'transcribing') return 'Mentranskripsi';
+    if (item.stage === 'preprocessing') return 'Menyiapkan audio';
+    return 'Memproses rekaman';
+  }
   if (item.status === 'done') return 'Selesai';
   return 'Gagal';
 }
@@ -68,8 +74,11 @@ export function formatDuration(seconds: number | null) {
 export const listUploads = () =>
   apiRequest<{ success: boolean; uploads: RecordingUpload[] }>('/recording-uploads');
 
-export const getUpload = (id: string) =>
-  apiRequest<{ success: boolean; upload: RecordingUpload }>(`/recording-uploads/${encodeURIComponent(id)}`);
+export const getUpload = (id: string, signal?: AbortSignal) =>
+  apiRequest<{ success: boolean; upload: RecordingUpload }>(`/recording-uploads/${encodeURIComponent(id)}`, { signal }, 12000);
+
+export const retryUpload = (id: string) =>
+  apiRequest<{ success: boolean }>(`/recording-uploads/${encodeURIComponent(id)}/retry`, { method: 'POST' });
 
 export const resummarizeUpload = (id: string, llmModel?: string) =>
   apiRequest<{ success: boolean }>(`/recording-uploads/${encodeURIComponent(id)}/summarize`, {
@@ -92,13 +101,16 @@ export const DiarizerLabels: Record<string, string> = {
 export const SttLabels: Record<string, string> = {
   small: 'Whisper Small',
   'small-id': 'Whisper Small (Indonesia)',
+  'whisper-turbo-id': 'Whisper Turbo ID (GPU)',
   base: 'Whisper Base',
   sea: 'SEA-ASR-ID (Indonesia)',
+  'sea-kenlm': 'SEA-ASR-ID + KenLM (Indonesia)',
   'qwen3-asr-0.6b': 'Qwen3-ASR 0.6B',
+  'qwen3-asr-1.7b': 'Qwen3-ASR 1.7B (GPU)',
   'qwen3-asr-0.6b-gguf-q8': 'Qwen3-ASR 0.6B GGUF Q8_0',
 };
 
-export function uploadRecording(file: File, title: string, language: 'id' | 'en', llmModel: string, sttModel: string, diarizer: string) {
+export function uploadRecording(file: File, title: string, language: 'id' | 'en', llmModel: string, sttModel: string, diarizer: string, onProgress: (progress: UploadProgress) => void) {
   const form = new FormData();
   form.append('title', title);
   form.append('language', language);
@@ -106,8 +118,8 @@ export function uploadRecording(file: File, title: string, language: 'id' | 'en'
   if (sttModel) form.append('sttModel', sttModel);
   if (diarizer) form.append('diarizer', diarizer);
   form.append('file', file); // field teks harus sebelum file
-  return apiRequest<{ success: boolean; upload: RecordingUpload }>(
-    '/recording-uploads', { method: 'POST', body: form }, UPLOAD_TIMEOUT_MS);
+  return apiUpload<{ success: boolean; upload: RecordingUpload }>(
+    '/recording-uploads', form, UPLOAD_TIMEOUT_MS, onProgress);
 }
 
 export const deleteUpload = (id: string) =>

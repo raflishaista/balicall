@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, FileVideo, Loader2, RefreshCw, Trash2, Upload } from 'lucide-react';
-import { featureError } from './api';
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Clock, FileVideo, Loader2, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { ApiError, featureError, type UploadProgress } from './api';
 import {
   MAX_UPLOAD_MB, deleteUpload, formatDuration, formatSize, getUpload, isActive, listUploads,
-  resummarizeUpload, statusLabel, SttLabels, getOptions,DiarizerLabels, uploadRecording, uploadMediaUrl, type RecordingUpload,
+  resummarizeUpload, retryUpload, statusLabel, SttLabels, getOptions,DiarizerLabels, uploadRecording, uploadMediaUrl, type RecordingUpload,
 } from './recordingUploads';
 import { SyncedAudioPlayer, type SyncedAudioPlayerRef } from './SyncedAudioPlayer';
 import './SummaryHistory.css';
@@ -11,7 +11,93 @@ import './RecordingUpload.css';
 
 
 const POLL_MS = 4000;
+const recordingExtension = /\.(?:mp3|mp4|m4a)$/i;
 const date = (value: string) => new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+const uploadSize = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
+const recordingSteps = ['Unggah & validasi', 'Penyiapan audio', 'Transkripsi AI', 'Finalisasi'];
+const stepByStage: Record<string, number> = { preprocessing: 1, transcribing: 2, summarizing: 3 };
+const stepLabels = { complete: 'Berhasil', current: 'Diproses', failed: 'Gagal', pending: 'Menunggu' };
+
+function FileUploadProgress({ file, progress }: { file: File; progress: UploadProgress }) {
+  const confirming = progress.phase === 'confirming';
+  const fraction = confirming ? 1 : progress.fraction;
+  const percent = fraction === null ? null : Math.floor(fraction * 100);
+  const sizeMb = file.size / (1024 * 1024);
+  return (
+    <div className="rec-upload-progress">
+      <div className="rec-upload-progress-heading">
+        <strong role="status">{confirming ? 'Menunggu konfirmasi server…' : `Mengunggah ${file.name}`}</strong>
+        {percent !== null && <span className="rec-upload-percent" aria-hidden="true">{percent}%</span>}
+      </div>
+      <div className="rec-upload-track" role="progressbar" aria-label="Transfer file rekaman"
+        aria-valuenow={percent ?? undefined} aria-valuemin={0} aria-valuemax={100}>
+        <span className={percent === null ? 'rec-upload-fill is-indeterminate' : 'rec-upload-fill'}
+          style={percent === null ? undefined : { width: `${percent}%` }} />
+      </div>
+      {fraction !== null && <p>{uploadSize.format(fraction * sizeMb)} dari {uploadSize.format(sizeMb)} MB terkirim</p>}
+      <p className="rec-hint">Tetap di halaman ini sampai server menerima file.</p>
+    </div>
+  );
+}
+
+function completedSteps(item: RecordingUpload) {
+  if (item.status === 'done') return recordingSteps.length;
+  return stepByStage[item.stage ?? ''] ?? (item.transcript?.text ? 3 : 1);
+}
+
+function RecordingSteps({ item }: { item: RecordingUpload }) {
+  const completed = completedSteps(item);
+  const knownStage = Boolean(stepByStage[item.stage ?? ''] || item.transcript?.text);
+  return (
+    <div className="rec-steps-container">
+      <span className="rec-visually-hidden" role="status">{statusLabel(item)}</span>
+      <ol className="rec-steps" aria-label="Tahap pemrosesan rekaman" role="list">
+        {recordingSteps.map((label, index) => {
+          const state = index < completed ? 'complete'
+            : index === completed && knownStage && item.status === 'failed' ? 'failed'
+            : index === completed && knownStage && item.status === 'processing' ? 'current' : 'pending';
+          return (
+            <li key={label} className={`is-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+              <span className="rec-step-dot" aria-hidden="true">{state === 'complete' && <Check size={10} />}{state === 'failed' && <AlertCircle size={12} />}</span>
+              <span>{label}</span>
+              <small>{stepLabels[state]}</small>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function RecordingProcessing({ item, stale }: { item: RecordingUpload; stale: boolean }) {
+  const active = isActive(item);
+  const complete = completedSteps(item);
+  const measured = item.stage === 'transcribing' ? item.transcriptionProgress : null;
+  const percentage = measured ? Math.floor(100 * measured.completed / measured.total) : null;
+  const eta = measured?.etaSeconds && !stale && active ? `± ${formatDuration(measured.etaSeconds)}` : 'Belum tersedia';
+  return (
+    <section className={`rec-detail-progress${active && !stale ? ' is-working' : ''}`} aria-labelledby="recording-progress-title">
+      {active && <div className="rec-waveform" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></div>}
+      <div className="rec-process-heading">
+        <h2 id="recording-progress-title">{active ? statusLabel(item) : item.status === 'done' ? 'Pemrosesan selesai' : 'Pemrosesan terhenti'}</h2>
+        {active && <p>{item.status === 'queued' ? 'File sudah diterima dan menunggu giliran.' : 'Anda boleh meninggalkan halaman ini. Pemrosesan berjalan di server.'}</p>}
+      </div>
+      <div className="rec-process-meter">
+        <div className="rec-upload-progress-heading">
+          <strong>{measured ? 'Progres transkripsi' : 'Tahap selesai'}</strong>
+          <span>{measured ? `${measured.completed} dari ${measured.total} potongan · ${percentage}%` : `${complete} dari ${recordingSteps.length}`}</span>
+        </div>
+        <progress aria-label={measured ? 'Potongan audio ditranskripsi' : 'Tahap rekaman selesai'} value={measured?.completed ?? complete} max={measured?.total ?? recordingSteps.length} />
+      </div>
+      <dl className="rec-process-facts">
+        <div><dt><FileVideo size={14} /> Ukuran file</dt><dd>{formatSize(item.fileSize)}</dd></div>
+        <div><dt><Upload size={14} /> Transfer file</dt><dd>100% diterima</dd></div>
+        {active && <div><dt><Clock size={14} /> Estimasi sisa transkripsi</dt><dd>{eta}</dd></div>}
+      </dl>
+      <RecordingSteps item={item} />
+    </section>
+  );
+}
 
 function formatTimestamp(seconds: number) {
   if (!Number.isFinite(seconds)) return '00:00';
@@ -40,6 +126,9 @@ function RecordingDetail({ id, llmModels, onBack, onDeleted }: { id: string; llm
   const [upload, setUpload] = useState<RecordingUpload | null>(null);
   const [retryModel, setRetryModel] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ message: string; retryable: boolean } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const requestRef = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const playerRef = useRef<SyncedAudioPlayerRef>(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -52,23 +141,55 @@ function RecordingDetail({ id, llmModels, onBack, onDeleted }: { id: string; llm
     }
   }, [currentTime, autoScroll]);
 
-  const load = useCallback(async () => {
-    try { setUpload((await getUpload(id)).upload); setError(null); }
-    catch (e) { setError(featureError('Memuat rekaman', e)); }
+  const load = useCallback(async (replace = false) => {
+    if (requestRef.current && !replace) return;
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setRefreshing(true);
+    try {
+      const { upload: latest } = await getUpload(id, controller.signal);
+      if (controller.signal.aborted) return;
+      setUpload(latest);
+      setLoadError(null);
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      const retryable = e instanceof ApiError && e.retryable;
+      if (!retryable) setUpload(null);
+      setLoadError({ message: featureError('Memuat rekaman', e), retryable });
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setRefreshing(false);
+      }
+    }
   }, [id]);
 
-  useEffect(() => { void load(); }, [load]);
-  const active = upload ? isActive(upload) : false;
   useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => void load(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [active, load]);
+    void load();
+    return () => { requestRef.current?.abort(); requestRef.current = null; };
+  }, [load]);
+  const active = upload ? isActive(upload) : false;
+  const keepPolling = active || loadError?.retryable;
+  useEffect(() => {
+    if (!keepPolling || busy) return;
+    const refresh = () => void load();
+    const timer = setInterval(refresh, POLL_MS);
+    window.addEventListener('online', refresh);
+    return () => { clearInterval(timer); window.removeEventListener('online', refresh); };
+  }, [keepPolling, busy, load]);
 
   const retry = async () => {
     setBusy(true);
-    try { await resummarizeUpload(id, retryModel || upload?.llmModel || undefined); await load(); }
-    catch (e) { setError(featureError('Meringkas ulang', e)); }
+    setError(null);
+    try {
+      if (upload?.transcript?.text && retryModel && retryModel !== upload.llmModel) await resummarizeUpload(id, retryModel);
+      else await retryUpload(id);
+      await load(true);
+    } catch (e) {
+      setError(featureError('Memproses ulang', e));
+      if (e instanceof ApiError && (e.retryable || e.status === 409)) await load(true);
+    }
     finally { setBusy(false); }
   };
 
@@ -91,7 +212,11 @@ function RecordingDetail({ id, llmModels, onBack, onDeleted }: { id: string; llm
       </div>
 
       {error && <div className="summary-note" role="alert"><AlertCircle size={16} />{error}</div>}
-      {!upload && !error && <p><Loader2 className="ui-spinner" size={16} /> Memuat…</p>}
+      {loadError && <div className="summary-note" role="status">
+        <AlertCircle size={16} /><span>{loadError.message}{upload ? ' Menampilkan status terakhir yang diterima.' : ''}</span>
+        {loadError.retryable && <button type="button" className="text-button" disabled={refreshing || busy} onClick={() => void load()}>Periksa lagi</button>}
+      </div>}
+      {!upload && !loadError && <p role="status"><Loader2 className="ui-spinner" size={16} /> Memuat rekaman…</p>}
 
       {upload && (
         <section className="summary-card">
@@ -115,9 +240,9 @@ function RecordingDetail({ id, llmModels, onBack, onDeleted }: { id: string; llm
                   {llmModels.map(name => <option key={name} value={name}>{name}</option>)}
                 </select>
               )}
-              {upload.status === 'failed' && transcript?.text && (
-                <button className="button-primary" onClick={() => void retry()} disabled={busy}>
-                  <RefreshCw size={14} /> Ringkas ulang
+              {upload.status === 'failed' && (transcript?.text || upload.hasMedia) && (
+                <button className="button-primary" onClick={() => void retry()} disabled={busy || Boolean(loadError)}>
+                  <RefreshCw size={14} /> {transcript?.text ? 'Ringkas ulang' : 'Coba lagi'}
                 </button>
               )}
               {!active && (
@@ -128,22 +253,14 @@ function RecordingDetail({ id, llmModels, onBack, onDeleted }: { id: string; llm
             </div>
           </header>
 
-          {active && (
-            <div className="summary-processing-notice">
-              <Loader2 className="ui-spinner" size={22} />
-              <div>
-                <strong>{statusLabel(upload)}…</strong>
-                <p>Halaman ini diperbarui otomatis. Anda boleh meninggalkannya; proses berjalan di server.</p>
-              </div>
-            </div>
-          )}
+          <RecordingProcessing item={upload} stale={Boolean(loadError)} />
 
           {upload.status === 'failed' && (
             <div className="summary-error-notice">
               <AlertCircle size={22} />
               <div>
                 <strong>Pemrosesan gagal</strong>
-                <p>{upload.error || 'Terjadi kesalahan.'}{transcript?.text ? ' Transkrip sudah tersimpan; coba ringkas ulang.' : ' Unggah ulang rekaman.'}</p>
+                <p>{upload.error || 'Terjadi kesalahan.'}{transcript?.text ? ' Transkrip sudah tersimpan. Ringkasan bisa dicoba ulang.' : upload.hasMedia ? ' File masih tersedia untuk diproses ulang.' : ' File asli sudah tidak tersedia. Unggah ulang rekaman.'}</p>
               </div>
             </div>
           )}
@@ -258,9 +375,11 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
 
   const [file, setFile] = useState<File | null>(null);
   const [manualTitle, setManualTitle] = useState<string | null>(null);
-  const title = manualTitle ?? file?.name.replace(/\.mp[34]$/i, '') ?? '';
+  const title = manualTitle ?? file?.name.replace(recordingExtension, '') ?? '';
   const [language, setLanguage] = useState<'id' | 'en'>('id');
-  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<UploadProgress | null>(null);
+  const [uploadAccepted, setUploadAccepted] = useState(false);
+  const uploading = progress !== null;
   const [formError, setFormError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -273,8 +392,8 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
   const [diarizer, setDiarizer] = useState('');
   const [optionsError, setOptionsError] = useState<string | null>(null);
   const [loadingOptions, setLoadingOptions] = useState(true);
-  const isSea = sttModel === 'sea';
-  const uploadLanguage = isSea ? 'id' : language;
+  const isIndonesianOnly = ['sea', 'sea-kenlm', 'whisper-turbo-id'].includes(sttModel);
+  const uploadLanguage = isIndonesianOnly ? 'id' : language;
   const compatibleDiarizers = diarizersByModel[sttModel] || [];
   const uploadDiarizer = compatibleDiarizers.includes(diarizer) ? diarizer : compatibleDiarizers[0] || '';
 
@@ -313,14 +432,15 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
 
   const pickFiles = (files: FileList | null) => {
     if (uploading || !files?.length) return;
+    setUploadAccepted(false);
     setFormError(null);
     if (files.length !== 1) {
-      setFormError('Pilih satu file rekaman MP3 atau MP4.');
+      setFormError('Pilih satu file rekaman MP3, MP4, atau M4A.');
       setFile(null);
       return;
     }
     const picked = files[0];
-    if (!/\.mp[34]$/i.test(picked.name)) { setFormError('Hanya file MP3 dan MP4 yang didukung.'); setFile(null); return; }
+    if (!recordingExtension.test(picked.name)) { setFormError('Hanya file MP3, MP4, dan M4A yang didukung.'); setFile(null); return; }
     if (picked.size > MAX_UPLOAD_MB * 1024 * 1024) { setFormError(`Ukuran file melebihi ${MAX_UPLOAD_MB} MB.`); setFile(null); return; }
     setFile(picked);
     if (manualTitle !== null && !manualTitle.trim()) setManualTitle(null);
@@ -328,23 +448,26 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
 
   const submit = async () => {
     if (!file || uploading || loadingOptions || !sttModel || !uploadDiarizer) return;
-    setUploading(true); setFormError(null);
+    setProgress({ phase: 'sending', fraction: null });
+    setUploadAccepted(false);
+    setFormError(null);
     try {
       const { upload } = await uploadRecording(
         file, title.trim(), uploadLanguage, llmModel, sttModel,
-        uploadDiarizer,
+        uploadDiarizer, setProgress,
       );
-      setItems(prev => [upload, ...prev]);
+      setItems(prev => [upload, ...prev.filter(item => item.id !== upload.id)]);
       setFile(null); setManualTitle(null);
+      setUploadAccepted(true);
     } catch (e) {
       setFormError(featureError('Mengunggah rekaman', e));
     } finally {
-      setUploading(false);
+      setProgress(null);
     }
   };
 
   if (selectedId) {
-    return <RecordingDetail id={selectedId} llmModels={llmModels} onBack={() => { setSelectedId(null); void refresh(); }}
+    return <RecordingDetail key={selectedId} id={selectedId} llmModels={llmModels} onBack={() => { setSelectedId(null); void refresh(); }}
       onDeleted={() => { setSelectedId(null); void refresh(); }} />;
   }
 
@@ -358,7 +481,7 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
           <div className="history-title-copy">
             <span className="page-kicker">REKAMAN TERUNGGAH</span>
             <h1>Unggah Rekaman Rapat</h1>
-            <p>Unggah rekaman MP3 atau MP4. Sistem membuat transkrip, lalu AI menyusun ringkasan, keputusan, dan tindak lanjut.</p>
+            <p>Unggah rekaman MP3, MP4, atau M4A. Sistem membuat transkrip, lalu AI menyusun ringkasan, keputusan, dan tindak lanjut.</p>
           </div>
           <div className="history-header-actions">
             <button type="button" className="button-secondary compact-btn" onClick={() => { void refresh(); void refreshOptions(); }}>
@@ -395,7 +518,7 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
             }}
           >
             <span>File rekaman</span>
-            <input ref={fileInput} type="file" accept=".mp3,.mp4,audio/mpeg,audio/mp4,video/mp4" disabled={uploading} hidden
+            <input ref={fileInput} type="file" accept=".mp3,.mp4,.m4a,audio/mpeg,audio/mp4,audio/x-m4a,video/mp4" disabled={uploading} hidden
               onChange={event => {
                 pickFiles(event.currentTarget.files);
                 event.currentTarget.value = '';
@@ -406,7 +529,7 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
               disabled={uploading} onClick={() => fileInput.current?.click()}>
               <Upload size={20} aria-hidden="true" />
               <strong>{isDraggingFile ? 'Lepas file di sini' : file ? 'Seret file baru ke sini atau klik untuk mengganti' : 'Seret file ke sini atau klik untuk memilih'}</strong>
-              <span id="recording-file-limit">MP3 atau MP4 · Maksimal {MAX_UPLOAD_MB} MB</span>
+              <span id="recording-file-limit">MP3, MP4, atau M4A · Maksimal {MAX_UPLOAD_MB} MB</span>
             </button>
             <div aria-live="polite">
               {file && <p className="rec-file-info"><FileVideo size={14} aria-hidden="true" /> <span>{file.name} · {formatSize(file.size)}</span></p>}
@@ -419,7 +542,7 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
           </label>
           <label className="rec-field">
             <span>Bahasa</span>
-            <select value={uploadLanguage} disabled={uploading || isSea} onChange={e => setLanguage(e.target.value as 'id' | 'en')}>
+            <select value={uploadLanguage} disabled={uploading || isIndonesianOnly} onChange={e => setLanguage(e.target.value as 'id' | 'en')}>
               <option value="id">Indonesia</option>
               <option value="en">English</option>
             </select>
@@ -454,9 +577,10 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
         {formError && <div className="summary-note" role="alert"><AlertCircle size={16} />{formError}</div>}
         {optionsError && <div className="summary-note" role="alert"><AlertCircle size={16} />{optionsError}</div>}
         <button type="button" className="button-primary" disabled={!file || uploading || loadingOptions || !sttModel || !uploadDiarizer} onClick={() => void submit()}>
-          {uploading ? <><Loader2 size={14} className="ui-spinner" /> Mengunggah…</> : <><Upload size={14} /> Unggah & proses</>}
+          {uploading ? <><Loader2 size={14} className="ui-spinner" /> {progress.phase === 'confirming' ? 'Menunggu server…' : 'Mengunggah…'}</> : <><Upload size={14} /> Unggah & proses</>}
         </button>
-        {uploading && <p className="rec-hint">Jangan tutup halaman ini sampai unggahan selesai. File besar membutuhkan waktu.</p>}
+        {file && progress && <FileUploadProgress file={file} progress={progress} />}
+        {uploadAccepted && <p className="rec-upload-accepted" role="status"><Check size={16} /> File diterima. Anda boleh meninggalkan halaman ini.</p>}
       </section>
 
       {listError && <div className="summary-note" role="alert"><AlertCircle size={16} />{listError}</div>}
@@ -464,7 +588,7 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
       <section className="surface-card history-archive-card">
         <header className="card-heading"><div><h2>Daftar Rekaman ({items.length})</h2></div></header>
         {loading ? <p><Loader2 size={14} className="ui-spinner" /> Memuat…</p> : items.length === 0 ? (
-          <div className="empty-meetings"><h3>Belum ada rekaman</h3><p>Unggah file MP3 atau MP4 pertama Anda di atas.</p></div>
+          <div className="empty-meetings"><h3>Belum ada rekaman</h3><p>Unggah rekaman pertama Anda di atas.</p></div>
         ) : (
           <div className="history-cards-grid">
             {items.map(item => (
@@ -482,6 +606,7 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
                       : `${item.originalFilename || 'Rekaman'} · ${formatSize(item.fileSize)} · durasi ${formatDuration(item.durationSeconds)}`}
                   </p>
                 </div>
+                {isActive(item) && <RecordingSteps item={item} />}
                 <div className="schedule-card-actions">
                   <button type="button" className="button-primary compact-btn"
                     onClick={e => { e.stopPropagation(); setSelectedId(item.id); }}>

@@ -4,6 +4,10 @@ import { apiRequest } from './api';
 import { disablePush, enablePush, getPushDeviceStatus } from './pushNotifications';
 import type { PushDeviceStatus } from './pushNotifications';
 interface Notice { id: string; kind: string; roomName: string; meetingId: string | null; readAt: string | null; createdAt: string }
+const noticeLabels: Record<string, string> = {
+  summary: 'Notulen siap', invitation: 'Undangan rapat', reminder: 'Pengingat rapat',
+  recording_ready: 'Transkripsi rekaman selesai', recording_failed: 'Pemrosesan rekaman gagal',
+};
 
 export function PushSettings() {
   const [config, setConfig] = useState<{ configured: boolean; publicKey: string } | null>(null);
@@ -64,7 +68,9 @@ export function PushSettings() {
   </section>;
 }
 
-export function NotificationCenter({ onJoin, onSummary }: { onJoin: (room: string) => void; onSummary: () => void }) {
+export function NotificationCenter({ onJoin, onSummary, onRecording }: {
+  onJoin: (room: string) => void; onSummary: () => void; onRecording: (id: string) => void;
+}) {
   const [open, setOpen] = useState(() => new URLSearchParams(location.search).has('notification'));
   const [items, setItems] = useState<Notice[]>([]), [error, setError] = useState('');
   const [loading, setLoading] = useState(true), [opening, setOpening] = useState<string | null>(null);
@@ -113,7 +119,10 @@ export function NotificationCenter({ onJoin, onSummary }: { onJoin: (room: strin
       if (!alive.current) return;
       setItems(old => old.map(notice => notice.id === item.id ? { ...notice, readAt: new Date().toISOString() } : notice));
       close();
-      if (item.kind === 'summary') onSummary(); else onJoin(item.roomName);
+      if (item.kind === 'recording_ready' || item.kind === 'recording_failed') {
+        if (item.meetingId) onRecording(item.meetingId);
+      } else if (item.kind === 'summary') onSummary();
+      else if (item.kind === 'invitation' || item.kind === 'reminder') onJoin(item.roomName);
     } catch { if (alive.current) setError('Notifikasi belum dapat dibuka. Coba pilih kembali atau muat ulang inbox.'); }
     finally { lock.current = false; if (alive.current) setOpening(null); }
   };
@@ -125,7 +134,7 @@ export function NotificationCenter({ onJoin, onSummary }: { onJoin: (room: strin
       {loading && <p role="status">Memuat inbox…</p>}
       {opening && <p role="status">Membuka notifikasi…</p>}
       {!items.length && !error && !loading && <p>Belum ada notifikasi.</p>}
-      {items.map(item => <button type="button" className="notification-item" disabled={Boolean(opening)} key={item.id} onClick={() => void choose(item)}><strong>{item.kind === 'summary' ? 'Notulen siap' : item.kind === 'invitation' ? 'Undangan rapat' : 'Pengingat rapat'}{!item.readAt ? ' · Baru' : ''}</strong><span>{item.roomName}</span><small>{new Date(item.createdAt).toLocaleString('id-ID')}</small></button>)}
+      {items.map(item => <button type="button" className="notification-item" disabled={Boolean(opening)} key={item.id} onClick={() => void choose(item)}><strong>{noticeLabels[item.kind] ?? 'Aktivitas BaliCall'}{!item.readAt ? ' · Baru' : ''}</strong><span>{item.roomName}</span><small>{new Date(item.createdAt).toLocaleString('id-ID')}</small></button>)}
     </div>}
   </div>;
 }

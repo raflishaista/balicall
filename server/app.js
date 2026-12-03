@@ -812,7 +812,9 @@ async function syncActionItemsToItProject(
 
   attachAuth(app, config, authStore, createGuestAccess(store, { getSchedules: getUpcomingSchedules }));
   attachWorkspaceApi(app,config,workspace);
-  const { recordingCapabilities, retryUpload, deleteRecording } = attachRecordingUploads(app, config, { fetchImpl });
+  const { recordingCapabilities, retryUpload, deleteRecording } = attachRecordingUploads(app, config, {
+    fetchImpl, notify: config.authEnabled ? workspace.notify.bind(workspace) : undefined,
+  });
   attachAdminApi(app, config, { meetingStore: store, probe, fetchImpl, recordingCapabilities, postMeetingBatch, retryUpload, deleteRecording, roomService });
   const notifications=config.authEnabled?createNotifications({workspace,meetings:()=>store.meetings,schedules:getUpcomingSchedules,config,sendPush}):null;
 

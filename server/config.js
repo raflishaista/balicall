@@ -5,7 +5,10 @@ import { MING_LIVE_MODEL } from './mingLiveConfig.js';
 
 export const PYANNOTE_JSWOOK = 'pyannote-jswook';
 export const QWEN_STT_MODEL = 'qwen3-asr-0.6b';
+export const QWEN_17B_BATCH_MODEL = 'qwen3-asr-1.7b';
 export const SEA_BATCH_MODEL = 'sea';
+export const SEA_KENLM_BATCH_MODEL = 'sea-kenlm';
+export const WHISPER_TURBO_ID_MODEL = 'whisper-turbo-id';
 export const QWEN_GGUF_MODEL = 'qwen3-asr-0.6b-gguf-q8';
 export function availableSttModels(config) {
   const models = config.sttModels?.length ? config.sttModels : (config.sttModel ? [config.sttModel] : []);
@@ -67,6 +70,10 @@ export function loadConfig(env = process.env) {
     recordingSttUrl: env.RECORDING_STT_URL || '',
     recordingSttModel: env.RECORDING_STT_MODEL || env.STT_MODEL || '',
     recordingSttKey: env.RECORDING_STT_API_KEY || env.STT_API_KEY || '',
+    recordingQwen17Url: env.RECORDING_QWEN_17B_URL || '',
+    recordingQwen17Key: env.RECORDING_QWEN_17B_API_KEY || '',
+    recordingTurboIdUrl: env.RECORDING_TURBO_ID_URL || '',
+    recordingTurboIdKey: env.RECORDING_TURBO_ID_API_KEY || '',
     seaBatchSttUrl: env.SEA_BATCH_STT_URL || '',
     seaBatchSttKey: env.SEA_BATCH_API_KEY || '',
     recordingPyannoteUrl: env.RECORDING_PYANNOTE_URL || '',
@@ -174,7 +181,23 @@ export function loadConfig(env = process.env) {
         url.username || url.password || url.search || url.hash || config.seaBatchSttKey.length < 32) {
       throw new Error('SEA batch requires a local HTTP endpoint and a key of at least 32 characters');
     }
-    config.recordingSttModels.push(SEA_BATCH_MODEL);
+    config.recordingSttModels.push(SEA_BATCH_MODEL, SEA_KENLM_BATCH_MODEL);
+  }
+  if (config.recordingQwen17Url) {
+    const url = new URL(config.recordingQwen17Url);
+    if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
+        url.username || url.password || url.search || url.hash || config.recordingQwen17Key.length < 32) {
+      throw new Error('Qwen 1.7B requires a local HTTP endpoint and a key of at least 32 characters');
+    }
+    config.recordingSttModels.push(QWEN_17B_BATCH_MODEL);
+  }
+  if (config.recordingTurboIdUrl) {
+    const url = new URL(config.recordingTurboIdUrl);
+    if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
+        url.username || url.password || url.search || url.hash || config.recordingTurboIdKey.length < 32) {
+      throw new Error('Whisper Turbo ID requires a local HTTP endpoint and a key of at least 32 characters');
+    }
+    config.recordingSttModels.push(WHISPER_TURBO_ID_MODEL);
   }
   config.recordingLlmModels = [...new Set([config.llmModel, ...config.recordingLlmModels])];
   config.recordingSttModels = [...new Set([config.recordingSttModel, ...config.recordingSttModels].filter(Boolean))];

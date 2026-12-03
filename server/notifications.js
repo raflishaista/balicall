@@ -1,5 +1,13 @@
 import webpush from 'web-push';
 
+const pushMessages = {
+  summary: 'Notulen rapat Anda sudah tersedia.',
+  invitation: 'Anda menerima undangan rapat.',
+  reminder: 'Rapat Anda dimulai dalam 10 menit.',
+  recording_ready: 'Transkripsi rekaman Anda sudah selesai.',
+  recording_failed: 'Pemrosesan rekaman Anda gagal.',
+};
+
 export function createNotifications({workspace,meetings,schedules,config,sendPush=(...args)=>webpush.sendNotification(...args)}) {
   let running=false,closed=false;
   const configured=Boolean(config.vapidPublicKey&&config.vapidPrivateKey&&config.vapidSubject);
@@ -26,7 +34,7 @@ export function createNotifications({workspace,meetings,schedules,config,sendPus
         let retry=false;
         const subscriptions=await workspace.subscriptions(job.employee_id);
         for(const subscription of subscriptions) {
-          try { await sendPush(subscription,JSON.stringify({id:job.id,title:'BaliCall',body:job.kind==='summary'?'Notulen rapat Anda sudah tersedia.':job.kind==='invitation'?'Anda menerima undangan rapat.':'Rapat Anda dimulai dalam 10 menit.',url:'/?notification='+job.id}),{TTL:600,timeout:8000,vapidDetails:{subject:config.vapidSubject,publicKey:config.vapidPublicKey,privateKey:config.vapidPrivateKey}}); }
+          try { await sendPush(subscription,JSON.stringify({id:job.id,title:'BaliCall',body:pushMessages[job.kind] ?? 'Ada aktivitas baru di BaliCall.',url:'/?notification='+job.id}),{TTL:600,timeout:8000,vapidDetails:{subject:config.vapidSubject,publicKey:config.vapidPublicKey,privateKey:config.vapidPrivateKey}}); }
           catch(error){if([404,410].includes(error.statusCode))await workspace.unsubscribe(job.employee_id,subscription.endpoint);else retry=true;}
         }
         await workspace.delivered(job.id,retry);
