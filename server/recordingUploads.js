@@ -202,6 +202,9 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
 
   async function stageMediaRemoval(filePath) {
     if (!filePath) return null;
+    if (storage?.uploads) {
+      return storage.uploads.stageMediaRemoval(filePath);
+    }
     const directory = resolve(config.recordingUploadDir);
     const source = resolve(filePath);
     if (dirname(source) !== directory || !recordingMimeTypes.has(recordingExtension(source))) {
@@ -281,7 +284,10 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
   }
 
   async function transcribeFile(row) {
-    const media = await prepareAudioForTranscription(row.file_path);
+    const source = storage?.uploads
+      ? await storage.uploads.acquireLocalFile(row.file_path)
+      : { path: row.file_path, cleanup: async () => {} };
+    let media = null;
     try {
       await uploads.updateUpload(row.id, { stage: 'transcribing' });
       if (row.diarizer === PYANNOTE_JSWOOK) {
@@ -357,7 +363,8 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
         }
       }
     } finally {
-      await media.cleanup();
+      if (media) await media.cleanup();
+      await source.cleanup();
     }
   }
 
@@ -495,6 +502,9 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
   app.get('/api/recording-uploads/:id/media', requireActor, asyncRoute(async (req, res) => {
     const row = await findOwned(req, res);
     if (!row) return;
+    if (storage?.uploads) {
+      return storage.uploads.sendMedia(row, req, res);
+    }
     if (!row.file_path) return res.status(404).json({ error: 'Berkas audio rekaman tidak ditemukan.' });
     const mime = recordingMimeTypes.get(recordingExtension(row.file_path));
     res.sendFile(resolve(row.file_path), mime ? { headers: { 'Content-Type': mime } } : {});

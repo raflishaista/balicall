@@ -10,13 +10,13 @@ const pending = new Set(['queued', 'transcribing', 'summarizing']);
 
 // The source is always a server-owned, completed room-composite Egress file.
 // Never accept client paths/URLs or concatenate independent microphone clips.
-export function createPostMeetingBatch({ config, store, egress, fetchImpl = fetch, summarize, persist = async () => {} }) {
+export function createPostMeetingBatch({ config, store, egress, storage, fetchImpl = fetch, summarize, persist = async () => {} }) {
   const running = new Map();
   const admitting = new Map();
   const scheduled = new Map();
   const abort = new AbortController();
   const batchFetch = (url, options) => fetchImpl(url, { ...options, signal: AbortSignal.any([options.signal, abort.signal].filter(Boolean)) });
-  const configured = Boolean(config.qwenBatchEnabled && config.qwenBatchRecordingsDir && config.qwenSttBaseUrl);
+  const configured = Boolean(config.qwenBatchEnabled && (config.qwenBatchRecordingsDir || storage?.enabled) && config.qwenSttBaseUrl);
   async function workerReady() {
     if (!config.qwenBatchEnabled || !config.qwenSttBaseUrl) return false;
     try {
@@ -28,14 +28,24 @@ export function createPostMeetingBatch({ config, store, egress, fetchImpl = fetc
   function update(id, patch) {
     store.transact(() => Object.assign(store.get(id).postMeetingBatch, patch, { updatedAt: new Date().toISOString() }));
   }
-  async function recordingFile(meeting) {
+  async function acquireRecordingFile(meeting) {
+    if (storage?.egress) {
+      return storage.egress.acquireForBatch(meeting);
+    }
     const base = await realpath(resolve(config.qwenBatchRecordingsDir));
     const file = await realpath(resolve(base, `${meeting.livekitRoom}.${meeting.recording?.audioOnly ? 'ogg' : 'mp4'}`));
     const rel = relative(base, file);
     if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new ServiceError('Lokasi rekaman tidak diizinkan.', 400);
     const info = await stat(file);
     if (!info.isFile() || !info.size || info.size > config.recordingUploadMaxMb * 1024 * 1024) throw new ServiceError('Ukuran rekaman tidak valid untuk batch.', 413);
-    return file;
+    return { path: file, size: info.size, cleanup: async () => {} };
+  }
+  async function verifyRecordingFile(meeting) {
+    if (storage?.egress) {
+      await storage.egress.verifyBatchSource(meeting);
+      return;
+    }
+    await acquireRecordingFile(meeting);
   }
   async function process(id) {
     try {
@@ -43,17 +53,22 @@ export function createPostMeetingBatch({ config, store, egress, fetchImpl = fetc
       const headers = config.qwenSttKey ? { Authorization: `Bearer ${config.qwenSttKey}` } : {};
       const base = config.qwenSttBaseUrl.replace(/\/+$/, '');
       if (!job.workerJobId && !job.transcripts) {
-        const form = new FormData();
-        const audioOnly = meeting.recording?.audioOnly === true;
-        form.append('file', await openAsBlob(await recordingFile(meeting), { type: audioOnly ? 'audio/ogg' : 'video/mp4' }), audioOnly ? 'meeting.ogg' : 'meeting.mp4');
-        form.append('model', MODEL); form.append('language', job.language);
-        form.append('diarize', 'true'); form.append('diarizer', 'nemotron');
-        const result = await fetchJson(`${base}/audio/transcriptions/jobs`, {
-          method: 'POST', headers, body: form,
-          signal: abort.signal,
-        }, 600000, batchFetch);
-        if (!/^[a-zA-Z0-9_-]{1,128}$/.test(result?.job_id || '')) throw new ServiceError('Worker tidak mengembalikan ID batch yang valid.');
-        update(id, { workerJobId: result.job_id, status: 'transcribing' });
+        const media = await acquireRecordingFile(meeting);
+        try {
+          const form = new FormData();
+          const audioOnly = meeting.recording?.audioOnly === true;
+          form.append('file', await openAsBlob(media.path, { type: audioOnly ? 'audio/ogg' : 'video/mp4' }), audioOnly ? 'meeting.ogg' : 'meeting.mp4');
+          form.append('model', MODEL); form.append('language', job.language);
+          form.append('diarize', 'true'); form.append('diarizer', 'nemotron');
+          const result = await fetchJson(`${base}/audio/transcriptions/jobs`, {
+            method: 'POST', headers, body: form,
+            signal: abort.signal,
+          }, 600000, batchFetch);
+          if (!/^[a-zA-Z0-9_-]{1,128}$/.test(result?.job_id || '')) throw new ServiceError('Worker tidak mengembalikan ID batch yang valid.');
+          update(id, { workerJobId: result.job_id, status: 'transcribing' });
+        } finally {
+          await media.cleanup();
+        }
       }
       while (!job.transcripts) {
         if (abort.signal.aborted) return;
@@ -104,7 +119,7 @@ export function createPostMeetingBatch({ config, store, egress, fetchImpl = fetc
     // LiveKit EGRESS_COMPLETE = 3; stopEgress acknowledgement alone is insufficient.
     if (info && [4, 5, 6].includes(info.status)) throw new ServiceError('Rekaman Egress gagal, dibatalkan, atau mencapai batas. Periksa layanan Egress sebelum merekam rapat baru.', 422);
     if (!info || info.status !== 3) throw new ServiceError('Rekaman Egress belum selesai. Tunggu file selesai ditulis lalu coba lagi.', 409);
-    await recordingFile(meeting);
+    await verifyRecordingFile(meeting);
     if (!await workerReady()) throw new ServiceError('Worker Qwen + Nemotron batch belum siap.', 503);
     store.transact(() => { meeting.postMeetingBatch = { id: randomUUID(), status: 'queued', language,
       source: 'livekit-room-composite', egressId: meeting.recording.egressId,

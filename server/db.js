@@ -248,6 +248,29 @@ export async function initDb(customUrl) {
           created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
         );
       `);
+        await client.query(`
+        CREATE TABLE IF NOT EXISTS balicall_meeting_recordings (
+          egress_id VARCHAR(128) PRIMARY KEY,
+          meeting_id VARCHAR(64) NOT NULL,
+          room_name VARCHAR(128),
+          livekit_room VARCHAR(128),
+          storage_provider VARCHAR(16) NOT NULL DEFAULT 'local',
+          bucket VARCHAR(128),
+          object_key TEXT,
+          file_size BIGINT,
+          duration_seconds REAL,
+          audio_only BOOLEAN NOT NULL DEFAULT FALSE,
+          status VARCHAR(32) NOT NULL DEFAULT 'active',
+          error TEXT,
+          started_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+          ended_at TIMESTAMP WITH TIME ZONE,
+          updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+        );
+      `);
+      await client.query(`
+        CREATE INDEX IF NOT EXISTS idx_balicall_meeting_recordings_meeting
+          ON balicall_meeting_recordings(meeting_id, started_at DESC);
+      `);
       await client.query(`
         CREATE INDEX IF NOT EXISTS idx_balicall_meeting_files_meeting ON balicall_meeting_files(meeting_id, created_at ASC);
       `);
@@ -918,6 +941,89 @@ export async function getMeetingFile(meetingId, fileId) {
   };
 }
 
+  export async function saveMeetingRecording(record) {
+    const activePool = getPool();
+    if (!activePool || !isConnected || !record?.egressId || !record?.meetingId) return null;
+    try {
+      const { rows: [row] } = await activePool.query(
+        `INSERT INTO balicall_meeting_recordings (
+          egress_id, meeting_id, room_name, livekit_room, storage_provider,
+          bucket, object_key, file_size, duration_seconds, audio_only,
+          status, error, started_at, ended_at, updated_at
+        )
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,COALESCE($13::timestamptz, NOW()),$14::timestamptz,NOW())
+        ON CONFLICT (egress_id) DO UPDATE SET
+          room_name = COALESCE(EXCLUDED.room_name, balicall_meeting_recordings.room_name),
+          livekit_room = COALESCE(EXCLUDED.livekit_room, balicall_meeting_recordings.livekit_room),
+          storage_provider = COALESCE(EXCLUDED.storage_provider, balicall_meeting_recordings.storage_provider),
+          bucket = COALESCE(EXCLUDED.bucket, balicall_meeting_recordings.bucket),
+          object_key = COALESCE(EXCLUDED.object_key, balicall_meeting_recordings.object_key),
+          file_size = COALESCE(EXCLUDED.file_size, balicall_meeting_recordings.file_size),
+          duration_seconds = COALESCE(EXCLUDED.duration_seconds, balicall_meeting_recordings.duration_seconds),
+          audio_only = COALESCE(EXCLUDED.audio_only, balicall_meeting_recordings.audio_only),
+          status = EXCLUDED.status,
+          error = EXCLUDED.error,
+          ended_at = COALESCE(EXCLUDED.ended_at, balicall_meeting_recordings.ended_at),
+          updated_at = NOW()
+        RETURNING *`,
+        [
+          record.egressId,
+          record.meetingId,
+          record.roomName || null,
+          record.livekitRoom || null,
+          record.storageProvider || 'local',
+          record.bucket || null,
+          record.objectKey || null,
+          record.fileSize != null ? Number(record.fileSize) : null,
+          record.durationSeconds != null ? Number(record.durationSeconds) : null,
+          Boolean(record.audioOnly),
+          record.status || 'active',
+          record.error || null,
+          record.startedAt || null,
+          record.endedAt || null,
+        ]
+      );
+      return row || null;
+    } catch (err) {
+      console.error(`[DB] Failed to save meeting recording ${record.egressId}:`, err.message);
+      return null;
+    }
+  }
+
+  export async function getLatestMeetingRecording(meetingId) {
+    const activePool = getPool();
+    if (!activePool || !isConnected || !meetingId) return null;
+    try {
+      const { rows: [row] } = await activePool.query(
+        `SELECT * FROM balicall_meeting_recordings
+          WHERE meeting_id = $1
+          ORDER BY (status = 'completed') DESC, started_at DESC
+          LIMIT 1`,
+        [meetingId]
+      );
+      if (!row) return null;
+      return {
+        egressId: row.egress_id,
+        meetingId: row.meeting_id,
+        roomName: row.room_name,
+        livekitRoom: row.livekit_room,
+        storageProvider: row.storage_provider,
+        bucket: row.bucket,
+        objectKey: row.object_key,
+        fileSize: row.file_size !== null ? Number(row.file_size) : null,
+        durationSeconds: row.duration_seconds !== null ? Number(row.duration_seconds) : null,
+        audioOnly: Boolean(row.audio_only),
+        status: row.status,
+        error: row.error,
+        startedAt: row.started_at instanceof Date ? row.started_at.toISOString() : row.started_at,
+        endedAt: row.ended_at instanceof Date ? row.ended_at.toISOString() : row.ended_at,
+      };
+    } catch (err) {
+      console.error(`[DB] Failed to load meeting recording ${meetingId}:`, err.message);
+      return null;
+    }
+  }
+
 export { pool };
 
 export default {
@@ -943,4 +1049,6 @@ export default {
   saveMeetingFile,
   listMeetingFiles,
   getMeetingFile,
+  saveMeetingRecording,
+  getLatestMeetingRecording,
 };
