@@ -4,7 +4,7 @@ import { basename, extname, isAbsolute, join, relative, resolve } from 'node:pat
 import { tmpdir } from 'node:os';
 import { EncodedFileOutput, EncodedFileType, S3Upload } from 'livekit-server-sdk';
 import { ServiceError } from '../providers.js';
-import { saveMeetingRecording, getLatestMeetingRecording } from '../db.js';
+import { saveMeetingRecording, getLatestMeetingRecording, listMeetingRecordings } from '../db.js';
 import { fromMinioUri, toMinioUri } from './minioClient.js';
 
 function contentTypeForExt(filename = '') {
@@ -20,9 +20,16 @@ function cleanMeetingId(meetingId) {
 }
 
 export function createEgressStorage(config, { minio }) {
+  function timestampSlug(date = new Date()) {
+    return date.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  }
+
   function buildObjectKey(meetingId, livekitRoom, audioOnly) {
     const ext = audioOnly ? 'ogg' : 'mp4';
-    return `egress/${meetingId}/${livekitRoom}.${ext}`;
+    if (audioOnly) {
+      return `egress/${meetingId}/${livekitRoom}.${ext}`;
+    }
+    return `egress/${meetingId}/${livekitRoom}-${timestampSlug()}.${ext}`;
   }
 
   /**
@@ -296,7 +303,27 @@ export function createEgressStorage(config, { minio }) {
    * Kirim file rekaman rapat ke Express response .
    */
   async function sendDownload(meetingId, storeMeeting, req, res) {
-    const rec = await getRecordingInfo(meetingId, storeMeeting);
+    const requestedEgressId = typeof req.query?.egressId === 'string' ? req.query.egressId.trim() : '';
+    let rec = null;
+    if (requestedEgressId && minio.enabled) {
+      const all = await listMeetingRecordings(cleanMeetingId(meetingId));
+      const matched = all.find(item => item.egressId === requestedEgressId);
+      if (matched?.storageProvider === 'minio' && matched.objectKey) {
+        rec = {
+          hasRecording: true,
+          provider: 'minio',
+          bucket: matched.bucket || minio.bucket,
+          objectKey: matched.objectKey,
+          fileName: basename(matched.objectKey),
+          fileSize: matched.fileSize,
+          contentType: contentTypeForExt(matched.objectKey),
+        };
+      }
+    }
+    if (!rec) {
+      rec = await getRecordingInfo(meetingId, storeMeeting);
+    }
+  
     if (!rec.hasRecording) {
       return res.status(404).json({ error: 'Berkas rekaman tidak ditemukan untuk rapat ini.' });
     }
@@ -377,6 +404,7 @@ export function createEgressStorage(config, { minio }) {
     recordStarted,
     handleEgressWebhook,
     getRecordingInfo,
+    listRecordings: meetingId => listMeetingRecordings(cleanMeetingId(meetingId)),
     sendDownload,
     verifyBatchSource,
     acquireForBatch,

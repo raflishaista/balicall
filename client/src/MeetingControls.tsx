@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, BarChart3, Check, ChevronUp, Circle, Hand, LayoutGrid, Square, Loader2, LogOut, Mic, MicOff, MonitorOff, MonitorUp, PhoneOff, Settings2, Users, Video, VideoOff, MoreHorizontal, MessageSquareText, Sparkles } from 'lucide-react';
 
-export function MeetingControls({ busy, connected, devicePending, isMuted, microphonePending, isCameraEnabled, cameraPending, isScreenShareEnabled, screenSharePending, screenShareSupported, speechEnabled, speechError, isListening, saveBlocked, finishLabel, recording, recordingPending, onToggleRecording, onToggleMute, onToggleCamera, onToggleScreenShare, onToggleTranscription, onOpenDevices, onParticipants, transcriptOpen, onTranscript, onFinish, isCameraBlur = false, cameraBlurPending = false, cameraBlurSupported = true, onToggleCameraBlur, onOpenBackgrounds, canManageMeeting = true, microphoneRestricted, speakRequestPending, onRequestToSpeak, handRaised = false, onToggleRaiseHand, isHost = false, screenSharePolicy = 'all', chatDisabled = false, onChangeScreenSharePolicy, onToggleChatDisabled, breakoutActive = false, onOpenBreakout, pollActive = false, onOpenPoll }: {
+export function MeetingControls({ busy, connected, devicePending, isMuted, microphonePending, isCameraEnabled, cameraPending, isScreenShareEnabled, screenSharePending, screenShareSupported, speechEnabled, speechError, isListening, saveBlocked, finishLabel, recording, recordingPending, recordingStopping = false, onToggleRecording, onToggleMute, onToggleCamera, onToggleScreenShare, onToggleTranscription, onOpenDevices, onParticipants, transcriptOpen, onTranscript, onFinish, isCameraBlur = false, cameraBlurPending = false, cameraBlurSupported = true, onToggleCameraBlur, onOpenBackgrounds, canManageMeeting = true, microphoneRestricted, speakRequestPending, onRequestToSpeak, handRaised = false, onToggleRaiseHand, isHost = false, screenSharePolicy = 'all', chatDisabled = false, onChangeScreenSharePolicy, onToggleChatDisabled, breakoutActive = false, onOpenBreakout, pollActive = false, onOpenPoll }: {
   onOpenBackgrounds?: () => void; canManageMeeting?: boolean;
   handRaised?: boolean; onToggleRaiseHand?: () => void;
   isHost?: boolean;
@@ -19,7 +19,7 @@ export function MeetingControls({ busy, connected, devicePending, isMuted, micro
   speechEnabled: boolean; speechError: string | null; isListening: boolean; saveBlocked: boolean; finishLabel: string | null;
   onToggleMute: () => Promise<void>; onToggleCamera: () => Promise<void>; onToggleScreenShare: () => Promise<void>;
   transcriptOpen: boolean; onTranscript: () => void;
-  recording: boolean; recordingPending: boolean; onToggleRecording: () => Promise<void>;
+  recording: boolean; recordingPending: boolean; recordingStopping?: boolean; onToggleRecording: () => Promise<void>;
   onToggleTranscription: () => void; onOpenDevices: () => void; onParticipants: () => void; onFinish: (generate: boolean) => void;
   isCameraBlur?: boolean; cameraBlurPending?: boolean; cameraBlurSupported?: boolean; onToggleCameraBlur?: () => Promise<void>;
 }) {
@@ -104,15 +104,15 @@ export function MeetingControls({ busy, connected, devicePending, isMuted, micro
       {canManageMeeting && (
         <button
           type="button"
-          className={`call-control ${recording ? 'control-active control-recording' : ''}`}
-          aria-label={recording ? 'Hentikan rekaman' : 'Mulai rekaman'}
-          aria-pressed={recording}
-          aria-busy={recordingPending}
-          disabled={busy || recordingPending || !connected}
+          className={`call-control ${recording && !recordingStopping ? 'control-active control-recording' : ''}`}
+          aria-label={recordingStopping ? 'Menyimpan rekaman' : recording ? 'Hentikan rekaman' : 'Mulai rekaman'}
+          aria-pressed={recording && !recordingStopping}
+          aria-busy={recordingPending || recordingStopping}
+          disabled={busy || recordingPending || recordingStopping || !connected}
           onClick={() => void onToggleRecording()}
         >
-          {recordingPending ? <Loader2 className="ui-spinner" size={22} aria-hidden="true" /> : recording ? <Square size={22} /> : <Circle size={22} />}
-          <span>{recordingPending ? 'Memproses…' : recording ? 'Hentikan' : 'Rekaman'}</span>
+          {recordingPending || recordingStopping ? <Loader2 className="ui-spinner" size={22} aria-hidden="true" /> : recording ? <Square size={22} /> : <Circle size={22} />}
+          <span>{recordingStopping ? 'Menyimpan…' : recordingPending ? 'Memproses…' : recording ? 'Hentikan' : 'Rekaman'}</span>
         </button>
       )}
       {onOpenBackgrounds ? <button type="button" className="call-control" aria-label="Latar kamera" aria-haspopup="dialog" disabled={busy || devicePending || cameraPending || !connected} onClick={onOpenBackgrounds}><Sparkles size={22} /><span>Latar kamera</span></button> : cameraBlurSupported && onToggleCameraBlur ? <button type="button" className={`call-control ${isCameraBlur ? 'control-active' : ''}`} aria-label={isCameraBlur ? 'Nonaktifkan blur latar belakang' : 'Aktifkan blur latar belakang'} aria-pressed={isCameraBlur} aria-busy={cameraBlurPending} disabled={busy || !isCameraEnabled || cameraBlurPending || devicePending || !connected} onClick={() => void onToggleCameraBlur()}><Sparkles size={22} /><span>Blur latar</span></button> : null}
