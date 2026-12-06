@@ -76,3 +76,7 @@ __pycache__/
 # Editor swap files
 *.swp
 *.swo
+
+# Benchmark raw outputs & generated PDF reports
+Laporan_Benchmark_*.pdf
+server/scripts/benchmark-results*.json
