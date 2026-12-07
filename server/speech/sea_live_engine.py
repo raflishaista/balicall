@@ -11,7 +11,14 @@ class SeaEngine:
         torch.set_num_threads(int(os.getenv('SEA_CPU_THREADS','4')))
         self.lock=threading.Lock()
         # Deployment supplies the pinned local snapshot, with HF offline mode enabled.
-        self.model=SeaASR.from_pretrained(os.environ['SEA_MODEL_PATH'],device='cpu')
+        device=os.getenv('SEA_DEVICE','cpu')
+        if device not in ('cpu','cuda'):
+            raise ValueError('SEA_DEVICE must be cpu or cuda')
+        if device=='cuda':
+            if not torch.cuda.is_available():
+                raise RuntimeError('SEA CUDA requested but unavailable')
+            torch.cuda.set_per_process_memory_fraction(0.16)
+        self.model=SeaASR.from_pretrained(os.environ['SEA_MODEL_PATH'],device=device)
         self.model.transcribe(np.zeros(16000,dtype=np.float32),return_words=True)
 
     def new_detector(self):

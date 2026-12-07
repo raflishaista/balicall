@@ -5,11 +5,13 @@ import { MING_LIVE_MODEL } from './mingLiveConfig.js';
 
 export const PYANNOTE_JSWOOK = 'pyannote-jswook';
 export const QWEN_STT_MODEL = 'qwen3-asr-0.6b';
+export const QWEN_17B_BATCH_MODEL = 'qwen3-asr-1.7b';
 export const QWEN_GGUF_MODEL = 'qwen3-asr-0.6b-gguf-q8';
 export function availableSttModels(config) {
   const models = config.sttModels?.length ? config.sttModels : (config.sttModel ? [config.sttModel] : []);
-  return [...new Set([...models.filter(model => model !== SEA_LIVE_MODEL && model !== MING_LIVE_MODEL && (model !== QWEN_STT_MODEL || config.qwenSttBaseUrl) && (model !== QWEN_GGUF_MODEL || config.qwenGgufSttBaseUrl)),
-    ...(config.qwenSttBaseUrl ? [QWEN_STT_MODEL] : []), ...(config.qwenGgufSttBaseUrl ? [QWEN_GGUF_MODEL] : [])])];
+  return [...new Set([...models.filter(model => model !== SEA_LIVE_MODEL && model !== MING_LIVE_MODEL && model !== QWEN_17B_BATCH_MODEL && (model !== QWEN_STT_MODEL || config.qwenSttBaseUrl) && (model !== QWEN_GGUF_MODEL || config.qwenGgufSttBaseUrl)),
+    ...(config.qwenSttBaseUrl ? [QWEN_STT_MODEL] : []), ...(config.qwenGgufSttBaseUrl ? [QWEN_GGUF_MODEL] : []),
+    ...(config.recordingQwen17Url ? [QWEN_17B_BATCH_MODEL] : [])])];
 }
 
 export function loadConfig(env = process.env) {
@@ -87,6 +89,8 @@ export function loadConfig(env = process.env) {
 
     qwenSttBaseUrl: env.QWEN_STT_BASE_URL || '',
     qwenGgufSttBaseUrl: env.QWEN_GGUF_STT_BASE_URL || '',
+    recordingQwen17Url: env.RECORDING_QWEN_17B_URL || '',
+    recordingQwen17Key: env.RECORDING_QWEN_17B_KEY_FILE ? readFileSync(env.RECORDING_QWEN_17B_KEY_FILE, 'utf8').trim() : '',
     qwenQ8BatchUrl: env.QWEN_Q8_BATCH_URL || '',
     qwenQ8BatchKey: env.QWEN_Q8_BATCH_KEY || '',
     qwenBatchEnabled: env.QWEN_BATCH_ENABLED === 'true',
@@ -155,8 +159,8 @@ export function loadConfig(env = process.env) {
   if (config.sttModel === QWEN_STT_MODEL && !config.qwenSttBaseUrl) throw new Error('Qwen requires QWEN_STT_BASE_URL');
   if (Boolean(config.qwenGgufLiveUrl) !== Boolean(config.qwenGgufLiveSecret) || (config.qwenGgufLiveSecret && config.qwenGgufLiveSecret.length < 32)) throw new Error('Q8 live requires a paired URL and secret of at least 32 characters');
   if (config.qwenGgufLiveUrl && !/^\/[\w/-]+$/.test(config.qwenGgufLiveUrl)) throw new Error('Q8 live URL must be a same-origin path');
-  if (config.qwenGgufLiveUrl) { const health = new URL(config.qwenGgufLiveHealthUrl); if (health.protocol !== 'http:' || !['127.0.0.1','localhost','[::1]'].includes(health.hostname) || health.username || health.password || health.search || health.hash) throw new Error('Q8 live health must use a local HTTP address'); }
-  if (config.qwenGgufSttBaseUrl) { const url = new URL(config.qwenGgufSttBaseUrl); if (url.protocol !== 'http:' || !['127.0.0.1','localhost','[::1]'].includes(url.hostname)) throw new Error('Qwen GGUF worker must use a local HTTP address'); }
+  if (config.qwenGgufLiveUrl) { const health = new URL(config.qwenGgufLiveHealthUrl); if (!['http:', 'https:'].includes(health.protocol) || health.username || health.password || health.search || health.hash) throw new Error('Q8 live health must use a valid HTTP(S) address'); }
+  if (config.qwenGgufSttBaseUrl) { const url = new URL(config.qwenGgufSttBaseUrl); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error('Qwen GGUF worker must use a valid HTTP(S) address'); }
   if (config.sttProvider === 'server' && (!config.sttModel || !(config.sttModel === QWEN_STT_MODEL ? config.qwenSttBaseUrl : config.sttBaseUrl))) throw new Error('Server STT requires its endpoint and STT_MODEL');
   if (config.sttModel && !config.sttModels.includes(config.sttModel)) throw new Error('STT_MODELS must include STT_MODEL');
   for (const [field, protocols] of [['livekitUrl', ['ws:', 'wss:']], ['llmBaseUrl', ['http:', 'https:']], ['sttBaseUrl', ['http:', 'https:']], ['qwenSttBaseUrl', ['http:', 'https:']]]) {
@@ -168,7 +172,7 @@ export function loadConfig(env = process.env) {
   if (!Number.isInteger(config.recordingUploadMaxMb) || config.recordingUploadMaxMb < 1 || config.recordingUploadMaxMb > 5000) throw new Error('RECORDING_UPLOAD_MAX_MB must be an integer from 1 to 5000');
   if (config.qwenQ8BatchUrl) {
     const url = new URL(config.qwenQ8BatchUrl);
-    if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) || url.username || url.password || url.search || url.hash || !config.qwenQ8BatchKey) throw new Error('Q8 batch requires a local HTTP endpoint and a key');
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || !config.qwenQ8BatchKey) throw new Error('Q8 batch requires a valid HTTP(S) endpoint and a key');
   }
   if (!['web', 'sdk'].includes(config.qwenBatchEgressMode)) throw new Error('QWEN_BATCH_EGRESS_MODE must be web or sdk');
   if (!Number.isInteger(config.recordingPollMs) || config.recordingPollMs < 1000 || config.recordingPollMs > 60000) throw new Error('RECORDING_POLL_MS must be 1000–60000 milliseconds');
@@ -182,7 +186,13 @@ export function loadConfig(env = process.env) {
   config.recordingLlmModels = [...new Set([config.llmModel, ...config.recordingLlmModels])];
   config.recordingSttModels = [...new Set([config.recordingSttModel, ...config.recordingSttModels].filter(Boolean))]
     .filter(name => (name !== QWEN_STT_MODEL || config.qwenSttBaseUrl)
-      && (name !== QWEN_GGUF_MODEL || config.qwenQ8BatchUrl));
+      && (name !== QWEN_GGUF_MODEL || config.qwenQ8BatchUrl)
+      && (name !== QWEN_17B_BATCH_MODEL || config.recordingQwen17Url));
+  if (config.recordingQwen17Url) {
+    const url = new URL(config.recordingQwen17Url);
+    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.username || url.password || url.search || url.hash || !config.recordingQwen17Key) throw new Error('Qwen 1.7B batch requires a local authenticated HTTP worker');
+    if (!config.recordingSttModels.includes(QWEN_17B_BATCH_MODEL)) config.recordingSttModels.push(QWEN_17B_BATCH_MODEL);
+  }
   if (config.qwenSttBaseUrl && !config.recordingSttModels.includes(QWEN_STT_MODEL)) config.recordingSttModels.push(QWEN_STT_MODEL);
   if (config.qwenQ8BatchUrl && !config.recordingSttModels.includes(QWEN_GGUF_MODEL)) config.recordingSttModels.push(QWEN_GGUF_MODEL);
   for (const name of [...config.recordingLlmModels, ...config.recordingSttModels]) {
@@ -191,12 +201,13 @@ export function loadConfig(env = process.env) {
   config.recordingDiarizers = ['none', ...new Set(config.recordingDiarizers.filter(name => ['pyannote', 'nemotron'].includes(name)))];
   if (config.recordingPyannoteUrl) {
     const url = new URL(config.recordingPyannoteUrl);
-    if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
-      || url.username || url.password || url.search || url.hash || !env.RECORDING_PYANNOTE_KEY_FILE) {
-      throw new Error('Recording Pyannote requires a local HTTP endpoint and a key file');
+    const directKey = (env.RECORDING_PYANNOTE_API_KEY || '').trim();
+    if (!['http:', 'https:'].includes(url.protocol)
+      || url.username || url.password || url.search || url.hash || (!env.RECORDING_PYANNOTE_KEY_FILE && !directKey)) {
+      throw new Error('Recording Pyannote requires a valid HTTP(S) endpoint and a key or key file');
     }
-    config.recordingPyannoteKey = readFileSync(env.RECORDING_PYANNOTE_KEY_FILE, 'utf8').trim();
-    if (!config.recordingPyannoteKey) throw new Error('Recording Pyannote key file is empty');
+    config.recordingPyannoteKey = directKey || readFileSync(env.RECORDING_PYANNOTE_KEY_FILE, 'utf8').trim();
+    if (!config.recordingPyannoteKey) throw new Error('Recording Pyannote key is empty');
     if (config.recordingSttModels.includes('small')) config.recordingDiarizers.push(PYANNOTE_JSWOOK);
   }
 

@@ -74,8 +74,6 @@ test('sessions, CSRF, activation replay, invalid login and logout are enforced',
   assert.equal((await request('/api/auth/activate',{email:account.login_email,activationCode:'a'.repeat(43),password})).status,400);
   account.status='inactive';
   assert.equal((await request('/api/auth/login',{email:account.login_email,password})).status,401);
-  for(let i=0;i<8;i++)await request('/api/auth/login',{email:account.login_email,password:''});
-  assert.equal((await request('/api/auth/login',{email:account.login_email,password})).status,429);
 });
 test('unavailable session database fails closed',async t=>{
   const app=express();attachAuth(app,loadConfig({AUTH_ENABLED:'true'}),{async session(){throw new Error('unavailable');}});

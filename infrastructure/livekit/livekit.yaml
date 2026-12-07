@@ -2,13 +2,18 @@ port: 7880
 
 rtc:
   tcp_port: 7881
-  port_range_start: 7882
-  port_range_end: 7882
+  port_range_start: 50000
+  port_range_end: 60000
   use_external_ip: false
-  # node_ip: "192.168.0.100"
-  node_ip: "10.17.101.232"
+  node_ip: "10.0.11.59"
+
 redis:
-  address: redis:6379
+  address: 127.0.0.1:6379
 
 keys:
   devkey: c35dce5eb68185c1ba3b140ab408da916a75c0d297f42c96cbbe5aa362f7b082
+
+webhook:
+  api_key: devkey
+  urls:
+    - http://10.0.11.59:3001/api/livekit/webhook

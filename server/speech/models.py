@@ -7,8 +7,12 @@ import gc
 from collections import OrderedDict
 
 
-def model_sources(default_model, indonesian_path):
-    sources = {default_model: default_model, "small": "small"}
+def model_sources(default_model, indonesian_path, *, small_path="small", base_path="base"):
+    sources = {"base": base_path, "small": small_path, default_model: default_model}
+    if default_model == "small":
+        sources["small"] = small_path
+    elif default_model == "base":
+        sources["base"] = base_path
     if indonesian_path:
         sources["small-id"] = indonesian_path
     elif default_model == "small-id":
@@ -18,8 +22,8 @@ def model_sources(default_model, indonesian_path):
 
 class ModelRegistry:
     def __init__(self, sources, loader, capacity=1):
-        if capacity not in (1, 2):
-            raise ValueError('Model cache capacity must be 1 or 2')
+        if capacity not in (1, 2, 3):
+            raise ValueError('Model cache capacity must be 1, 2 or 3')
         self.sources = sources
         self.loader = loader
         self.active = None

@@ -132,7 +132,7 @@ export function mediaChoices(preferences: MeetingPreferences, qwenDiarizationRea
 }
 
 export function supportsSharedMicrophone(model?: string, qwenDiarizationReady = false) {
-  if (model === 'qwen3-asr-0.6b-gguf-q8') return false;
+  if (model === 'qwen3-asr-0.6b-gguf-q8' || model === 'qwen3-asr-1.7b') return false;
   if (model === MING_LIVE_MODEL) return false;
   if (model === SEA_LIVE_MODEL) return qwenDiarizationReady;
   return !model?.startsWith('qwen3-asr-') || qwenDiarizationReady;
@@ -162,6 +162,7 @@ export function resolveTranscriptionPreferences(preferences: MeetingPreferences,
 
 export function transcriptionModelLabel(model: string) {
   if (model === QWEN_GGUF_LIVE_MODEL) return 'Qwen3-ASR 0.6B · Q8 + Nemotron (Lokal)';
+  if (model === 'qwen3-asr-1.7b') return 'Qwen3-ASR 1.7B';
   if (model === 'qwen3-asr-0.6b-gguf-q8') return 'Qwen3-ASR 0.6B · GGUF Q8 (Lokal, per potongan)';
   if (model === SEA_LIVE_MODEL) return 'SEA-ASR-ID · Live (Indonesia)';
   if (model === MING_LIVE_MODEL) return 'Ming ASR Tiny · Live (Inggris)';
@@ -182,6 +183,7 @@ export function transcriptionModelShortTag(model?: string): string | null {
   if (model === 'qwen3-asr-0.6b-live') return 'Langsung + pisah suara';
   if (model === QWEN_GGUF_LIVE_MODEL) return 'Hemat + pisah suara';
   if (model === 'qwen3-asr-0.6b') return 'Istilah teknis ID/EN';
+  if (model === 'qwen3-asr-1.7b') return 'GPU, per potongan';
   if (model === 'qwen3-asr-0.6b-gguf-q8') return 'Ringan per kalimat';
   if (model === MING_LIVE_MODEL) return 'Ringan, rapat Inggris';
   return null;
@@ -197,6 +199,7 @@ export function transcriptionModelDescription(model?: string): string | null {
   if (model === 'qwen3-asr-0.6b-live') return 'Langsung + pisah pembicara di 1 mikrofon.';
   if (model === QWEN_GGUF_LIVE_MODEL) return 'Hemat RAM/VRAM + pisah suara ruang rapat.';
   if (model === 'qwen3-asr-0.6b') return 'Akurat untuk istilah teknis & dwibahasa.';
+  if (model === 'qwen3-asr-1.7b') return 'Transkrip per potongan audio melalui GPU. Gunakan mikrofon masing-masing.';
   if (model === 'qwen3-asr-0.6b-gguf-q8') return 'Versi ringan Qwen untuk transkrip per kalimat.';
   if (model === MING_LIVE_MODEL) return 'Ringan & cepat, khusus rapat Inggris.';
   return null;

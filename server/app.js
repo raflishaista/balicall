@@ -18,10 +18,10 @@ import { createGuestAccess } from './guestAccess.js';
 import { WorkspaceStore } from './workspaceStore.js';
 import { attachWorkspaceApi } from './workspaceApi.js';
 import { createNotifications } from './notifications.js';
-import { effectiveLlm, ServiceError, summarize, transcribeAudio, batchDiarizeAudio, normalizeTranscriptText } from './providers.js';
+import { effectiveLlm, fetchJson, ServiceError, summarize, transcribeAudio, batchDiarizeAudio, normalizeTranscriptText } from './providers.js';
 import { attachRecordingUploads } from './recordingUploads.js';
 import { createPostMeetingBatch, publicBatch } from './postMeetingBatch.js';
-import { availableSttModels, QWEN_STT_MODEL } from './config.js';
+import { availableSttModels, QWEN_17B_BATCH_MODEL, QWEN_STT_MODEL } from './config.js';
 import { qwenDiarizationReady, qwenGgufReady } from './qwenCapabilities.js';
 import { createItProjectClient } from './itproject/client.js';
 import { createStorage } from './storage/index.js';
@@ -1071,7 +1071,13 @@ async function syncActionItemsToItProject(
     let livekitStatus = 'unavailable';
     try { await probe(); livekitStatus = 'reachable'; } catch { /* API health is independent of SFU. */ }
     const llmEffectiveProvider = effectiveLlm(config);
-    const [qwenLive, mingLive, seaLive, qwenGguf, qwenGgufLive] = await Promise.all([qwenLiveCapabilities(config, fetchImpl), mingLiveCapabilities(config, fetchImpl), seaLiveCapabilities(config, fetchImpl), qwenGgufReady(config, fetchImpl), qwenGgufLiveCapabilities(config,fetchImpl)]);
+    const [qwenLive, mingLive, seaLive, qwenGguf, qwenGgufLive, qwen17] = await Promise.all([qwenLiveCapabilities(config, fetchImpl), mingLiveCapabilities(config, fetchImpl), seaLiveCapabilities(config, fetchImpl), qwenGgufReady(config, fetchImpl), qwenGgufLiveCapabilities(config, fetchImpl),
+      config.recordingQwen17Url
+        ? fetchJson(new URL('/health', config.recordingQwen17Url), {
+          headers: { Authorization: 'Bearer ' + config.recordingQwen17Key },
+        }, 2000, fetchImpl).catch(() => null)
+        : null,
+    ]);
     const seaLivePilotReady = config.seaLivePilotEnabled && seaLive.ready;
     res.json({
       status: 'ok',
@@ -1096,7 +1102,10 @@ async function syncActionItemsToItProject(
       seaLivePilotReady,
       seaLiveDiarizationReady: seaLivePilotReady && seaLive.diarization,
       sttModel: config.sttModel,
-      sttModels: [...availableSttModels(config).filter(model => model !== 'qwen3-asr-0.6b-gguf-q8' || qwenGguf),
+      sttModels: [...availableSttModels(config).filter(model => {
+        if (model === QWEN_17B_BATCH_MODEL) return qwen17?.ready === true && qwen17.model === model;
+        return model !== 'qwen3-asr-0.6b-gguf-q8' || qwenGguf;
+      }),
         ...(config.liveSttUrl && config.liveSttSecret ? ['whisperlivekit-small'] : []),
         ...(qwenLive.ready ? [QWEN_LIVE_MODEL] : []),
         ...(qwenGgufLive.ready && qwenGgufLive.diarization ? [QWEN_GGUF_LIVE_MODEL] : []),

@@ -35,7 +35,12 @@ API_KEY = os.getenv("SPEECH_API_KEY", "")
 HF_TOKEN = os.getenv("HF_TOKEN", "")
 DIARIZATION_ONLY = os.getenv("SPEECH_DIARIZATION_ONLY") == "true"
 lock = Lock()
-SOURCES = model_sources(MODEL, os.getenv("WHISPER_SMALL_ID_PATH", ""))
+SOURCES = model_sources(
+    MODEL,
+    os.getenv("WHISPER_SMALL_ID_PATH", ""),
+    small_path=os.getenv("WHISPER_SMALL_PATH", "small"),
+    base_path=os.getenv("WHISPER_BASE_PATH", "base"),
+)
 BEAM_SIZE = int(os.getenv("WHISPER_BEAM_SIZE", "1"))
 CPU_THREADS = int(os.getenv("WHISPER_CPU_THREADS", "4"))
 DEFAULT_PROMPT_ID = (

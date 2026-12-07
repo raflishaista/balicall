@@ -7,7 +7,7 @@ import { dirname, extname, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { fetchJson, ServiceError, summarize } from './providers.js';
-import { PYANNOTE_JSWOOK, QWEN_GGUF_MODEL, QWEN_STT_MODEL } from './config.js';
+import { PYANNOTE_JSWOOK, QWEN_17B_BATCH_MODEL, QWEN_GGUF_MODEL, QWEN_STT_MODEL } from './config.js';
 import { getPool } from './db.js';
 import * as uploads from './recordingStore.js';
 
@@ -89,11 +89,12 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
           { headers: key ? { Authorization: `Bearer ${key}` } : {} }, 2000, fetchImpl);
       } catch { return null; }
     };
-    const [whisper, qwen, q8, pyannote] = await Promise.all([
+    const [whisper, qwen, q8, pyannote, qwen17] = await Promise.all([
       probe(config.recordingSttUrl, config.recordingSttKey),
       probe(config.qwenSttBaseUrl, config.qwenSttKey),
       probe(config.qwenQ8BatchUrl, config.qwenQ8BatchKey),
       probe(config.recordingPyannoteUrl, config.recordingPyannoteKey),
+      probe(config.recordingQwen17Url, config.recordingQwen17Key),
     ]);
     const advertised = (worker, model) => {
       const entry = Array.isArray(worker?.recordingModels)
@@ -105,6 +106,8 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
       let candidates;
       if (model === QWEN_GGUF_MODEL) {
         candidates = q8?.ready === true && q8.model === model && q8.batchDiarization === true ? ['nemotron'] : [];
+      } else if (model === QWEN_17B_BATCH_MODEL) {
+        candidates = qwen17?.ready === true && qwen17.model === model ? advertised(qwen17, model).filter(name => name === 'none') : [];
       } else if (model === QWEN_STT_MODEL) {
         candidates = advertised(qwen, model)
           .filter(name => name === 'none' || (name === 'nemotron' && config.recordingDiarizers.includes(name)));
@@ -274,10 +277,11 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
       }
       const isQwen = row.stt_model === QWEN_STT_MODEL;
       const isQ8 = row.stt_model === QWEN_GGUF_MODEL;
-      const endpoint = isQ8 ? config.qwenQ8BatchUrl : isQwen ? config.qwenSttBaseUrl : config.recordingSttUrl;
+      const isQwen17 = row.stt_model === QWEN_17B_BATCH_MODEL;
+      const endpoint = isQwen17 ? config.recordingQwen17Url : isQ8 ? config.qwenQ8BatchUrl : isQwen ? config.qwenSttBaseUrl : config.recordingSttUrl;
       if (!endpoint) throw new ServiceError('Worker untuk model transkripsi ini belum dikonfigurasi.', 503);
       const base = endpoint.replace(/\/+$/, '');
-      const sttKey = isQ8 ? config.qwenQ8BatchKey : isQwen ? config.qwenSttKey : config.recordingSttKey;
+      const sttKey = isQwen17 ? config.recordingQwen17Key : isQ8 ? config.qwenQ8BatchKey : isQwen ? config.qwenSttKey : config.recordingSttKey;
       const headers = sttKey ? { Authorization: `Bearer ${sttKey}` } : {};
       const form = new FormData();
       // File-backed Blob: streams audio-only (or original file on fallback) from disk instead of RAM.

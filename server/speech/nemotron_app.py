@@ -41,7 +41,7 @@ app.state.processor = None
 
 @app.get("/health")
 def health():
-    return {"ready": app.state.model is not None, "model": "nemotron-3-diarization", "mode": STREAMING_MODE}
+    return {"ready": app.state.model is not None, "diarization": True, "model": "nemotron-3-diarization", "mode": STREAMING_MODE}
 
 
 def run_diarization(audio):

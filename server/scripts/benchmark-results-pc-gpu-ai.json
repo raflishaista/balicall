@@ -1,0 +1,4241 @@
+{
+  "generatedAt": "2026-12-04T12:06:32.655Z",
+  "host": {
+    "platform": "linux",
+    "release": "6.8.0-107-generic",
+    "cpuModel": "Intel(R) Core(TM) i9-14900K",
+    "logicalCpus": 32,
+    "totalRamGiB": 62.37,
+    "docker": {
+      "cpus": 32,
+      "memTotalMiB": 63867.8,
+      "memTotalGiB": 62.37,
+      "dockerVersion": "29.10.1",
+      "os": "Ubuntu 22.04.5 LTS"
+    }
+  },
+  "scenarios": {
+    "0_idle_baseline": {
+      "durationSec": 30,
+      "healthLatencyMs": 36.5,
+      "healthOk": true,
+      "stats": {
+        "sampleCount": 6,
+        "coreStack": {
+          "avgCpuPct": 2.4,
+          "peakCpuPct": 2.7,
+          "avgMemMiB": 298.5,
+          "peakMemMiB": 299.1
+        },
+        "dockerVm": {
+          "peakTotalMemMiB": 325.3,
+          "limitMemMiB": 63866.9,
+          "peakMemPct": 0.5
+        },
+        "loadgen": {
+          "peakCpuPct": 0,
+          "peakMemMiB": 0
+        },
+        "host": {
+          "avgNodeRssMiB": 382.8,
+          "peakNodeRssMiB": 384.6,
+          "peakPostgresRssMiB": 65.8,
+          "peakHostMemPct": 24.4,
+          "peakGpuMemUsedMiB": 14742,
+          "peakGpuUtilPct": 0
+        },
+        "containers": {
+          "balicall-postgres": {
+            "avgCpuPct": 0,
+            "peakCpuPct": 0,
+            "avgMemMiB": 26.2,
+            "peakMemMiB": 26.2
+          },
+          "balicall-minio": {
+            "avgCpuPct": 0,
+            "peakCpuPct": 0.1,
+            "avgMemMiB": 79.1,
+            "peakMemMiB": 79.1
+          },
+          "balicall-egress": {
+            "avgCpuPct": 1.2,
+            "peakCpuPct": 1.4,
+            "avgMemMiB": 43.4,
+            "peakMemMiB": 43.8
+          },
+          "balicall-livekit": {
+            "avgCpuPct": 0.2,
+            "peakCpuPct": 0.3,
+            "avgMemMiB": 170.4,
+            "peakMemMiB": 170.7
+          },
+          "balicall-redis": {
+            "avgCpuPct": 1,
+            "peakCpuPct": 1.1,
+            "avgMemMiB": 5.5,
+            "peakMemMiB": 5.7
+          }
+        }
+      }
+    },
+    "1a_single_room_realistic": {
+      "steps": [
+        {
+          "totalParticipants": 5,
+          "videoPubs": 4,
+          "subscribers": 1,
+          "exitCode": 0,
+          "tracksReceived": 4,
+          "tracksExpected": 4,
+          "trackSuccessPct": 100,
+          "totalBitrate": "1.7mbps (1.7mbps avg)",
+          "pktLossCount": 0,
+          "pktLossPct": 0,
+          "connectFailures": 0,
+          "subErrors": 0,
+          "livekitPeakCpuPct": 7.6,
+          "livekitPeakMemMiB": 191.8,
+          "loadgenPeakCpuPct": 12.6,
+          "loadgenPeakMemMiB": 51.1,
+          "dockerVmPeakMemPct": 0.6,
+          "stats": {
+            "sampleCount": 5,
+            "coreStack": {
+              "avgCpuPct": 10.5,
+              "peakCpuPct": 12.5,
+              "avgMemMiB": 318,
+              "peakMemMiB": 319.6
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 396.9,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 0.6
+            },
+            "loadgen": {
+              "peakCpuPct": 12.6,
+              "peakMemMiB": 51.1
+            },
+            "host": {
+              "avgNodeRssMiB": 377.6,
+              "peakNodeRssMiB": 380.2,
+              "peakPostgresRssMiB": 65.8,
+              "peakHostMemPct": 24.4,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0,
+                "avgMemMiB": 26.2,
+                "peakMemMiB": 26.2
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0.1,
+                "avgMemMiB": 79.1,
+                "peakMemMiB": 79.1
+              },
+              "balicall-egress": {
+                "avgCpuPct": 1.7,
+                "peakCpuPct": 3.5,
+                "avgMemMiB": 43.2,
+                "peakMemMiB": 43.5
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 7.1,
+                "peakCpuPct": 7.6,
+                "avgMemMiB": 190,
+                "peakMemMiB": 191.8
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.7,
+                "peakCpuPct": 4.3,
+                "avgMemMiB": 5.7,
+                "peakMemMiB": 6
+              }
+            }
+          }
+        },
+        {
+          "totalParticipants": 10,
+          "videoPubs": 4,
+          "subscribers": 6,
+          "exitCode": 0,
+          "tracksReceived": 24,
+          "tracksExpected": 24,
+          "trackSuccessPct": 100,
+          "totalBitrate": "10.5mbps (1.7mbps avg)",
+          "pktLossCount": 0,
+          "pktLossPct": 0,
+          "connectFailures": 0,
+          "subErrors": 0,
+          "livekitPeakCpuPct": 55.3,
+          "livekitPeakMemMiB": 213.9,
+          "loadgenPeakCpuPct": 38.8,
+          "loadgenPeakMemMiB": 73.2,
+          "dockerVmPeakMemPct": 0.7,
+          "stats": {
+            "sampleCount": 5,
+            "coreStack": {
+              "avgCpuPct": 27.5,
+              "peakCpuPct": 63.2,
+              "avgMemMiB": 341.3,
+              "peakMemMiB": 342
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 441.4,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 0.7
+            },
+            "loadgen": {
+              "peakCpuPct": 38.8,
+              "peakMemMiB": 73.2
+            },
+            "host": {
+              "avgNodeRssMiB": 374,
+              "peakNodeRssMiB": 374.3,
+              "peakPostgresRssMiB": 65.8,
+              "peakHostMemPct": 24.5,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.2,
+                "peakCpuPct": 0.9,
+                "avgMemMiB": 26.2,
+                "peakMemMiB": 26.4
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0.1,
+                "avgMemMiB": 79.1,
+                "peakMemMiB": 79.1
+              },
+              "balicall-egress": {
+                "avgCpuPct": 1.7,
+                "peakCpuPct": 3.5,
+                "avgMemMiB": 43.1,
+                "peakMemMiB": 43.3
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 23.6,
+                "peakCpuPct": 55.3,
+                "avgMemMiB": 213.4,
+                "peakMemMiB": 213.9
+              },
+              "balicall-redis": {
+                "avgCpuPct": 2.2,
+                "peakCpuPct": 6.7,
+                "avgMemMiB": 5.7,
+                "peakMemMiB": 5.8
+              }
+            }
+          }
+        },
+        {
+          "totalParticipants": 20,
+          "videoPubs": 4,
+          "subscribers": 16,
+          "exitCode": 0,
+          "tracksReceived": 64,
+          "tracksExpected": 64,
+          "trackSuccessPct": 100,
+          "totalBitrate": "28.2mbps (1.8mbps avg)",
+          "pktLossCount": 0,
+          "pktLossPct": 0,
+          "connectFailures": 0,
+          "subErrors": 0,
+          "livekitPeakCpuPct": 114.8,
+          "livekitPeakMemMiB": 241,
+          "loadgenPeakCpuPct": 94.4,
+          "loadgenPeakMemMiB": 97.4,
+          "dockerVmPeakMemPct": 0.8,
+          "stats": {
+            "sampleCount": 5,
+            "coreStack": {
+              "avgCpuPct": 51,
+              "peakCpuPct": 123.3,
+              "avgMemMiB": 365.7,
+              "peakMemMiB": 368.8
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 492.4,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 0.8
+            },
+            "loadgen": {
+              "peakCpuPct": 94.4,
+              "peakMemMiB": 97.4
+            },
+            "host": {
+              "avgNodeRssMiB": 376.1,
+              "peakNodeRssMiB": 376.2,
+              "peakPostgresRssMiB": 65.8,
+              "peakHostMemPct": 24.5,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.2,
+                "peakCpuPct": 0.9,
+                "avgMemMiB": 26.2,
+                "peakMemMiB": 26.2
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0.1,
+                "avgMemMiB": 79.2,
+                "peakMemMiB": 79.2
+              },
+              "balicall-egress": {
+                "avgCpuPct": 1.8,
+                "peakCpuPct": 3.5,
+                "avgMemMiB": 43.3,
+                "peakMemMiB": 43.3
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 46.9,
+                "peakCpuPct": 114.8,
+                "avgMemMiB": 237.7,
+                "peakMemMiB": 241
+              },
+              "balicall-redis": {
+                "avgCpuPct": 2.2,
+                "peakCpuPct": 6.9,
+                "avgMemMiB": 5.6,
+                "peakMemMiB": 5.8
+              }
+            }
+          }
+        },
+        {
+          "totalParticipants": 30,
+          "videoPubs": 4,
+          "subscribers": 26,
+          "exitCode": 0,
+          "tracksReceived": 104,
+          "tracksExpected": 104,
+          "trackSuccessPct": 100,
+          "totalBitrate": "46.2mbps (1.8mbps avg)",
+          "pktLossCount": 0,
+          "pktLossPct": 0,
+          "connectFailures": 0,
+          "subErrors": 0,
+          "livekitPeakCpuPct": 108.6,
+          "livekitPeakMemMiB": 263.7,
+          "loadgenPeakCpuPct": 112.6,
+          "loadgenPeakMemMiB": 126.9,
+          "dockerVmPeakMemPct": 0.9,
+          "stats": {
+            "sampleCount": 5,
+            "coreStack": {
+              "avgCpuPct": 83.3,
+              "peakCpuPct": 117,
+              "avgMemMiB": 384.4,
+              "peakMemMiB": 391.2
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 544.2,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 0.9
+            },
+            "loadgen": {
+              "peakCpuPct": 112.6,
+              "peakMemMiB": 126.9
+            },
+            "host": {
+              "avgNodeRssMiB": 377.4,
+              "peakNodeRssMiB": 377.5,
+              "peakPostgresRssMiB": 65.8,
+              "peakHostMemPct": 24.6,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0,
+                "avgMemMiB": 26.2,
+                "peakMemMiB": 26.2
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0.1,
+                "peakCpuPct": 0.3,
+                "avgMemMiB": 79.1,
+                "peakMemMiB": 79.2
+              },
+              "balicall-egress": {
+                "avgCpuPct": 1.4,
+                "peakCpuPct": 1.7,
+                "avgMemMiB": 43.1,
+                "peakMemMiB": 43.8
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 79.5,
+                "peakCpuPct": 108.6,
+                "avgMemMiB": 256.6,
+                "peakMemMiB": 263.7
+              },
+              "balicall-redis": {
+                "avgCpuPct": 2.3,
+                "peakCpuPct": 7.1,
+                "avgMemMiB": 5.6,
+                "peakMemMiB": 5.8
+              }
+            }
+          }
+        },
+        {
+          "totalParticipants": 50,
+          "videoPubs": 4,
+          "subscribers": 46,
+          "exitCode": 0,
+          "tracksReceived": 184,
+          "tracksExpected": 184,
+          "trackSuccessPct": 100,
+          "totalBitrate": "83.5mbps (1.8mbps avg)",
+          "pktLossCount": 0,
+          "pktLossPct": 0,
+          "connectFailures": 0,
+          "subErrors": 0,
+          "livekitPeakCpuPct": 124.7,
+          "livekitPeakMemMiB": 305.3,
+          "loadgenPeakCpuPct": 164.2,
+          "loadgenPeakMemMiB": 175.3,
+          "dockerVmPeakMemPct": 1,
+          "stats": {
+            "sampleCount": 6,
+            "coreStack": {
+              "avgCpuPct": 109.9,
+              "peakCpuPct": 127.4,
+              "avgMemMiB": 428.2,
+              "peakMemMiB": 432.9
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 634.4,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 1
+            },
+            "loadgen": {
+              "peakCpuPct": 164.2,
+              "peakMemMiB": 175.3
+            },
+            "host": {
+              "avgNodeRssMiB": 378.8,
+              "peakNodeRssMiB": 379.1,
+              "peakPostgresRssMiB": 65.8,
+              "peakHostMemPct": 24.8,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.1,
+                "peakCpuPct": 0.9,
+                "avgMemMiB": 26.2,
+                "peakMemMiB": 26.2
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0.1,
+                "avgMemMiB": 79.1,
+                "peakMemMiB": 79.1
+              },
+              "balicall-egress": {
+                "avgCpuPct": 1.5,
+                "peakCpuPct": 1.8,
+                "avgMemMiB": 43.1,
+                "peakMemMiB": 43.3
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 106.4,
+                "peakCpuPct": 124.7,
+                "avgMemMiB": 300.3,
+                "peakMemMiB": 305.3
+              },
+              "balicall-redis": {
+                "avgCpuPct": 2,
+                "peakCpuPct": 6.8,
+                "avgMemMiB": 5.7,
+                "peakMemMiB": 5.9
+              }
+            }
+          }
+        },
+        {
+          "totalParticipants": 75,
+          "videoPubs": 4,
+          "subscribers": 71,
+          "exitCode": 0,
+          "tracksReceived": 284,
+          "tracksExpected": 284,
+          "trackSuccessPct": 100,
+          "totalBitrate": "128.1mbps (1.8mbps avg)",
+          "pktLossCount": 0,
+          "pktLossPct": 0,
+          "connectFailures": 0,
+          "subErrors": 0,
+          "livekitPeakCpuPct": 194.9,
+          "livekitPeakMemMiB": 367.9,
+          "loadgenPeakCpuPct": 261.1,
+          "loadgenPeakMemMiB": 230.6,
+          "dockerVmPeakMemPct": 1.2,
+          "stats": {
+            "sampleCount": 6,
+            "coreStack": {
+              "avgCpuPct": 167.8,
+              "peakCpuPct": 197.4,
+              "avgMemMiB": 488.2,
+              "peakMemMiB": 496
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 752.4,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 1.2
+            },
+            "loadgen": {
+              "peakCpuPct": 261.1,
+              "peakMemMiB": 230.6
+            },
+            "host": {
+              "avgNodeRssMiB": 380.7,
+              "peakNodeRssMiB": 381.1,
+              "peakPostgresRssMiB": 67.3,
+              "peakHostMemPct": 25.1,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.1,
+                "peakCpuPct": 0.2,
+                "avgMemMiB": 26.3,
+                "peakMemMiB": 26.3
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0.3,
+                "peakCpuPct": 1.4,
+                "avgMemMiB": 79.1,
+                "peakMemMiB": 79.1
+              },
+              "balicall-egress": {
+                "avgCpuPct": 1.4,
+                "peakCpuPct": 1.6,
+                "avgMemMiB": 43.1,
+                "peakMemMiB": 43.4
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 162.3,
+                "peakCpuPct": 194.9,
+                "avgMemMiB": 360.1,
+                "peakMemMiB": 367.9
+              },
+              "balicall-redis": {
+                "avgCpuPct": 3.8,
+                "peakCpuPct": 9.4,
+                "avgMemMiB": 5.9,
+                "peakMemMiB": 6.1
+              }
+            }
+          }
+        },
+        {
+          "totalParticipants": 100,
+          "videoPubs": 4,
+          "subscribers": 96,
+          "exitCode": 0,
+          "tracksReceived": 384,
+          "tracksExpected": 384,
+          "trackSuccessPct": 100,
+          "totalBitrate": "169.5mbps (1.8mbps avg)",
+          "pktLossCount": 0,
+          "pktLossPct": 0,
+          "connectFailures": 0,
+          "subErrors": 0,
+          "livekitPeakCpuPct": 234.7,
+          "livekitPeakMemMiB": 446.6,
+          "loadgenPeakCpuPct": 302,
+          "loadgenPeakMemMiB": 296.5,
+          "dockerVmPeakMemPct": 1.4,
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 190.7,
+              "peakCpuPct": 239.9,
+              "avgMemMiB": 562.5,
+              "peakMemMiB": 574.7
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 897.5,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 1.4
+            },
+            "loadgen": {
+              "peakCpuPct": 302,
+              "peakMemMiB": 296.5
+            },
+            "host": {
+              "avgNodeRssMiB": 384.6,
+              "peakNodeRssMiB": 385.3,
+              "peakPostgresRssMiB": 67.3,
+              "peakHostMemPct": 25.3,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0,
+                "avgMemMiB": 26.3,
+                "peakMemMiB": 26.3
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0.1,
+                "avgMemMiB": 79.1,
+                "peakMemMiB": 79.1
+              },
+              "balicall-egress": {
+                "avgCpuPct": 1.5,
+                "peakCpuPct": 1.9,
+                "avgMemMiB": 43.4,
+                "peakMemMiB": 43.7
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 186.1,
+                "peakCpuPct": 234.7,
+                "avgMemMiB": 434.2,
+                "peakMemMiB": 446.6
+              },
+              "balicall-redis": {
+                "avgCpuPct": 3.1,
+                "peakCpuPct": 8.9,
+                "avgMemMiB": 5.8,
+                "peakMemMiB": 5.9
+              }
+            }
+          }
+        },
+        {
+          "totalParticipants": 150,
+          "videoPubs": 4,
+          "subscribers": 146,
+          "exitCode": 0,
+          "tracksReceived": 584,
+          "tracksExpected": 584,
+          "trackSuccessPct": 100,
+          "totalBitrate": "168.8mbps (1.2mbps avg)",
+          "pktLossCount": 34169,
+          "pktLossPct": 4.5,
+          "connectFailures": 0,
+          "subErrors": 0,
+          "livekitPeakCpuPct": 286.6,
+          "livekitPeakMemMiB": 633.9,
+          "loadgenPeakCpuPct": 414.1,
+          "loadgenPeakMemMiB": 548.1,
+          "dockerVmPeakMemPct": 2.1,
+          "stats": {
+            "sampleCount": 8,
+            "coreStack": {
+              "avgCpuPct": 237.3,
+              "peakCpuPct": 293.4,
+              "avgMemMiB": 673.4,
+              "peakMemMiB": 762.2
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 1336.6,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 2.1
+            },
+            "loadgen": {
+              "peakCpuPct": 414.1,
+              "peakMemMiB": 548.1
+            },
+            "host": {
+              "avgNodeRssMiB": 385.3,
+              "peakNodeRssMiB": 385.8,
+              "peakPostgresRssMiB": 67.3,
+              "peakHostMemPct": 26,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0,
+                "avgMemMiB": 26.3,
+                "peakMemMiB": 26.3
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0.1,
+                "avgMemMiB": 79.1,
+                "peakMemMiB": 79.1
+              },
+              "balicall-egress": {
+                "avgCpuPct": 1.6,
+                "peakCpuPct": 2,
+                "avgMemMiB": 43.3,
+                "peakMemMiB": 43.3
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 230.5,
+                "peakCpuPct": 286.6,
+                "avgMemMiB": 545.1,
+                "peakMemMiB": 633.9
+              },
+              "balicall-redis": {
+                "avgCpuPct": 5.1,
+                "peakCpuPct": 9.1,
+                "avgMemMiB": 5.9,
+                "peakMemMiB": 6.1
+              }
+            }
+          }
+        }
+      ],
+      "stopReason": "media_degradation_loss_4.5pct_at_150"
+    },
+    "1b_single_room_allcam_record": {
+      "steps": [
+        {
+          "videoPublishers": 2,
+          "meetingId": "c366f747-c8b6-4c5c-ac3d-716f82426bb9",
+          "egressId": "EG_T7ZDPMnhkNnH",
+          "startRecOk": true,
+          "startRecStatus": 200,
+          "startRecLatencyMs": 587.1,
+          "stopRecOk": true,
+          "stopRecLatencyMs": 27.5,
+          "finalizeWaitMs": 1033,
+          "fileReady": true,
+          "fileSizeMB": 7,
+          "egressMetrics": {
+            "status": "EGRESS_COMPLETE",
+            "avgCPU": 1.383,
+            "maxCPU": 1.882,
+            "maxMemoryMB": 1651.9,
+            "videoBuffersDropped": 0,
+            "error": null,
+            "durationSec": null
+          },
+          "lkParsed": {
+            "connectFailures": 0,
+            "pubErrors": 0,
+            "tracksReceived": 4,
+            "tracksExpected": 4,
+            "totalBitrate": "253.7kbps (253.7kbps avg)",
+            "pktLossCount": 0,
+            "pktLossPct": 0,
+            "subErrors": 0
+          },
+          "livekitPeakCpuPct": 7.6,
+          "egressPeakCpuPct": 164.4,
+          "egressPeakMemMiB": 649,
+          "dockerVmPeakMemPct": 2.2,
+          "stats": {
+            "sampleCount": 8,
+            "coreStack": {
+              "avgCpuPct": 91.9,
+              "peakCpuPct": 171.4,
+              "avgMemMiB": 1074.6,
+              "peakMemMiB": 1370
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 1432.1,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 2.2
+            },
+            "loadgen": {
+              "peakCpuPct": 8.2,
+              "peakMemMiB": 41
+            },
+            "host": {
+              "avgNodeRssMiB": 397.8,
+              "peakNodeRssMiB": 402.8,
+              "peakPostgresRssMiB": 83.6,
+              "peakHostMemPct": 26.3,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.1,
+                "peakCpuPct": 0.8,
+                "avgMemMiB": 28.4,
+                "peakMemMiB": 28.4
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0.5,
+                "peakCpuPct": 3.6,
+                "avgMemMiB": 79.4,
+                "peakMemMiB": 80.2
+              },
+              "balicall-egress": {
+                "avgCpuPct": 83.9,
+                "peakCpuPct": 164.4,
+                "avgMemMiB": 353.7,
+                "peakMemMiB": 649
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 6.7,
+                "peakCpuPct": 7.6,
+                "avgMemMiB": 635,
+                "peakMemMiB": 635.9
+              },
+              "balicall-redis": {
+                "avgCpuPct": 0.9,
+                "peakCpuPct": 1.1,
+                "avgMemMiB": 6.5,
+                "peakMemMiB": 7
+              }
+            }
+          }
+        },
+        {
+          "videoPublishers": 4,
+          "meetingId": "64092d43-15b7-473d-b754-5cca80e95d3f",
+          "egressId": "EG_iG7Eugs6hXEg",
+          "startRecOk": true,
+          "startRecStatus": 200,
+          "startRecLatencyMs": 580.4,
+          "stopRecOk": true,
+          "stopRecLatencyMs": 30.8,
+          "finalizeWaitMs": 1030,
+          "fileReady": true,
+          "fileSizeMB": 7.44,
+          "egressMetrics": {
+            "status": "EGRESS_COMPLETE",
+            "avgCPU": 1.515,
+            "maxCPU": 1.941,
+            "maxMemoryMB": 1677.3,
+            "videoBuffersDropped": 0,
+            "error": null,
+            "durationSec": null
+          },
+          "lkParsed": {
+            "connectFailures": 0,
+            "pubErrors": 0,
+            "tracksReceived": 6,
+            "tracksExpected": 6,
+            "totalBitrate": "634.8kbps (634.8kbps avg)",
+            "pktLossCount": 0,
+            "pktLossPct": 0,
+            "subErrors": 0
+          },
+          "livekitPeakCpuPct": 12.1,
+          "egressPeakCpuPct": 174.6,
+          "egressPeakMemMiB": 665.3,
+          "dockerVmPeakMemPct": 2.3,
+          "stats": {
+            "sampleCount": 8,
+            "coreStack": {
+              "avgCpuPct": 104.2,
+              "peakCpuPct": 184.1,
+              "avgMemMiB": 1091,
+              "peakMemMiB": 1393.5
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 1469.4,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 2.3
+            },
+            "loadgen": {
+              "peakCpuPct": 14.9,
+              "peakMemMiB": 59.1
+            },
+            "host": {
+              "avgNodeRssMiB": 400.3,
+              "peakNodeRssMiB": 401.9,
+              "peakPostgresRssMiB": 83.6,
+              "peakHostMemPct": 26.3,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.1,
+                "peakCpuPct": 0.4,
+                "avgMemMiB": 28.5,
+                "peakMemMiB": 28.5
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0.4,
+                "peakCpuPct": 3,
+                "avgMemMiB": 80.5,
+                "peakMemMiB": 81.4
+              },
+              "balicall-egress": {
+                "avgCpuPct": 92.7,
+                "peakCpuPct": 174.6,
+                "avgMemMiB": 362.6,
+                "peakMemMiB": 665.3
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 9.7,
+                "peakCpuPct": 12.1,
+                "avgMemMiB": 641.8,
+                "peakMemMiB": 643.1
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.3,
+                "peakCpuPct": 4.5,
+                "avgMemMiB": 6.1,
+                "peakMemMiB": 6.3
+              }
+            }
+          }
+        },
+        {
+          "videoPublishers": 6,
+          "meetingId": "8ebbf494-afbf-4a9d-9b76-64a98ec9b27e",
+          "egressId": "EG_cfidkbwnmdh8",
+          "startRecOk": true,
+          "startRecStatus": 200,
+          "startRecLatencyMs": 564,
+          "stopRecOk": true,
+          "stopRecLatencyMs": 16.1,
+          "finalizeWaitMs": 1039,
+          "fileReady": true,
+          "fileSizeMB": 7.22,
+          "egressMetrics": {
+            "status": "EGRESS_COMPLETE",
+            "avgCPU": 1.667,
+            "maxCPU": 2.011,
+            "maxMemoryMB": 1697.3,
+            "videoBuffersDropped": 0,
+            "error": null,
+            "durationSec": null
+          },
+          "lkParsed": {
+            "connectFailures": 0,
+            "pubErrors": 0,
+            "tracksReceived": 8,
+            "tracksExpected": 8,
+            "totalBitrate": "977.2kbps (977.2kbps avg)",
+            "pktLossCount": 0,
+            "pktLossPct": 0,
+            "subErrors": 0
+          },
+          "livekitPeakCpuPct": 19.4,
+          "egressPeakCpuPct": 209.3,
+          "egressPeakMemMiB": 680.7,
+          "dockerVmPeakMemPct": 2.4,
+          "stats": {
+            "sampleCount": 8,
+            "coreStack": {
+              "avgCpuPct": 121,
+              "peakCpuPct": 221.8,
+              "avgMemMiB": 1103.6,
+              "peakMemMiB": 1421.7
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 1515,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 2.4
+            },
+            "loadgen": {
+              "peakCpuPct": 20.7,
+              "peakMemMiB": 77.5
+            },
+            "host": {
+              "avgNodeRssMiB": 402,
+              "peakNodeRssMiB": 404,
+              "peakPostgresRssMiB": 98.9,
+              "peakHostMemPct": 26.3,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.2,
+                "peakCpuPct": 1,
+                "avgMemMiB": 29,
+                "peakMemMiB": 30.4
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0.5,
+                "peakCpuPct": 3.6,
+                "avgMemMiB": 82,
+                "peakMemMiB": 83.6
+              },
+              "balicall-egress": {
+                "avgCpuPct": 105,
+                "peakCpuPct": 209.3,
+                "avgMemMiB": 370.3,
+                "peakMemMiB": 680.7
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 14,
+                "peakCpuPct": 19.4,
+                "avgMemMiB": 645.3,
+                "peakMemMiB": 654.2
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.4,
+                "peakCpuPct": 5.3,
+                "avgMemMiB": 6.1,
+                "peakMemMiB": 6.5
+              }
+            }
+          }
+        },
+        {
+          "videoPublishers": 9,
+          "meetingId": "3706eeb6-c24e-4f47-9baa-0a091ea1e8a0",
+          "egressId": "EG_G7q6zhvXpU9R",
+          "startRecOk": true,
+          "startRecStatus": 200,
+          "startRecLatencyMs": 594.4,
+          "stopRecOk": true,
+          "stopRecLatencyMs": 27,
+          "finalizeWaitMs": 1034,
+          "fileReady": true,
+          "fileSizeMB": 7.44,
+          "egressMetrics": {
+            "status": "EGRESS_COMPLETE",
+            "avgCPU": 1.818,
+            "maxCPU": 2.409,
+            "maxMemoryMB": 1720.9,
+            "videoBuffersDropped": 0,
+            "error": null,
+            "durationSec": null
+          },
+          "lkParsed": {
+            "connectFailures": 0,
+            "pubErrors": 0,
+            "tracksReceived": 11,
+            "tracksExpected": 11,
+            "totalBitrate": "1.5mbps (1.5mbps avg)",
+            "pktLossCount": 0,
+            "pktLossPct": 0,
+            "subErrors": 0
+          },
+          "livekitPeakCpuPct": 41.8,
+          "egressPeakCpuPct": 212.4,
+          "egressPeakMemMiB": 696.2,
+          "dockerVmPeakMemPct": 1.9,
+          "stats": {
+            "sampleCount": 8,
+            "coreStack": {
+              "avgCpuPct": 135,
+              "peakCpuPct": 228.3,
+              "avgMemMiB": 873.9,
+              "peakMemMiB": 1119.9
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 1233.7,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 1.9
+            },
+            "loadgen": {
+              "peakCpuPct": 38.6,
+              "peakMemMiB": 102.3
+            },
+            "host": {
+              "avgNodeRssMiB": 402.1,
+              "peakNodeRssMiB": 404,
+              "peakPostgresRssMiB": 99.7,
+              "peakHostMemPct": 25.8,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.3,
+                "peakCpuPct": 1.9,
+                "avgMemMiB": 29.7,
+                "peakMemMiB": 30.5
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0.8,
+                "peakCpuPct": 4.3,
+                "avgMemMiB": 84.4,
+                "peakMemMiB": 86.8
+              },
+              "balicall-egress": {
+                "avgCpuPct": 111.4,
+                "peakCpuPct": 212.4,
+                "avgMemMiB": 377.6,
+                "peakMemMiB": 696.2
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 21.5,
+                "peakCpuPct": 41.8,
+                "avgMemMiB": 405.8,
+                "peakMemMiB": 622.1
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.4,
+                "peakCpuPct": 4.6,
+                "avgMemMiB": 6.2,
+                "peakMemMiB": 6.7
+              }
+            }
+          }
+        },
+        {
+          "videoPublishers": 12,
+          "meetingId": "d34737bc-b7ac-4cb7-b917-1e7fd68c280a",
+          "egressId": "EG_kt3YJTax6ykL",
+          "startRecOk": true,
+          "startRecStatus": 200,
+          "startRecLatencyMs": 570.2,
+          "stopRecOk": true,
+          "stopRecLatencyMs": 37.5,
+          "finalizeWaitMs": 1038,
+          "fileReady": true,
+          "fileSizeMB": 7.48,
+          "egressMetrics": {
+            "status": "EGRESS_COMPLETE",
+            "avgCPU": 1.928,
+            "maxCPU": 2.188,
+            "maxMemoryMB": 1740.4,
+            "videoBuffersDropped": 0,
+            "error": null,
+            "durationSec": null
+          },
+          "lkParsed": {
+            "connectFailures": 0,
+            "pubErrors": 0,
+            "tracksReceived": 14,
+            "tracksExpected": 14,
+            "totalBitrate": "2.0mbps (2.0mbps avg)",
+            "pktLossCount": 0,
+            "pktLossPct": 0,
+            "subErrors": 0
+          },
+          "livekitPeakCpuPct": 108,
+          "egressPeakCpuPct": 224.8,
+          "egressPeakMemMiB": 717.5,
+          "dockerVmPeakMemPct": 2,
+          "stats": {
+            "sampleCount": 8,
+            "coreStack": {
+              "avgCpuPct": 152.2,
+              "peakCpuPct": 245.8,
+              "avgMemMiB": 781,
+              "peakMemMiB": 1111.4
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 1251.2,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 2
+            },
+            "loadgen": {
+              "peakCpuPct": 56.7,
+              "peakMemMiB": 129.4
+            },
+            "host": {
+              "avgNodeRssMiB": 403.6,
+              "peakNodeRssMiB": 405.4,
+              "peakPostgresRssMiB": 99.6,
+              "peakHostMemPct": 25.8,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.3,
+                "peakCpuPct": 1.5,
+                "avgMemMiB": 29.7,
+                "peakMemMiB": 30.5
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0.6,
+                "peakCpuPct": 3.8,
+                "avgMemMiB": 87.2,
+                "peakMemMiB": 88.2
+              },
+              "balicall-egress": {
+                "avgCpuPct": 117.6,
+                "peakCpuPct": 224.8,
+                "avgMemMiB": 389,
+                "peakMemMiB": 717.5
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 32.6,
+                "peakCpuPct": 108,
+                "avgMemMiB": 298.8,
+                "peakMemMiB": 300.9
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.4,
+                "peakCpuPct": 4.6,
+                "avgMemMiB": 6.1,
+                "peakMemMiB": 6.2
+              }
+            }
+          }
+        },
+        {
+          "videoPublishers": 16,
+          "meetingId": "42b306ff-2bbb-4421-aea6-8d8cac95a4d3",
+          "egressId": "EG_Jcon47PpHkiG",
+          "startRecOk": true,
+          "startRecStatus": 200,
+          "startRecLatencyMs": 585.2,
+          "stopRecOk": true,
+          "stopRecLatencyMs": 28.1,
+          "finalizeWaitMs": 1039,
+          "fileReady": true,
+          "fileSizeMB": 7.51,
+          "egressMetrics": {
+            "status": "EGRESS_COMPLETE",
+            "avgCPU": 2.211,
+            "maxCPU": 2.689,
+            "maxMemoryMB": 1783.6,
+            "videoBuffersDropped": 0,
+            "error": null,
+            "durationSec": null
+          },
+          "lkParsed": {
+            "connectFailures": 0,
+            "pubErrors": 0,
+            "tracksReceived": 18,
+            "tracksExpected": 18,
+            "totalBitrate": "2.7mbps (2.7mbps avg)",
+            "pktLossCount": 0,
+            "pktLossPct": 0,
+            "subErrors": 0
+          },
+          "livekitPeakCpuPct": 89.4,
+          "egressPeakCpuPct": 260.4,
+          "egressPeakMemMiB": 742.2,
+          "dockerVmPeakMemPct": 2,
+          "stats": {
+            "sampleCount": 9,
+            "coreStack": {
+              "avgCpuPct": 155,
+              "peakCpuPct": 289,
+              "avgMemMiB": 755.1,
+              "peakMemMiB": 1134.7
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 1305,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 2
+            },
+            "loadgen": {
+              "peakCpuPct": 54.5,
+              "peakMemMiB": 176.9
+            },
+            "host": {
+              "avgNodeRssMiB": 406.4,
+              "peakNodeRssMiB": 409.2,
+              "peakPostgresRssMiB": 99.9,
+              "peakHostMemPct": 25.8,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.1,
+                "peakCpuPct": 0.4,
+                "avgMemMiB": 29.8,
+                "peakMemMiB": 30.5
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0.8,
+                "peakCpuPct": 5.8,
+                "avgMemMiB": 88.2,
+                "peakMemMiB": 88.6
+              },
+              "balicall-egress": {
+                "avgCpuPct": 118,
+                "peakCpuPct": 260.4,
+                "avgMemMiB": 362.3,
+                "peakMemMiB": 742.2
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 34.9,
+                "peakCpuPct": 89.4,
+                "avgMemMiB": 298.5,
+                "peakMemMiB": 299.9
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.4,
+                "peakCpuPct": 5,
+                "avgMemMiB": 6.1,
+                "peakMemMiB": 6.5
+              }
+            }
+          }
+        }
+      ],
+      "stopReason": "completed_all_steps"
+    },
+    "2a_concurrent_recording_default": {
+      "steps": [
+        {
+          "requestedConcurrent": 1,
+          "startedCount": 1,
+          "failedStarts": [],
+          "filesReadyCount": 1,
+          "abortedOrFailedCount": 0,
+          "totalVideoBuffersDropped": 0,
+          "avgFileSizeMB": 7.13,
+          "estMBPerMinutePerRecording": 19.45,
+          "avgFinalizeWaitMs": 1024,
+          "egressPeakCpuPct": 167.2,
+          "egressPeakMemMiB": 639.5,
+          "minioPeakCpuPct": 13.6,
+          "minioPeakMemMiB": 88.9,
+          "dockerVmPeakMemPct": 1.7,
+          "perRecording": [
+            {
+              "meetingId": "b240482b-b0ac-4d17-a923-0dec7c91ff51",
+              "egressId": "EG_FxnVX79wkdfv",
+              "stopOk": true,
+              "stopLatencyMs": 35.5,
+              "fileReady": true,
+              "finalizeWaitMs": 1024,
+              "fileSizeBytes": 7477564,
+              "fileSizeMB": 7.13,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.295,
+                "maxCPU": 1.681,
+                "maxMemoryMB": 1648.5,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 103.1,
+              "peakCpuPct": 171.1,
+              "avgMemMiB": 789.1,
+              "peakMemMiB": 1038.7
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 1091.9,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 1.7
+            },
+            "loadgen": {
+              "peakCpuPct": 6,
+              "peakMemMiB": 26.2
+            },
+            "host": {
+              "avgNodeRssMiB": 401.5,
+              "peakNodeRssMiB": 407.3,
+              "peakPostgresRssMiB": 99.9,
+              "peakHostMemPct": 25.5,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.2,
+                "peakCpuPct": 1.4,
+                "avgMemMiB": 29.3,
+                "peakMemMiB": 30.5
+              },
+              "balicall-minio": {
+                "avgCpuPct": 2,
+                "peakCpuPct": 13.6,
+                "avgMemMiB": 88.5,
+                "peakMemMiB": 88.9
+              },
+              "balicall-egress": {
+                "avgCpuPct": 96.6,
+                "peakCpuPct": 167.2,
+                "avgMemMiB": 390.4,
+                "peakMemMiB": 639.5
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 3.6,
+                "peakCpuPct": 4.2,
+                "avgMemMiB": 304.2,
+                "peakMemMiB": 306.9
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1,
+                "peakCpuPct": 1.3,
+                "avgMemMiB": 6,
+                "peakMemMiB": 6.2
+              }
+            }
+          }
+        },
+        {
+          "requestedConcurrent": 2,
+          "startedCount": 2,
+          "failedStarts": [],
+          "filesReadyCount": 2,
+          "abortedOrFailedCount": 0,
+          "totalVideoBuffersDropped": 0,
+          "avgFileSizeMB": 7.13,
+          "estMBPerMinutePerRecording": 19.45,
+          "avgFinalizeWaitMs": 1052,
+          "egressPeakCpuPct": 335.3,
+          "egressPeakMemMiB": 1232.9,
+          "minioPeakCpuPct": 7.6,
+          "minioPeakMemMiB": 89.1,
+          "dockerVmPeakMemPct": 2.6,
+          "perRecording": [
+            {
+              "meetingId": "dffc9f12-d465-4678-a911-543ffe8125d1",
+              "egressId": "EG_mXHSbeRngYTy",
+              "stopOk": true,
+              "stopLatencyMs": 41.7,
+              "fileReady": true,
+              "finalizeWaitMs": 1041,
+              "fileSizeBytes": 7510369,
+              "fileSizeMB": 7.16,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.256,
+                "maxCPU": 1.587,
+                "maxMemoryMB": 1642.2,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "9f5394ba-c70d-4b08-ac07-69191871e413",
+              "egressId": "EG_CmTXYe4DmRzt",
+              "stopOk": true,
+              "stopLatencyMs": 19.9,
+              "fileReady": true,
+              "finalizeWaitMs": 1063,
+              "fileSizeBytes": 7454064,
+              "fileSizeMB": 7.11,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.226,
+                "maxCPU": 1.658,
+                "maxMemoryMB": 1640.6,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 193.6,
+              "peakCpuPct": 340.8,
+              "avgMemMiB": 1128.7,
+              "peakMemMiB": 1612.1
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 1688.6,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 2.6
+            },
+            "loadgen": {
+              "peakCpuPct": 5.8,
+              "peakMemMiB": 53.5
+            },
+            "host": {
+              "avgNodeRssMiB": 396.7,
+              "peakNodeRssMiB": 401.4,
+              "peakPostgresRssMiB": 99.8,
+              "peakHostMemPct": 26.6,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.3,
+                "peakCpuPct": 1.8,
+                "avgMemMiB": 30.9,
+                "peakMemMiB": 34
+              },
+              "balicall-minio": {
+                "avgCpuPct": 1.1,
+                "peakCpuPct": 7.6,
+                "avgMemMiB": 88.7,
+                "peakMemMiB": 89.1
+              },
+              "balicall-egress": {
+                "avgCpuPct": 186,
+                "peakCpuPct": 335.3,
+                "avgMemMiB": 740.1,
+                "peakMemMiB": 1232.9
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 5.5,
+                "peakCpuPct": 7.5,
+                "avgMemMiB": 293.8,
+                "peakMemMiB": 317.7
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1,
+                "peakCpuPct": 1.7,
+                "avgMemMiB": 6.1,
+                "peakMemMiB": 6.2
+              }
+            }
+          }
+        },
+        {
+          "requestedConcurrent": 3,
+          "startedCount": 3,
+          "failedStarts": [],
+          "filesReadyCount": 3,
+          "abortedOrFailedCount": 0,
+          "totalVideoBuffersDropped": 0,
+          "avgFileSizeMB": 7.06,
+          "estMBPerMinutePerRecording": 19.25,
+          "avgFinalizeWaitMs": 1046,
+          "egressPeakCpuPct": 443.7,
+          "egressPeakMemMiB": 1825.8,
+          "minioPeakCpuPct": 9.8,
+          "minioPeakMemMiB": 93.8,
+          "dockerVmPeakMemPct": 3.6,
+          "perRecording": [
+            {
+              "meetingId": "338c5a7c-3527-4ab1-bd18-6614ee736323",
+              "egressId": "EG_C5kmdXjbxWX6",
+              "stopOk": true,
+              "stopLatencyMs": 29.4,
+              "fileReady": true,
+              "finalizeWaitMs": 1066,
+              "fileSizeBytes": 7452024,
+              "fileSizeMB": 7.11,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.061,
+                "maxCPU": 1.4,
+                "maxMemoryMB": 1640.4,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "f9f016f8-1716-46b4-bf03-14b677fa8117",
+              "egressId": "EG_QNkdqdSJST3w",
+              "stopOk": true,
+              "stopLatencyMs": 52.5,
+              "fileReady": true,
+              "finalizeWaitMs": 1037,
+              "fileSizeBytes": 7508802,
+              "fileSizeMB": 7.16,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.052,
+                "maxCPU": 1.416,
+                "maxMemoryMB": 1636.9,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "d9927771-df87-4cd6-8a08-2e7b26623290",
+              "egressId": "EG_xRxej7ngYR2A",
+              "stopOk": true,
+              "stopLatencyMs": 64.3,
+              "fileReady": true,
+              "finalizeWaitMs": 1034,
+              "fileSizeBytes": 7242984,
+              "fileSizeMB": 6.91,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.008,
+                "maxCPU": 1.39,
+                "maxMemoryMB": 1641,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 255.2,
+              "peakCpuPct": 449.6,
+              "avgMemMiB": 1457.9,
+              "peakMemMiB": 2192.6
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 2297.9,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 3.6
+            },
+            "loadgen": {
+              "peakCpuPct": 8.9,
+              "peakMemMiB": 83.2
+            },
+            "host": {
+              "avgNodeRssMiB": 399.5,
+              "peakNodeRssMiB": 401.1,
+              "peakPostgresRssMiB": 132.2,
+              "peakHostMemPct": 27.4,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.4,
+                "peakCpuPct": 1.3,
+                "avgMemMiB": 33,
+                "peakMemMiB": 34.5
+              },
+              "balicall-minio": {
+                "avgCpuPct": 1.4,
+                "peakCpuPct": 9.8,
+                "avgMemMiB": 89.8,
+                "peakMemMiB": 93.8
+              },
+              "balicall-egress": {
+                "avgCpuPct": 245.2,
+                "peakCpuPct": 443.7,
+                "avgMemMiB": 1086.6,
+                "peakMemMiB": 1825.8
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 7.6,
+                "peakCpuPct": 9.5,
+                "avgMemMiB": 275.5,
+                "peakMemMiB": 284.9
+              },
+              "balicall-redis": {
+                "avgCpuPct": 0.9,
+                "peakCpuPct": 1.8,
+                "avgMemMiB": 6,
+                "peakMemMiB": 6.2
+              }
+            }
+          }
+        },
+        {
+          "requestedConcurrent": 4,
+          "startedCount": 4,
+          "failedStarts": [],
+          "filesReadyCount": 4,
+          "abortedOrFailedCount": 0,
+          "totalVideoBuffersDropped": 0,
+          "avgFileSizeMB": 7.13,
+          "estMBPerMinutePerRecording": 19.45,
+          "avgFinalizeWaitMs": 1056,
+          "egressPeakCpuPct": 541.9,
+          "egressPeakMemMiB": 2420.7,
+          "minioPeakCpuPct": 13.4,
+          "minioPeakMemMiB": 98.8,
+          "dockerVmPeakMemPct": 4.6,
+          "perRecording": [
+            {
+              "meetingId": "6e9e3b44-521d-45f7-9042-1de819821d80",
+              "egressId": "EG_atFFjBonNefu",
+              "stopOk": true,
+              "stopLatencyMs": 85.7,
+              "fileReady": true,
+              "finalizeWaitMs": 1044,
+              "fileSizeBytes": 7471073,
+              "fileSizeMB": 7.12,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.957,
+                "maxCPU": 1.249,
+                "maxMemoryMB": 1632.5,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "375b5589-3d1b-4b90-a163-40cf727ddd65",
+              "egressId": "EG_9bghe33rwbRC",
+              "stopOk": true,
+              "stopLatencyMs": 38.6,
+              "fileReady": true,
+              "finalizeWaitMs": 1091,
+              "fileSizeBytes": 7507956,
+              "fileSizeMB": 7.16,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.918,
+                "maxCPU": 1.189,
+                "maxMemoryMB": 1635,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "b31c744b-4570-45b3-90d0-8deb71c25ab1",
+              "egressId": "EG_FYFNu2u7uwDo",
+              "stopOk": true,
+              "stopLatencyMs": 63.7,
+              "fileReady": true,
+              "finalizeWaitMs": 1048,
+              "fileSizeBytes": 7472419,
+              "fileSizeMB": 7.13,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.948,
+                "maxCPU": 1.37,
+                "maxMemoryMB": 1629.5,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "60c9de16-8b6b-42db-8bf8-d9b06bba24b8",
+              "egressId": "EG_VvPaB6Sz4bJr",
+              "stopOk": true,
+              "stopLatencyMs": 76.5,
+              "fileReady": true,
+              "finalizeWaitMs": 1039,
+              "fileSizeBytes": 7441076,
+              "fileSizeMB": 7.1,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.919,
+                "maxCPU": 1.31,
+                "maxMemoryMB": 1637.6,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 305.9,
+              "peakCpuPct": 549.2,
+              "avgMemMiB": 1787.5,
+              "peakMemMiB": 2788.2
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 2914.3,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 4.6
+            },
+            "loadgen": {
+              "peakCpuPct": 16.2,
+              "peakMemMiB": 107.6
+            },
+            "host": {
+              "avgNodeRssMiB": 399.1,
+              "peakNodeRssMiB": 400.5,
+              "peakPostgresRssMiB": 116.3,
+              "peakHostMemPct": 28.5,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.5,
+                "peakCpuPct": 2.6,
+                "avgMemMiB": 33,
+                "peakMemMiB": 38
+              },
+              "balicall-minio": {
+                "avgCpuPct": 1.9,
+                "peakCpuPct": 13.4,
+                "avgMemMiB": 94.5,
+                "peakMemMiB": 98.8
+              },
+              "balicall-egress": {
+                "avgCpuPct": 293.4,
+                "peakCpuPct": 541.9,
+                "avgMemMiB": 1417.3,
+                "peakMemMiB": 2420.7
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 9.5,
+                "peakCpuPct": 12.7,
+                "avgMemMiB": 269.7,
+                "peakMemMiB": 274.4
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1,
+                "peakCpuPct": 2.1,
+                "avgMemMiB": 5.9,
+                "peakMemMiB": 5.9
+              }
+            }
+          }
+        },
+        {
+          "requestedConcurrent": 5,
+          "startedCount": 5,
+          "failedStarts": [],
+          "filesReadyCount": 5,
+          "abortedOrFailedCount": 0,
+          "totalVideoBuffersDropped": 0,
+          "avgFileSizeMB": 7.09,
+          "estMBPerMinutePerRecording": 19.34,
+          "avgFinalizeWaitMs": 1068,
+          "egressPeakCpuPct": 600,
+          "egressPeakMemMiB": 3012.6,
+          "minioPeakCpuPct": 17.5,
+          "minioPeakMemMiB": 107.7,
+          "dockerVmPeakMemPct": 5.6,
+          "perRecording": [
+            {
+              "meetingId": "f69d7a27-78ed-4801-9723-75107052300a",
+              "egressId": "EG_hBUwixEDquU7",
+              "stopOk": true,
+              "stopLatencyMs": 29.3,
+              "fileReady": true,
+              "finalizeWaitMs": 1097,
+              "fileSizeBytes": 7498371,
+              "fileSizeMB": 7.15,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.838,
+                "maxCPU": 1.192,
+                "maxMemoryMB": 1634.5,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "a938629e-0e4c-4d25-ae1e-19c7c0583a28",
+              "egressId": "EG_WWxy9bC8cmMH",
+              "stopOk": true,
+              "stopLatencyMs": 44.7,
+              "fileReady": true,
+              "finalizeWaitMs": 1077,
+              "fileSizeBytes": 7479856,
+              "fileSizeMB": 7.13,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.834,
+                "maxCPU": 1.243,
+                "maxMemoryMB": 1640.3,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "bafb9772-4461-4412-9f4b-f15c8bfb8223",
+              "egressId": "EG_wGvhDm9iVTCM",
+              "stopOk": true,
+              "stopLatencyMs": 56.8,
+              "fileReady": true,
+              "finalizeWaitMs": 1056,
+              "fileSizeBytes": 7482856,
+              "fileSizeMB": 7.14,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.878,
+                "maxCPU": 1.327,
+                "maxMemoryMB": 1635.8,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "df52a184-ffd0-4ed8-8924-276cf90d1a63",
+              "egressId": "EG_QxGYVMQLH8aN",
+              "stopOk": true,
+              "stopLatencyMs": 66.8,
+              "fileReady": true,
+              "finalizeWaitMs": 1054,
+              "fileSizeBytes": 7232940,
+              "fileSizeMB": 6.9,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.843,
+                "maxCPU": 1.213,
+                "maxMemoryMB": 1630.2,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "78f1f788-b82a-46b7-8661-2991c0768afb",
+              "egressId": "EG_RuHE2guMWXH9",
+              "stopOk": true,
+              "stopLatencyMs": 72.5,
+              "fileReady": true,
+              "finalizeWaitMs": 1057,
+              "fileSizeBytes": 7496463,
+              "fileSizeMB": 7.15,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.88,
+                "maxCPU": 1.337,
+                "maxMemoryMB": 1633.3,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 342.1,
+              "peakCpuPct": 609,
+              "avgMemMiB": 2130.6,
+              "peakMemMiB": 3394.7
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 3550,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 5.6
+            },
+            "loadgen": {
+              "peakCpuPct": 18.3,
+              "peakMemMiB": 136.9
+            },
+            "host": {
+              "avgNodeRssMiB": 402.1,
+              "peakNodeRssMiB": 404.4,
+              "peakPostgresRssMiB": 164.2,
+              "peakHostMemPct": 29.5,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.5,
+                "peakCpuPct": 2.1,
+                "avgMemMiB": 36.6,
+                "peakMemMiB": 38.4
+              },
+              "balicall-minio": {
+                "avgCpuPct": 2.5,
+                "peakCpuPct": 17.5,
+                "avgMemMiB": 100.4,
+                "peakMemMiB": 107.7
+              },
+              "balicall-egress": {
+                "avgCpuPct": 327.5,
+                "peakCpuPct": 600,
+                "avgMemMiB": 1747.2,
+                "peakMemMiB": 3012.6
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 11.2,
+                "peakCpuPct": 14.6,
+                "avgMemMiB": 277,
+                "peakMemMiB": 279.3
+              },
+              "balicall-redis": {
+                "avgCpuPct": 0.8,
+                "peakCpuPct": 1.2,
+                "avgMemMiB": 5.9,
+                "peakMemMiB": 6.1
+              }
+            }
+          }
+        },
+        {
+          "requestedConcurrent": 6,
+          "startedCount": 6,
+          "failedStarts": [],
+          "filesReadyCount": 6,
+          "abortedOrFailedCount": 0,
+          "totalVideoBuffersDropped": 0,
+          "avgFileSizeMB": 7.13,
+          "estMBPerMinutePerRecording": 19.45,
+          "avgFinalizeWaitMs": 1059,
+          "egressPeakCpuPct": 797.1,
+          "egressPeakMemMiB": 3606.5,
+          "minioPeakCpuPct": 20.6,
+          "minioPeakMemMiB": 116.3,
+          "dockerVmPeakMemPct": 6.6,
+          "perRecording": [
+            {
+              "meetingId": "481a07b3-0a4b-4f6f-a564-f6c694f0093d",
+              "egressId": "EG_xrb3d963YFpM",
+              "stopOk": true,
+              "stopLatencyMs": 47,
+              "fileReady": true,
+              "finalizeWaitMs": 1063,
+              "fileSizeBytes": 7552415,
+              "fileSizeMB": 7.2,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.864,
+                "maxCPU": 1.401,
+                "maxMemoryMB": 1630.7,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "8d4a6231-aa46-46ce-8c70-8d44f94b403d",
+              "egressId": "EG_wswiKpnVbNkn",
+              "stopOk": true,
+              "stopLatencyMs": 25.1,
+              "fileReady": true,
+              "finalizeWaitMs": 1087,
+              "fileSizeBytes": 7496405,
+              "fileSizeMB": 7.15,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.864,
+                "maxCPU": 1.317,
+                "maxMemoryMB": 1642.4,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "6e5583d8-2bbd-4af7-9290-8378bd0426a0",
+              "egressId": "EG_STvjpgckeAqL",
+              "stopOk": true,
+              "stopLatencyMs": 56.2,
+              "fileReady": true,
+              "finalizeWaitMs": 1050,
+              "fileSizeBytes": 7466885,
+              "fileSizeMB": 7.12,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.88,
+                "maxCPU": 1.371,
+                "maxMemoryMB": 1635.5,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "23477288-23a1-42d1-8e57-93adaf28feb9",
+              "egressId": "EG_kREYC6aQtfcs",
+              "stopOk": true,
+              "stopLatencyMs": 37.4,
+              "fileReady": true,
+              "finalizeWaitMs": 1069,
+              "fileSizeBytes": 7549097,
+              "fileSizeMB": 7.2,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.899,
+                "maxCPU": 1.577,
+                "maxMemoryMB": 1638.1,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "74a19ebf-797b-470c-b9ee-2aa9656b312d",
+              "egressId": "EG_FMsWRjvg3du4",
+              "stopOk": true,
+              "stopLatencyMs": 65.2,
+              "fileReady": true,
+              "finalizeWaitMs": 1039,
+              "fileSizeBytes": 7558498,
+              "fileSizeMB": 7.21,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.885,
+                "maxCPU": 1.287,
+                "maxMemoryMB": 1632.6,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "0e19cea0-f489-41b6-b402-428c72448c91",
+              "egressId": "EG_fQoWbPyZWZZC",
+              "stopOk": true,
+              "stopLatencyMs": 70.6,
+              "fileReady": true,
+              "finalizeWaitMs": 1048,
+              "fileSizeBytes": 7248691,
+              "fileSizeMB": 6.91,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.807,
+                "maxCPU": 1.28,
+                "maxMemoryMB": 1628.7,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 388,
+              "peakCpuPct": 808.9,
+              "avgMemMiB": 2530.6,
+              "peakMemMiB": 4006.9
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 4186.4,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 6.6
+            },
+            "loadgen": {
+              "peakCpuPct": 16.8,
+              "peakMemMiB": 162.8
+            },
+            "host": {
+              "avgNodeRssMiB": 400.9,
+              "peakNodeRssMiB": 402.4,
+              "peakPostgresRssMiB": 148.1,
+              "peakHostMemPct": 30.5,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.5,
+                "peakCpuPct": 2.2,
+                "avgMemMiB": 36.2,
+                "peakMemMiB": 36.5
+              },
+              "balicall-minio": {
+                "avgCpuPct": 3,
+                "peakCpuPct": 20.6,
+                "avgMemMiB": 108.9,
+                "peakMemMiB": 116.3
+              },
+              "balicall-egress": {
+                "avgCpuPct": 371.3,
+                "peakCpuPct": 797.1,
+                "avgMemMiB": 2130.1,
+                "peakMemMiB": 3606.5
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 12.6,
+                "peakCpuPct": 16.9,
+                "avgMemMiB": 285.5,
+                "peakMemMiB": 286.8
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.1,
+                "peakCpuPct": 3,
+                "avgMemMiB": 6,
+                "peakMemMiB": 6.4
+              }
+            }
+          }
+        },
+        {
+          "requestedConcurrent": 7,
+          "startedCount": 7,
+          "failedStarts": [],
+          "filesReadyCount": 7,
+          "abortedOrFailedCount": 0,
+          "totalVideoBuffersDropped": 0,
+          "avgFileSizeMB": 7.12,
+          "estMBPerMinutePerRecording": 19.42,
+          "avgFinalizeWaitMs": 1088,
+          "egressPeakCpuPct": 1130.6,
+          "egressPeakMemMiB": 4202.5,
+          "minioPeakCpuPct": 25,
+          "minioPeakMemMiB": 128.6,
+          "dockerVmPeakMemPct": 7.5,
+          "perRecording": [
+            {
+              "meetingId": "bc574aa8-750e-4354-9562-8a28ce5ba359",
+              "egressId": "EG_dGPUKYZFRWCb",
+              "stopOk": true,
+              "stopLatencyMs": 22.3,
+              "fileReady": true,
+              "finalizeWaitMs": 1124,
+              "fileSizeBytes": 7491105,
+              "fileSizeMB": 7.14,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.853,
+                "maxCPU": 1.294,
+                "maxMemoryMB": 1636.9,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "431eb7c5-12b3-4867-a46c-6ff96e5fc079",
+              "egressId": "EG_PYpo2MudVQhC",
+              "stopOk": true,
+              "stopLatencyMs": 42.8,
+              "fileReady": true,
+              "finalizeWaitMs": 1091,
+              "fileSizeBytes": 7410894,
+              "fileSizeMB": 7.07,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.908,
+                "maxCPU": 1.885,
+                "maxMemoryMB": 1638.6,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "6dfa9e7e-1926-44e8-8ba1-f059b80ecc3b",
+              "egressId": "EG_2cgJAHoeKw5D",
+              "stopOk": true,
+              "stopLatencyMs": 64.2,
+              "fileReady": true,
+              "finalizeWaitMs": 1069,
+              "fileSizeBytes": 7485303,
+              "fileSizeMB": 7.14,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.855,
+                "maxCPU": 1.631,
+                "maxMemoryMB": 1637.2,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "2d2d2d07-b1d3-4a76-99ad-a80d361fe9ca",
+              "egressId": "EG_kg46ZEhC637P",
+              "stopOk": true,
+              "stopLatencyMs": 53.2,
+              "fileReady": true,
+              "finalizeWaitMs": 1080,
+              "fileSizeBytes": 7466253,
+              "fileSizeMB": 7.12,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.857,
+                "maxCPU": 1.61,
+                "maxMemoryMB": 1640.8,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "76ed0d9a-2344-404b-92d0-2715a2039148",
+              "egressId": "EG_8JhoakNyH9y9",
+              "stopOk": true,
+              "stopLatencyMs": 86.3,
+              "fileReady": true,
+              "finalizeWaitMs": 1069,
+              "fileSizeBytes": 7473773,
+              "fileSizeMB": 7.13,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.862,
+                "maxCPU": 1.351,
+                "maxMemoryMB": 1635.5,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "44a5f101-48dd-4c4c-a423-4821df6e280d",
+              "egressId": "EG_VPvdA6icWERN",
+              "stopOk": true,
+              "stopLatencyMs": 30.1,
+              "fileReady": true,
+              "finalizeWaitMs": 1103,
+              "fileSizeBytes": 7490822,
+              "fileSizeMB": 7.14,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.882,
+                "maxCPU": 1.406,
+                "maxMemoryMB": 1634.2,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "4def3424-1dcf-48b4-8b51-b6c1c0dc0a47",
+              "egressId": "EG_9eJSWuJSVX4a",
+              "stopOk": true,
+              "stopLatencyMs": 74.8,
+              "fileReady": true,
+              "finalizeWaitMs": 1080,
+              "fileSizeBytes": 7426966,
+              "fileSizeMB": 7.08,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.87,
+                "maxCPU": 1.726,
+                "maxMemoryMB": 1635.7,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 509,
+              "peakCpuPct": 1147.8,
+              "avgMemMiB": 2868.7,
+              "peakMemMiB": 4622
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 4821.8,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 7.5
+            },
+            "loadgen": {
+              "peakCpuPct": 22.2,
+              "peakMemMiB": 187.6
+            },
+            "host": {
+              "avgNodeRssMiB": 409.3,
+              "peakNodeRssMiB": 411.9,
+              "peakPostgresRssMiB": 165.5,
+              "peakHostMemPct": 31.6,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.6,
+                "peakCpuPct": 3.1,
+                "avgMemMiB": 38,
+                "peakMemMiB": 38.6
+              },
+              "balicall-minio": {
+                "avgCpuPct": 3.6,
+                "peakCpuPct": 25,
+                "avgMemMiB": 118.4,
+                "peakMemMiB": 128.6
+              },
+              "balicall-egress": {
+                "avgCpuPct": 488.9,
+                "peakCpuPct": 1130.6,
+                "avgMemMiB": 2447.8,
+                "peakMemMiB": 4202.5
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 15.4,
+                "peakCpuPct": 19.1,
+                "avgMemMiB": 296.5,
+                "peakMemMiB": 298.5
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.1,
+                "peakCpuPct": 3.2,
+                "avgMemMiB": 6.1,
+                "peakMemMiB": 6.2
+              }
+            }
+          }
+        },
+        {
+          "requestedConcurrent": 8,
+          "startedCount": 8,
+          "failedStarts": [],
+          "filesReadyCount": 8,
+          "abortedOrFailedCount": 0,
+          "totalVideoBuffersDropped": 0,
+          "avgFileSizeMB": 7.14,
+          "estMBPerMinutePerRecording": 19.47,
+          "avgFinalizeWaitMs": 1087,
+          "egressPeakCpuPct": 1095.3,
+          "egressPeakMemMiB": 4792.3,
+          "minioPeakCpuPct": 30.6,
+          "minioPeakMemMiB": 136.5,
+          "dockerVmPeakMemPct": 8.5,
+          "perRecording": [
+            {
+              "meetingId": "58aa6af2-8ab6-4e16-a558-2694d0accaf7",
+              "egressId": "EG_unuPip7ueJAj",
+              "stopOk": true,
+              "stopLatencyMs": 65.4,
+              "fileReady": true,
+              "finalizeWaitMs": 1082,
+              "fileSizeBytes": 7454990,
+              "fileSizeMB": 7.11,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.847,
+                "maxCPU": 1.361,
+                "maxMemoryMB": 1636.4,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "e7ec680a-1666-4f62-a7a1-fed140d3930c",
+              "egressId": "EG_ZFmS3doeEznN",
+              "stopOk": true,
+              "stopLatencyMs": 27,
+              "fileReady": true,
+              "finalizeWaitMs": 1130,
+              "fileSizeBytes": 7541566,
+              "fileSizeMB": 7.19,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.858,
+                "maxCPU": 1.297,
+                "maxMemoryMB": 1642.8,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "8ea99150-4bc3-491c-b4af-2dbe534be0cc",
+              "egressId": "EG_pUFu66BXaFc6",
+              "stopOk": true,
+              "stopLatencyMs": 40,
+              "fileReady": true,
+              "finalizeWaitMs": 1114,
+              "fileSizeBytes": 7531744,
+              "fileSizeMB": 7.18,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.865,
+                "maxCPU": 1.348,
+                "maxMemoryMB": 1637.1,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "0930a380-aada-413a-8274-dd42bc7f5575",
+              "egressId": "EG_KetziW8KGNPw",
+              "stopOk": true,
+              "stopLatencyMs": 50.4,
+              "fileReady": true,
+              "finalizeWaitMs": 1100,
+              "fileSizeBytes": 7486298,
+              "fileSizeMB": 7.14,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.884,
+                "maxCPU": 1.319,
+                "maxMemoryMB": 1637.6,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "f1091c87-4744-4a04-bc18-806c02207beb",
+              "egressId": "EG_UVW7dESqGwSa",
+              "stopOk": true,
+              "stopLatencyMs": 74.9,
+              "fileReady": true,
+              "finalizeWaitMs": 1075,
+              "fileSizeBytes": 7430704,
+              "fileSizeMB": 7.09,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.854,
+                "maxCPU": 1.36,
+                "maxMemoryMB": 1635.6,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "cfe42aa5-2399-47c8-93f1-6e7b82f96b7e",
+              "egressId": "EG_5oUJqSuHUWmd",
+              "stopOk": true,
+              "stopLatencyMs": 92,
+              "fileReady": true,
+              "finalizeWaitMs": 1061,
+              "fileSizeBytes": 7439687,
+              "fileSizeMB": 7.1,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.862,
+                "maxCPU": 1.297,
+                "maxMemoryMB": 1639.3,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "84691ce3-1708-4e07-a0dd-893b17f6ff4a",
+              "egressId": "EG_Gk7eNxE4urit",
+              "stopOk": true,
+              "stopLatencyMs": 99.1,
+              "fileReady": true,
+              "finalizeWaitMs": 1064,
+              "fileSizeBytes": 7508219,
+              "fileSizeMB": 7.16,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.828,
+                "maxCPU": 1.502,
+                "maxMemoryMB": 1631.8,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "06a5f68f-e1a5-4b95-ae73-f85e3be53812",
+              "egressId": "EG_4YPk6eqwBup8",
+              "stopOk": true,
+              "stopLatencyMs": 85,
+              "fileReady": true,
+              "finalizeWaitMs": 1069,
+              "fileSizeBytes": 7470327,
+              "fileSizeMB": 7.12,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.875,
+                "maxCPU": 1.624,
+                "maxMemoryMB": 1632.4,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 545.9,
+              "peakCpuPct": 1111.5,
+              "avgMemMiB": 3185.1,
+              "peakMemMiB": 5230.4
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 5457.9,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 8.5
+            },
+            "loadgen": {
+              "peakCpuPct": 26.5,
+              "peakMemMiB": 217
+            },
+            "host": {
+              "avgNodeRssMiB": 409.7,
+              "peakNodeRssMiB": 414,
+              "peakPostgresRssMiB": 182.4,
+              "peakHostMemPct": 32.5,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.4,
+                "peakCpuPct": 2.1,
+                "avgMemMiB": 40.3,
+                "peakMemMiB": 40.7
+              },
+              "balicall-minio": {
+                "avgCpuPct": 4.5,
+                "peakCpuPct": 30.6,
+                "avgMemMiB": 129.9,
+                "peakMemMiB": 136.5
+              },
+              "balicall-egress": {
+                "avgCpuPct": 522.5,
+                "peakCpuPct": 1095.3,
+                "avgMemMiB": 2746.9,
+                "peakMemMiB": 4792.3
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 17.8,
+                "peakCpuPct": 23.2,
+                "avgMemMiB": 302.3,
+                "peakMemMiB": 306.3
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.1,
+                "peakCpuPct": 3.1,
+                "avgMemMiB": 6,
+                "peakMemMiB": 6
+              }
+            }
+          }
+        },
+        {
+          "requestedConcurrent": 9,
+          "startedCount": 9,
+          "failedStarts": [],
+          "filesReadyCount": 9,
+          "abortedOrFailedCount": 0,
+          "totalVideoBuffersDropped": 0,
+          "avgFileSizeMB": 7.11,
+          "estMBPerMinutePerRecording": 19.39,
+          "avgFinalizeWaitMs": 1101,
+          "egressPeakCpuPct": 1378.7,
+          "egressPeakMemMiB": 5386.2,
+          "minioPeakCpuPct": 34.4,
+          "minioPeakMemMiB": 150.7,
+          "dockerVmPeakMemPct": 9.5,
+          "perRecording": [
+            {
+              "meetingId": "c3676d27-e48e-442e-96ef-60324e8d9964",
+              "egressId": "EG_PVrVuZdsY2Da",
+              "stopOk": true,
+              "stopLatencyMs": 46.2,
+              "fileReady": true,
+              "finalizeWaitMs": 1126,
+              "fileSizeBytes": 7516242,
+              "fileSizeMB": 7.17,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.935,
+                "maxCPU": 1.445,
+                "maxMemoryMB": 1651.1,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "079d6ca1-4f05-4021-a135-b583e29471d8",
+              "egressId": "EG_gEWjz9DyK9Za",
+              "stopOk": true,
+              "stopLatencyMs": 69,
+              "fileReady": true,
+              "finalizeWaitMs": 1101,
+              "fileSizeBytes": 7513877,
+              "fileSizeMB": 7.17,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.005,
+                "maxCPU": 1.477,
+                "maxMemoryMB": 1637,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "e57d7530-ce00-49e6-8cd5-149de19daceb",
+              "egressId": "EG_Hb6XbhawQu5w",
+              "stopOk": true,
+              "stopLatencyMs": 95,
+              "fileReady": true,
+              "finalizeWaitMs": 1075,
+              "fileSizeBytes": 7513210,
+              "fileSizeMB": 7.17,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.021,
+                "maxCPU": 1.639,
+                "maxMemoryMB": 1641.1,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "5c66e14e-337c-4daa-8f01-e342a9874f2f",
+              "egressId": "EG_nFefQQwdFHZe",
+              "stopOk": true,
+              "stopLatencyMs": 28.8,
+              "fileReady": true,
+              "finalizeWaitMs": 1166,
+              "fileSizeBytes": 7272751,
+              "fileSizeMB": 6.94,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.988,
+                "maxCPU": 1.486,
+                "maxMemoryMB": 1634.3,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "b8186916-d17d-4d51-8436-68ccf5c88fa9",
+              "egressId": "EG_CZ4nY7WH2Dpw",
+              "stopOk": true,
+              "stopLatencyMs": 55.5,
+              "fileReady": true,
+              "finalizeWaitMs": 1117,
+              "fileSizeBytes": 7255942,
+              "fileSizeMB": 6.92,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.942,
+                "maxCPU": 1.609,
+                "maxMemoryMB": 1642.7,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "4662b576-659b-4540-b3a8-a9aeae3c4df0",
+              "egressId": "EG_VESuNsZp4MFd",
+              "stopOk": true,
+              "stopLatencyMs": 83,
+              "fileReady": true,
+              "finalizeWaitMs": 1085,
+              "fileSizeBytes": 7557750,
+              "fileSizeMB": 7.21,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.006,
+                "maxCPU": 1.375,
+                "maxMemoryMB": 1640.9,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "f627d440-c49c-4deb-81d7-3450168fb812",
+              "egressId": "EG_tqzxoEogd4Qc",
+              "stopOk": true,
+              "stopLatencyMs": 111.2,
+              "fileReady": true,
+              "finalizeWaitMs": 1090,
+              "fileSizeBytes": 7518144,
+              "fileSizeMB": 7.17,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.928,
+                "maxCPU": 1.445,
+                "maxMemoryMB": 1638.4,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "6f32bfb9-ff61-4f80-bef4-bf1ba0a2ddf6",
+              "egressId": "EG_QY3WBQTSsTLz",
+              "stopOk": true,
+              "stopLatencyMs": 104.6,
+              "fileReady": true,
+              "finalizeWaitMs": 1069,
+              "fileSizeBytes": 7478551,
+              "fileSizeMB": 7.13,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.007,
+                "maxCPU": 1.517,
+                "maxMemoryMB": 1632.2,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "9f0e6917-0c2f-4034-a0f6-aae2cb8b697f",
+              "egressId": "EG_zWxRmt9Q3NAt",
+              "stopOk": true,
+              "stopLatencyMs": 117.5,
+              "fileReady": true,
+              "finalizeWaitMs": 1082,
+              "fileSizeBytes": 7477679,
+              "fileSizeMB": 7.13,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.004,
+                "maxCPU": 1.563,
+                "maxMemoryMB": 1637.7,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 646.3,
+              "peakCpuPct": 1399.3,
+              "avgMemMiB": 3604.5,
+              "peakMemMiB": 5838.6
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 6089.9,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 9.5
+            },
+            "loadgen": {
+              "peakCpuPct": 30,
+              "peakMemMiB": 242.2
+            },
+            "host": {
+              "avgNodeRssMiB": 412.5,
+              "peakNodeRssMiB": 417.5,
+              "peakPostgresRssMiB": 199,
+              "peakHostMemPct": 33.3,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.7,
+                "peakCpuPct": 3.4,
+                "avgMemMiB": 42.2,
+                "peakMemMiB": 42.8
+              },
+              "balicall-minio": {
+                "avgCpuPct": 5,
+                "peakCpuPct": 34.4,
+                "avgMemMiB": 138.5,
+                "peakMemMiB": 150.7
+              },
+              "balicall-egress": {
+                "avgCpuPct": 619.8,
+                "peakCpuPct": 1378.7,
+                "avgMemMiB": 3152.5,
+                "peakMemMiB": 5386.2
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 20.2,
+                "peakCpuPct": 24.1,
+                "avgMemMiB": 307.5,
+                "peakMemMiB": 310.4
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.4,
+                "peakCpuPct": 3.7,
+                "avgMemMiB": 6,
+                "peakMemMiB": 6
+              }
+            }
+          }
+        },
+        {
+          "requestedConcurrent": 10,
+          "startedCount": 10,
+          "failedStarts": [],
+          "filesReadyCount": 10,
+          "abortedOrFailedCount": 0,
+          "totalVideoBuffersDropped": 0,
+          "avgFileSizeMB": 7.16,
+          "estMBPerMinutePerRecording": 19.53,
+          "avgFinalizeWaitMs": 1046,
+          "egressPeakCpuPct": 1321.4,
+          "egressPeakMemMiB": 5980.2,
+          "minioPeakCpuPct": 37.5,
+          "minioPeakMemMiB": 165.3,
+          "dockerVmPeakMemPct": 10.6,
+          "perRecording": [
+            {
+              "meetingId": "ab12b2d1-f3bc-44a9-ac40-f9583b9ee3ce",
+              "egressId": "EG_i2kckuMJZn5Z",
+              "stopOk": true,
+              "stopLatencyMs": 76.5,
+              "fileReady": true,
+              "finalizeWaitMs": 1155,
+              "fileSizeBytes": 7489983,
+              "fileSizeMB": 7.14,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.844,
+                "maxCPU": 1.476,
+                "maxMemoryMB": 1638.4,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "1ed14b74-311b-4e7c-b4e8-3828819dc4d3",
+              "egressId": "EG_5JEEaGqyFYYx",
+              "stopOk": true,
+              "stopLatencyMs": 113.4,
+              "fileReady": true,
+              "finalizeWaitMs": 1118,
+              "fileSizeBytes": 7491573,
+              "fileSizeMB": 7.14,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.834,
+                "maxCPU": 1.466,
+                "maxMemoryMB": 1639.4,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "a98b3835-7b7a-4ccf-b255-795f3ec777e3",
+              "egressId": "EG_CB3HQ4kAdYRk",
+              "stopOk": true,
+              "stopLatencyMs": 25,
+              "fileReady": true,
+              "finalizeWaitMs": 1209,
+              "fileSizeBytes": 7517882,
+              "fileSizeMB": 7.17,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.835,
+                "maxCPU": 1.344,
+                "maxMemoryMB": 1641.4,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "8a1a8b0b-c783-4f8b-8452-5859e513a08b",
+              "egressId": "EG_qcoGSQsYn7G6",
+              "stopOk": true,
+              "stopLatencyMs": 142.5,
+              "fileReady": true,
+              "finalizeWaitMs": 1093,
+              "fileSizeBytes": 7516147,
+              "fileSizeMB": 7.17,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.851,
+                "maxCPU": 1.476,
+                "maxMemoryMB": 1635.7,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "9ba947ed-e5b6-47c8-a84e-750fe65d7d90",
+              "egressId": "EG_GH9hbnsaYHWg",
+              "stopOk": true,
+              "stopLatencyMs": 129.8,
+              "fileReady": true,
+              "finalizeWaitMs": 99,
+              "fileSizeBytes": 7515309,
+              "fileSizeMB": 7.17,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.848,
+                "maxCPU": 1.333,
+                "maxMemoryMB": 1638.4,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "5d36ec52-da2a-4257-b8d0-33ce702f743d",
+              "egressId": "EG_SQ5v5xRevqCu",
+              "stopOk": true,
+              "stopLatencyMs": 61.3,
+              "fileReady": true,
+              "finalizeWaitMs": 1163,
+              "fileSizeBytes": 7535434,
+              "fileSizeMB": 7.19,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.868,
+                "maxCPU": 1.496,
+                "maxMemoryMB": 1637.6,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "1e24a0f6-4452-4d3f-936a-5e89431cc0a4",
+              "egressId": "EG_gPjj7XUfni7S",
+              "stopOk": true,
+              "stopLatencyMs": 101.4,
+              "fileReady": true,
+              "finalizeWaitMs": 1124,
+              "fileSizeBytes": 7521265,
+              "fileSizeMB": 7.17,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.836,
+                "maxCPU": 1.405,
+                "maxMemoryMB": 1636.2,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "8436284f-40dc-44c4-af53-842db2b03785",
+              "egressId": "EG_uM5cTfrhF6Ag",
+              "stopOk": true,
+              "stopLatencyMs": 49.3,
+              "fileReady": true,
+              "finalizeWaitMs": 1176,
+              "fileSizeBytes": 7476365,
+              "fileSizeMB": 7.13,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.837,
+                "maxCPU": 1.445,
+                "maxMemoryMB": 1640.8,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "4e003224-ebe8-4cdc-859f-9217a26f8d40",
+              "egressId": "EG_bcstjKZ2Fowi",
+              "stopOk": true,
+              "stopLatencyMs": 37.9,
+              "fileReady": true,
+              "finalizeWaitMs": 1185,
+              "fileSizeBytes": 7524068,
+              "fileSizeMB": 7.18,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.88,
+                "maxCPU": 1.394,
+                "maxMemoryMB": 1643.4,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "e003ee80-2d02-4507-9b6d-4e4a7a6b8aea",
+              "egressId": "EG_jGora4AUDd6p",
+              "stopOk": true,
+              "stopLatencyMs": 89.9,
+              "fileReady": true,
+              "finalizeWaitMs": 1139,
+              "fileSizeBytes": 7450940,
+              "fileSizeMB": 7.11,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.871,
+                "maxCPU": 1.486,
+                "maxMemoryMB": 1634.4,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 648.3,
+              "peakCpuPct": 1340.5,
+              "avgMemMiB": 3923.4,
+              "peakMemMiB": 6467
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 6744.4,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 10.6
+            },
+            "loadgen": {
+              "peakCpuPct": 28,
+              "peakMemMiB": 271.2
+            },
+            "host": {
+              "avgNodeRssMiB": 419,
+              "peakNodeRssMiB": 422,
+              "peakPostgresRssMiB": 214.5,
+              "peakHostMemPct": 34.2,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.7,
+                "peakCpuPct": 3.8,
+                "avgMemMiB": 44,
+                "peakMemMiB": 44.8
+              },
+              "balicall-minio": {
+                "avgCpuPct": 5.4,
+                "peakCpuPct": 37.5,
+                "avgMemMiB": 153.6,
+                "peakMemMiB": 165.3
+              },
+              "balicall-egress": {
+                "avgCpuPct": 621.3,
+                "peakCpuPct": 1321.4,
+                "avgMemMiB": 3437.4,
+                "peakMemMiB": 5980.2
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 20.4,
+                "peakCpuPct": 26.8,
+                "avgMemMiB": 326.4,
+                "peakMemMiB": 330.1
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.2,
+                "peakCpuPct": 3.8,
+                "avgMemMiB": 6,
+                "peakMemMiB": 6.2
+              }
+            }
+          }
+        }
+      ],
+      "stopReason": "completed_all_steps"
+    },
+    "3a_multi_meeting_no_record": {
+      "steps": [
+        {
+          "roomCount": 10,
+          "participantsPerRoom": 5,
+          "totalParticipants": 50,
+          "totalVideoPubs": 20,
+          "totalSubscribers": 30,
+          "tracksReceived": 60,
+          "tracksExpected": 60,
+          "trackSuccessPct": 100,
+          "maxPktLossPct": 0.019,
+          "totalConnFail": 0,
+          "totalSubErr": 0,
+          "nonZeroExits": 0,
+          "livekitPeakCpuPct": 80.3,
+          "livekitPeakMemMiB": 342.9,
+          "redisPeakCpuPct": 17.4,
+          "loadgenPeakCpuPct": 94.5,
+          "loadgenPeakMemMiB": 395.6,
+          "dockerVmPeakMemPct": 1.6,
+          "stats": {
+            "sampleCount": 5,
+            "coreStack": {
+              "avgCpuPct": 62.1,
+              "peakCpuPct": 99.6,
+              "avgMemMiB": 560.4,
+              "peakMemMiB": 563.5
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 1002.7,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 1.6
+            },
+            "loadgen": {
+              "peakCpuPct": 94.5,
+              "peakMemMiB": 395.6
+            },
+            "host": {
+              "avgNodeRssMiB": 404,
+              "peakNodeRssMiB": 411.9,
+              "peakPostgresRssMiB": 231,
+              "peakHostMemPct": 25.7,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.8,
+                "peakCpuPct": 3.6,
+                "avgMemMiB": 44.6,
+                "peakMemMiB": 46.6
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0.3,
+                "peakCpuPct": 1.3,
+                "avgMemMiB": 165.7,
+                "peakMemMiB": 165.8
+              },
+              "balicall-egress": {
+                "avgCpuPct": 1.6,
+                "peakCpuPct": 1.9,
+                "avgMemMiB": 48.6,
+                "peakMemMiB": 48.8
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 55.3,
+                "peakCpuPct": 80.3,
+                "avgMemMiB": 340.1,
+                "peakMemMiB": 342.9
+              },
+              "balicall-redis": {
+                "avgCpuPct": 5,
+                "peakCpuPct": 17.4,
+                "avgMemMiB": 6,
+                "peakMemMiB": 6
+              }
+            }
+          }
+        },
+        {
+          "roomCount": 25,
+          "participantsPerRoom": 5,
+          "totalParticipants": 125,
+          "totalVideoPubs": 50,
+          "totalSubscribers": 75,
+          "tracksReceived": 150,
+          "tracksExpected": 150,
+          "trackSuccessPct": 100,
+          "maxPktLossPct": 0,
+          "totalConnFail": 0,
+          "totalSubErr": 0,
+          "nonZeroExits": 0,
+          "livekitPeakCpuPct": 322.5,
+          "livekitPeakMemMiB": 512.8,
+          "redisPeakCpuPct": 17.3,
+          "loadgenPeakCpuPct": 319.8,
+          "loadgenPeakMemMiB": 981.1,
+          "dockerVmPeakMemPct": 2.7,
+          "stats": {
+            "sampleCount": 5,
+            "coreStack": {
+              "avgCpuPct": 174.7,
+              "peakCpuPct": 342.2,
+              "avgMemMiB": 703.4,
+              "peakMemMiB": 730.2
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 1730.9,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 2.7
+            },
+            "loadgen": {
+              "peakCpuPct": 319.8,
+              "peakMemMiB": 981.1
+            },
+            "host": {
+              "avgNodeRssMiB": 399.8,
+              "peakNodeRssMiB": 404.1,
+              "peakPostgresRssMiB": 149,
+              "peakHostMemPct": 27.3,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.3,
+                "peakCpuPct": 1.4,
+                "avgMemMiB": 33.1,
+                "peakMemMiB": 36.4
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0.1,
+                "avgMemMiB": 165.8,
+                "peakMemMiB": 165.8
+              },
+              "balicall-egress": {
+                "avgCpuPct": 1.7,
+                "peakCpuPct": 2.4,
+                "avgMemMiB": 48.2,
+                "peakMemMiB": 48.9
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 168.3,
+                "peakCpuPct": 322.5,
+                "avgMemMiB": 483.1,
+                "peakMemMiB": 512.8
+              },
+              "balicall-redis": {
+                "avgCpuPct": 4.8,
+                "peakCpuPct": 17.3,
+                "avgMemMiB": 6.3,
+                "peakMemMiB": 6.4
+              }
+            }
+          }
+        },
+        {
+          "roomCount": 50,
+          "participantsPerRoom": 5,
+          "totalParticipants": 250,
+          "totalVideoPubs": 100,
+          "totalSubscribers": 150,
+          "tracksReceived": 300,
+          "tracksExpected": 300,
+          "trackSuccessPct": 100,
+          "maxPktLossPct": 0,
+          "totalConnFail": 0,
+          "totalSubErr": 0,
+          "nonZeroExits": 0,
+          "livekitPeakCpuPct": 398.4,
+          "livekitPeakMemMiB": 874.9,
+          "redisPeakCpuPct": 11.2,
+          "loadgenPeakCpuPct": 459.8,
+          "loadgenPeakMemMiB": 2033.1,
+          "dockerVmPeakMemPct": 4.9,
+          "stats": {
+            "sampleCount": 4,
+            "coreStack": {
+              "avgCpuPct": 262,
+              "peakCpuPct": 410.1,
+              "avgMemMiB": 1021.5,
+              "peakMemMiB": 1092.8
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 3152.4,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 4.9
+            },
+            "loadgen": {
+              "peakCpuPct": 459.8,
+              "peakMemMiB": 2033.1
+            },
+            "host": {
+              "avgNodeRssMiB": 400.3,
+              "peakNodeRssMiB": 400.9,
+              "peakPostgresRssMiB": 116,
+              "peakHostMemPct": 30.1,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0,
+                "avgMemMiB": 29.8,
+                "peakMemMiB": 32.3
+              },
+              "balicall-minio": {
+                "avgCpuPct": 1.1,
+                "peakCpuPct": 2.9,
+                "avgMemMiB": 165.8,
+                "peakMemMiB": 165.8
+              },
+              "balicall-egress": {
+                "avgCpuPct": 1.2,
+                "peakCpuPct": 1.5,
+                "avgMemMiB": 45.3,
+                "peakMemMiB": 45.3
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 255,
+                "peakCpuPct": 398.4,
+                "avgMemMiB": 803.6,
+                "peakMemMiB": 874.9
+              },
+              "balicall-redis": {
+                "avgCpuPct": 4.8,
+                "peakCpuPct": 11.2,
+                "avgMemMiB": 6.9,
+                "peakMemMiB": 7.1
+              }
+            }
+          }
+        },
+        {
+          "roomCount": 75,
+          "participantsPerRoom": 5,
+          "totalParticipants": 375,
+          "totalVideoPubs": 150,
+          "totalSubscribers": 225,
+          "tracksReceived": 450,
+          "tracksExpected": 450,
+          "trackSuccessPct": 100,
+          "maxPktLossPct": 0,
+          "totalConnFail": 0,
+          "totalSubErr": 0,
+          "nonZeroExits": 0,
+          "livekitPeakCpuPct": 358.1,
+          "livekitPeakMemMiB": 1227.8,
+          "redisPeakCpuPct": 10.3,
+          "loadgenPeakCpuPct": 631.9,
+          "loadgenPeakMemMiB": 3049.7,
+          "dockerVmPeakMemPct": 7.1,
+          "stats": {
+            "sampleCount": 4,
+            "coreStack": {
+              "avgCpuPct": 297.4,
+              "peakCpuPct": 369.4,
+              "avgMemMiB": 1355.5,
+              "peakMemMiB": 1446.1
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 4522.3,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 7.1
+            },
+            "loadgen": {
+              "peakCpuPct": 631.9,
+              "peakMemMiB": 3049.7
+            },
+            "host": {
+              "avgNodeRssMiB": 403.5,
+              "peakNodeRssMiB": 404,
+              "peakPostgresRssMiB": 68.1,
+              "peakHostMemPct": 33,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0,
+                "avgMemMiB": 26.5,
+                "peakMemMiB": 26.5
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0.1,
+                "avgMemMiB": 165.6,
+                "peakMemMiB": 165.6
+              },
+              "balicall-egress": {
+                "avgCpuPct": 1.6,
+                "peakCpuPct": 3.7,
+                "avgMemMiB": 45,
+                "peakMemMiB": 45
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 291.8,
+                "peakCpuPct": 358.1,
+                "avgMemMiB": 1137.4,
+                "peakMemMiB": 1227.8
+              },
+              "balicall-redis": {
+                "avgCpuPct": 4,
+                "peakCpuPct": 10.3,
+                "avgMemMiB": 7.5,
+                "peakMemMiB": 7.7
+              }
+            }
+          }
+        },
+        {
+          "roomCount": 100,
+          "participantsPerRoom": 5,
+          "totalParticipants": 500,
+          "totalVideoPubs": 200,
+          "totalSubscribers": 300,
+          "tracksReceived": 600,
+          "tracksExpected": 600,
+          "trackSuccessPct": 100,
+          "maxPktLossPct": 1.614,
+          "totalConnFail": 0,
+          "totalSubErr": 0,
+          "nonZeroExits": 0,
+          "livekitPeakCpuPct": 316.7,
+          "livekitPeakMemMiB": 1708,
+          "redisPeakCpuPct": 10.7,
+          "loadgenPeakCpuPct": 809.1,
+          "loadgenPeakMemMiB": 3809.7,
+          "dockerVmPeakMemPct": 9,
+          "stats": {
+            "sampleCount": 3,
+            "coreStack": {
+              "avgCpuPct": 320.4,
+              "peakCpuPct": 326.9,
+              "avgMemMiB": 1767.6,
+              "peakMemMiB": 1912.4
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 5748.6,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 9
+            },
+            "loadgen": {
+              "peakCpuPct": 809.1,
+              "peakMemMiB": 3809.7
+            },
+            "host": {
+              "avgNodeRssMiB": 407.5,
+              "peakNodeRssMiB": 407.9,
+              "peakPostgresRssMiB": 68.2,
+              "peakHostMemPct": 35.7,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0,
+                "avgMemMiB": 26.5,
+                "peakMemMiB": 26.5
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0,
+                "avgMemMiB": 150.7,
+                "peakMemMiB": 150.7
+              },
+              "balicall-egress": {
+                "avgCpuPct": 2.4,
+                "peakCpuPct": 3.9,
+                "avgMemMiB": 45,
+                "peakMemMiB": 45.1
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 313.4,
+                "peakCpuPct": 316.7,
+                "avgMemMiB": 1563.6,
+                "peakMemMiB": 1708
+              },
+              "balicall-redis": {
+                "avgCpuPct": 4.5,
+                "peakCpuPct": 10.7,
+                "avgMemMiB": 8.3,
+                "peakMemMiB": 8.6
+              }
+            }
+          }
+        },
+        {
+          "roomCount": 125,
+          "participantsPerRoom": 5,
+          "totalParticipants": 625,
+          "totalVideoPubs": 250,
+          "totalSubscribers": 375,
+          "tracksReceived": 750,
+          "tracksExpected": 750,
+          "trackSuccessPct": 100,
+          "maxPktLossPct": 10.838,
+          "totalConnFail": 0,
+          "totalSubErr": 0,
+          "nonZeroExits": 0,
+          "livekitPeakCpuPct": 367,
+          "livekitPeakMemMiB": 2215.9,
+          "redisPeakCpuPct": 21.1,
+          "loadgenPeakCpuPct": 984.4,
+          "loadgenPeakMemMiB": 4768.6,
+          "dockerVmPeakMemPct": 11.3,
+          "stats": {
+            "sampleCount": 3,
+            "coreStack": {
+              "avgCpuPct": 354.4,
+              "peakCpuPct": 373.1,
+              "avgMemMiB": 2303.7,
+              "peakMemMiB": 2420.6
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 7215.7,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 11.3
+            },
+            "loadgen": {
+              "peakCpuPct": 984.4,
+              "peakMemMiB": 4768.6
+            },
+            "host": {
+              "avgNodeRssMiB": 411.1,
+              "peakNodeRssMiB": 412.2,
+              "peakPostgresRssMiB": 68.2,
+              "peakHostMemPct": 39,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0,
+                "avgMemMiB": 26.5,
+                "peakMemMiB": 26.5
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0.1,
+                "peakCpuPct": 0.1,
+                "avgMemMiB": 150.7,
+                "peakMemMiB": 150.7
+              },
+              "balicall-egress": {
+                "avgCpuPct": 2.1,
+                "peakCpuPct": 3.3,
+                "avgMemMiB": 45,
+                "peakMemMiB": 45.1
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 343.9,
+                "peakCpuPct": 367,
+                "avgMemMiB": 2099.2,
+                "peakMemMiB": 2215.9
+              },
+              "balicall-redis": {
+                "avgCpuPct": 8.3,
+                "peakCpuPct": 21.1,
+                "avgMemMiB": 8.9,
+                "peakMemMiB": 9.1
+              }
+            }
+          }
+        }
+      ],
+      "stopReason": "degradation_at_125_rooms"
+    },
+    "3b_multi_meeting_mixed_peak": {
+      "steps": [
+        {
+          "activeRooms": 5,
+          "totalParticipants": 25,
+          "requestedRecordings": 2,
+          "startedRecordings": 2,
+          "failedStarts": [],
+          "filesReadyCount": 2,
+          "totalVideoBuffersDropped": 0,
+          "livekitPeakCpuPct": 61.2,
+          "egressPeakCpuPct": 319.2,
+          "egressPeakMemMiB": 1230.8,
+          "dockerVmPeakMemPct": 6.1,
+          "perRecording": [
+            {
+              "meetingId": "e8a1616b-f1aa-469c-ba8d-97346c41c534",
+              "egressId": "EG_wBPuU3URDzBD",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1033,
+              "fileSizeMB": 7.15,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.209,
+                "maxCPU": 1.617,
+                "maxMemoryMB": 1638.2,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "8279023e-a626-4b02-9ffd-6f0ad5c71e0b",
+              "egressId": "EG_UPjVFwHWvskX",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1043,
+              "fileSizeMB": 7.23,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.248,
+                "maxCPU": 1.542,
+                "maxMemoryMB": 1641.2,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 230.6,
+              "peakCpuPct": 340.7,
+              "avgMemMiB": 3263.5,
+              "peakMemMiB": 3618
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 3867.7,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 6.1
+            },
+            "loadgen": {
+              "peakCpuPct": 70.7,
+              "peakMemMiB": 234
+            },
+            "host": {
+              "avgNodeRssMiB": 430.4,
+              "peakNodeRssMiB": 440.3,
+              "peakPostgresRssMiB": 99.4,
+              "peakHostMemPct": 30.8,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0.3,
+                "avgMemMiB": 29.7,
+                "peakMemMiB": 30.2
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0.1,
+                "avgMemMiB": 150.7,
+                "peakMemMiB": 150.7
+              },
+              "balicall-egress": {
+                "avgCpuPct": 197.2,
+                "peakCpuPct": 319.2,
+                "avgMemMiB": 877.2,
+                "peakMemMiB": 1230.8
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 31.9,
+                "peakCpuPct": 61.2,
+                "avgMemMiB": 2227.1,
+                "peakMemMiB": 2228.2
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.5,
+                "peakCpuPct": 3.9,
+                "avgMemMiB": 8.5,
+                "peakMemMiB": 9
+              }
+            }
+          }
+        },
+        {
+          "activeRooms": 5,
+          "totalParticipants": 25,
+          "requestedRecordings": 3,
+          "startedRecordings": 3,
+          "failedStarts": [],
+          "filesReadyCount": 3,
+          "totalVideoBuffersDropped": 0,
+          "livekitPeakCpuPct": 55.1,
+          "egressPeakCpuPct": 534.5,
+          "egressPeakMemMiB": 1851.4,
+          "dockerVmPeakMemPct": 7.1,
+          "perRecording": [
+            {
+              "meetingId": "47345873-e4ea-44e7-ab0f-9a9d0737d852",
+              "egressId": "EG_3ZfDRBNRDXaA",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1039,
+              "fileSizeMB": 7.19,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.082,
+                "maxCPU": 1.824,
+                "maxMemoryMB": 1648,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "9f0e1eb9-77f6-406b-8e83-2c431b5d6996",
+              "egressId": "EG_tzaZyjPNrmEQ",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1024,
+              "fileSizeMB": 7.19,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.052,
+                "maxCPU": 1.854,
+                "maxMemoryMB": 1646.6,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "7e51410a-f558-4423-9ae7-99be7a66f5bc",
+              "egressId": "EG_nHBQcMMraptw",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1049,
+              "fileSizeMB": 7.17,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.044,
+                "maxCPU": 1.743,
+                "maxMemoryMB": 1650.5,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 303.8,
+              "peakCpuPct": 556.7,
+              "avgMemMiB": 3711,
+              "peakMemMiB": 4255
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 4506.8,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 7.1
+            },
+            "loadgen": {
+              "peakCpuPct": 69.2,
+              "peakMemMiB": 233.1
+            },
+            "host": {
+              "avgNodeRssMiB": 429.4,
+              "peakNodeRssMiB": 433.4,
+              "peakPostgresRssMiB": 164.3,
+              "peakHostMemPct": 31.8,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.2,
+                "peakCpuPct": 1.1,
+                "avgMemMiB": 37.7,
+                "peakMemMiB": 38.3
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0,
+                "avgMemMiB": 151.2,
+                "peakMemMiB": 151.5
+              },
+              "balicall-egress": {
+                "avgCpuPct": 271.4,
+                "peakCpuPct": 534.5,
+                "avgMemMiB": 1307.6,
+                "peakMemMiB": 1851.4
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 29.9,
+                "peakCpuPct": 55.1,
+                "avgMemMiB": 2245.2,
+                "peakMemMiB": 2246.7
+              },
+              "balicall-redis": {
+                "avgCpuPct": 2.5,
+                "peakCpuPct": 12.1,
+                "avgMemMiB": 6.9,
+                "peakMemMiB": 7.1
+              }
+            }
+          }
+        },
+        {
+          "activeRooms": 5,
+          "totalParticipants": 25,
+          "requestedRecordings": 4,
+          "startedRecordings": 4,
+          "failedStarts": [],
+          "filesReadyCount": 4,
+          "totalVideoBuffersDropped": 0,
+          "livekitPeakCpuPct": 54.1,
+          "egressPeakCpuPct": 770.4,
+          "egressPeakMemMiB": 2443.3,
+          "dockerVmPeakMemPct": 8.1,
+          "perRecording": [
+            {
+              "meetingId": "46e88520-0bd3-4fb0-8d21-b4e2dd809623",
+              "egressId": "EG_aMtAhWQCd4GA",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1029,
+              "fileSizeMB": 7.27,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.247,
+                "maxCPU": 1.894,
+                "maxMemoryMB": 1643.3,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "a1ef4001-b888-4a80-9d95-d1d41c7164ac",
+              "egressId": "EG_Nv5hVyipoDHJ",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1066,
+              "fileSizeMB": 7.24,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.273,
+                "maxCPU": 1.721,
+                "maxMemoryMB": 1644.8,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "e133e8df-7ddc-4d42-b13b-3aea6fd6d27b",
+              "egressId": "EG_ZNp3vJKqNrGW",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1049,
+              "fileSizeMB": 7.3,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.159,
+                "maxCPU": 1.894,
+                "maxMemoryMB": 1644.2,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "95658329-4e5c-4c69-8b2e-109aecdce1a6",
+              "egressId": "EG_RqC8aDNARk8K",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1036,
+              "fileSizeMB": 7.12,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.086,
+                "maxCPU": 1.802,
+                "maxMemoryMB": 1649.7,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 410.4,
+              "peakCpuPct": 796.5,
+              "avgMemMiB": 4213.9,
+              "peakMemMiB": 4945
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 5201.8,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 8.1
+            },
+            "loadgen": {
+              "peakCpuPct": 58.8,
+              "peakMemMiB": 233
+            },
+            "host": {
+              "avgNodeRssMiB": 431.9,
+              "peakNodeRssMiB": 432.9,
+              "peakPostgresRssMiB": 181.7,
+              "peakHostMemPct": 32.9,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.2,
+                "peakCpuPct": 0.7,
+                "avgMemMiB": 40,
+                "peakMemMiB": 40.6
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0,
+                "peakCpuPct": 0.1,
+                "avgMemMiB": 152,
+                "peakMemMiB": 152
+              },
+              "balicall-egress": {
+                "avgCpuPct": 379.1,
+                "peakCpuPct": 770.4,
+                "avgMemMiB": 1725.9,
+                "peakMemMiB": 2443.3
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 30.1,
+                "peakCpuPct": 54.1,
+                "avgMemMiB": 2329.2,
+                "peakMemMiB": 2343.9
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.2,
+                "peakCpuPct": 2.9,
+                "avgMemMiB": 6.8,
+                "peakMemMiB": 6.8
+              }
+            }
+          }
+        },
+        {
+          "activeRooms": 5,
+          "totalParticipants": 25,
+          "requestedRecordings": 5,
+          "startedRecordings": 5,
+          "failedStarts": [],
+          "filesReadyCount": 5,
+          "totalVideoBuffersDropped": 0,
+          "livekitPeakCpuPct": 50.1,
+          "egressPeakCpuPct": 754.9,
+          "egressPeakMemMiB": 3034.1,
+          "dockerVmPeakMemPct": 6.4,
+          "perRecording": [
+            {
+              "meetingId": "6326efe3-1dca-490e-bcff-641742fcffd1",
+              "egressId": "EG_jS9xafHKZYKE",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1049,
+              "fileSizeMB": 7.28,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.06,
+                "maxCPU": 1.894,
+                "maxMemoryMB": 1652.9,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "2c9922f3-53b8-4293-a695-4315238c40c2",
+              "egressId": "EG_LkFa7pG4BMLY",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1047,
+              "fileSizeMB": 7.23,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.044,
+                "maxCPU": 1.773,
+                "maxMemoryMB": 1634.8,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "b1b708c4-7b10-453a-95be-66104eae3f62",
+              "egressId": "EG_HYbt9iJFG5nT",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1052,
+              "fileSizeMB": 7.29,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.024,
+                "maxCPU": 1.438,
+                "maxMemoryMB": 1651.8,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "c6eafb94-6f03-45ff-a413-0b4e5f684a72",
+              "egressId": "EG_UkNhKXzVxa4f",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1088,
+              "fileSizeMB": 7.18,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 0.997,
+                "maxCPU": 1.499,
+                "maxMemoryMB": 1648.1,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            },
+            {
+              "meetingId": "9050b81a-5d65-4c79-8482-001c4b5a63c6",
+              "egressId": "EG_E6GnWpbt2Coa",
+              "stopOk": true,
+              "fileReady": true,
+              "finalizeWaitMs": 1060,
+              "fileSizeMB": 7.29,
+              "egressLog": {
+                "status": "EGRESS_COMPLETE",
+                "avgCPU": 1.054,
+                "maxCPU": 1.955,
+                "maxMemoryMB": 1644.9,
+                "videoBuffersDropped": 0,
+                "error": null,
+                "durationSec": null
+              }
+            }
+          ],
+          "stats": {
+            "sampleCount": 7,
+            "coreStack": {
+              "avgCpuPct": 442.6,
+              "peakCpuPct": 776.4,
+              "avgMemMiB": 3426.7,
+              "peakMemMiB": 3826.5
+            },
+            "dockerVm": {
+              "peakTotalMemMiB": 4082.6,
+              "limitMemMiB": 63866.9,
+              "peakMemPct": 6.4
+            },
+            "loadgen": {
+              "peakCpuPct": 64.3,
+              "peakMemMiB": 236.1
+            },
+            "host": {
+              "avgNodeRssMiB": 434.7,
+              "peakNodeRssMiB": 435.8,
+              "peakPostgresRssMiB": 151.2,
+              "peakHostMemPct": 31,
+              "peakGpuMemUsedMiB": 14742,
+              "peakGpuUtilPct": 0
+            },
+            "containers": {
+              "balicall-postgres": {
+                "avgCpuPct": 0.1,
+                "peakCpuPct": 0.3,
+                "avgMemMiB": 36.2,
+                "peakMemMiB": 36.8
+              },
+              "balicall-minio": {
+                "avgCpuPct": 0.1,
+                "peakCpuPct": 0.3,
+                "avgMemMiB": 152.9,
+                "peakMemMiB": 152.9
+              },
+              "balicall-egress": {
+                "avgCpuPct": 413.6,
+                "peakCpuPct": 754.9,
+                "avgMemMiB": 2145.2,
+                "peakMemMiB": 3034.1
+              },
+              "balicall-livekit": {
+                "avgCpuPct": 27.8,
+                "peakCpuPct": 50.1,
+                "avgMemMiB": 1121.9,
+                "peakMemMiB": 2345
+              },
+              "balicall-redis": {
+                "avgCpuPct": 1.2,
+                "peakCpuPct": 2.8,
+                "avgMemMiB": 6.6,
+                "peakMemMiB": 6.7
+              }
+            }
+          }
+        }
+      ],
+      "stopReason": "completed_all_steps"
+    },
+    "4_minio_proxy_streaming": {
+      "upload32MiBMs": 158,
+      "uploadMiBs": 202.5,
+      "steps": [
+        {
+          "concurrency": 5,
+          "chunkMiBPerClient": 8,
+          "totalTransferredMiB": 40,
+          "okCount": 5,
+          "failedCount": 0,
+          "wallSec": 0.08,
+          "throughputMiBs": 507.8,
+          "avgTtfbMs": 36.5,
+          "p95TotalMs": 77.5,
+          "nodeRssBeforeMiB": 465,
+          "nodeRssPeakMiB": 524.3,
+          "minioPeakCpuPct": 0.1,
+          "minioPeakMemMiB": 160.6
+        },
+        {
+          "concurrency": 10,
+          "chunkMiBPerClient": 8,
+          "totalTransferredMiB": 80,
+          "okCount": 10,
+          "failedCount": 0,
+          "wallSec": 0.13,
+          "throughputMiBs": 614.6,
+          "avgTtfbMs": 55.3,
+          "p95TotalMs": 123.6,
+          "nodeRssBeforeMiB": 465,
+          "nodeRssPeakMiB": 536.5,
+          "minioPeakCpuPct": 0.1,
+          "minioPeakMemMiB": 161.9
+        },
+        {
+          "concurrency": 20,
+          "chunkMiBPerClient": 8,
+          "totalTransferredMiB": 160,
+          "okCount": 20,
+          "failedCount": 0,
+          "wallSec": 0.17,
+          "throughputMiBs": 949.8,
+          "avgTtfbMs": 71.7,
+          "p95TotalMs": 164.7,
+          "nodeRssBeforeMiB": 465,
+          "nodeRssPeakMiB": 549.7,
+          "minioPeakCpuPct": 0.1,
+          "minioPeakMemMiB": 180
+        },
+        {
+          "concurrency": 40,
+          "chunkMiBPerClient": 8,
+          "totalTransferredMiB": 320,
+          "okCount": 40,
+          "failedCount": 0,
+          "wallSec": 0.35,
+          "throughputMiBs": 913.4,
+          "avgTtfbMs": 150.7,
+          "p95TotalMs": 342.8,
+          "nodeRssBeforeMiB": 465,
+          "nodeRssPeakMiB": 570.6,
+          "minioPeakCpuPct": 0.1,
+          "minioPeakMemMiB": 220.9
+        }
+      ]
+    }
+  },
+  "createdMeetings": [
+    "c366f747-c8b6-4c5c-ac3d-716f82426bb9",
+    "64092d43-15b7-473d-b754-5cca80e95d3f",
+    "8ebbf494-afbf-4a9d-9b76-64a98ec9b27e",
+    "3706eeb6-c24e-4f47-9baa-0a091ea1e8a0",
+    "d34737bc-b7ac-4cb7-b917-1e7fd68c280a",
+    "42b306ff-2bbb-4421-aea6-8d8cac95a4d3",
+    "b240482b-b0ac-4d17-a923-0dec7c91ff51",
+    "dffc9f12-d465-4678-a911-543ffe8125d1",
+    "9f5394ba-c70d-4b08-ac07-69191871e413",
+    "338c5a7c-3527-4ab1-bd18-6614ee736323",
+    "f9f016f8-1716-46b4-bf03-14b677fa8117",
+    "d9927771-df87-4cd6-8a08-2e7b26623290",
+    "6e9e3b44-521d-45f7-9042-1de819821d80",
+    "375b5589-3d1b-4b90-a163-40cf727ddd65",
+    "b31c744b-4570-45b3-90d0-8deb71c25ab1",
+    "60c9de16-8b6b-42db-8bf8-d9b06bba24b8",
+    "f69d7a27-78ed-4801-9723-75107052300a",
+    "a938629e-0e4c-4d25-ae1e-19c7c0583a28",
+    "bafb9772-4461-4412-9f4b-f15c8bfb8223",
+    "df52a184-ffd0-4ed8-8924-276cf90d1a63",
+    "78f1f788-b82a-46b7-8661-2991c0768afb",
+    "481a07b3-0a4b-4f6f-a564-f6c694f0093d",
+    "8d4a6231-aa46-46ce-8c70-8d44f94b403d",
+    "6e5583d8-2bbd-4af7-9290-8378bd0426a0",
+    "23477288-23a1-42d1-8e57-93adaf28feb9",
+    "74a19ebf-797b-470c-b9ee-2aa9656b312d",
+    "0e19cea0-f489-41b6-b402-428c72448c91",
+    "bc574aa8-750e-4354-9562-8a28ce5ba359",
+    "431eb7c5-12b3-4867-a46c-6ff96e5fc079",
+    "6dfa9e7e-1926-44e8-8ba1-f059b80ecc3b",
+    "2d2d2d07-b1d3-4a76-99ad-a80d361fe9ca",
+    "76ed0d9a-2344-404b-92d0-2715a2039148",
+    "44a5f101-48dd-4c4c-a423-4821df6e280d",
+    "4def3424-1dcf-48b4-8b51-b6c1c0dc0a47",
+    "58aa6af2-8ab6-4e16-a558-2694d0accaf7",
+    "e7ec680a-1666-4f62-a7a1-fed140d3930c",
+    "8ea99150-4bc3-491c-b4af-2dbe534be0cc",
+    "0930a380-aada-413a-8274-dd42bc7f5575",
+    "f1091c87-4744-4a04-bc18-806c02207beb",
+    "cfe42aa5-2399-47c8-93f1-6e7b82f96b7e",
+    "84691ce3-1708-4e07-a0dd-893b17f6ff4a",
+    "06a5f68f-e1a5-4b95-ae73-f85e3be53812",
+    "c3676d27-e48e-442e-96ef-60324e8d9964",
+    "079d6ca1-4f05-4021-a135-b583e29471d8",
+    "e57d7530-ce00-49e6-8cd5-149de19daceb",
+    "5c66e14e-337c-4daa-8f01-e342a9874f2f",
+    "b8186916-d17d-4d51-8436-68ccf5c88fa9",
+    "4662b576-659b-4540-b3a8-a9aeae3c4df0",
+    "f627d440-c49c-4deb-81d7-3450168fb812",
+    "6f32bfb9-ff61-4f80-bef4-bf1ba0a2ddf6",
+    "9f0e6917-0c2f-4034-a0f6-aae2cb8b697f",
+    "ab12b2d1-f3bc-44a9-ac40-f9583b9ee3ce",
+    "1ed14b74-311b-4e7c-b4e8-3828819dc4d3",
+    "a98b3835-7b7a-4ccf-b255-795f3ec777e3",
+    "8a1a8b0b-c783-4f8b-8452-5859e513a08b",
+    "9ba947ed-e5b6-47c8-a84e-750fe65d7d90",
+    "5d36ec52-da2a-4257-b8d0-33ce702f743d",
+    "1e24a0f6-4452-4d3f-936a-5e89431cc0a4",
+    "8436284f-40dc-44c4-af53-842db2b03785",
+    "4e003224-ebe8-4cdc-859f-9217a26f8d40",
+    "e003ee80-2d02-4507-9b6d-4e4a7a6b8aea",
+    "e8a1616b-f1aa-469c-ba8d-97346c41c534",
+    "8279023e-a626-4b02-9ffd-6f0ad5c71e0b",
+    "239c0210-e75d-48f3-8830-9c798941ed77",
+    "cc305061-f5d2-4116-96c0-616ddb0c35d7",
+    "1ae3dafa-3c45-4414-ac2e-5c423d5ce640",
+    "47345873-e4ea-44e7-ab0f-9a9d0737d852",
+    "9f0e1eb9-77f6-406b-8e83-2c431b5d6996",
+    "7e51410a-f558-4423-9ae7-99be7a66f5bc",
+    "66256802-0bee-43e2-a204-74a84cac2f0d",
+    "57622a59-0d49-4ce3-8492-552908f7326c",
+    "46e88520-0bd3-4fb0-8d21-b4e2dd809623",
+    "a1ef4001-b888-4a80-9d95-d1d41c7164ac",
+    "e133e8df-7ddc-4d42-b13b-3aea6fd6d27b",
+    "95658329-4e5c-4c69-8b2e-109aecdce1a6",
+    "f75eb232-aef6-4d66-bc1b-1b1827970909",
+    "6326efe3-1dca-490e-bcff-641742fcffd1",
+    "2c9922f3-53b8-4293-a695-4315238c40c2",
+    "b1b708c4-7b10-453a-95be-66104eae3f62",
+    "c6eafb94-6f03-45ff-a413-0b4e5f684a72",
+    "9050b81a-5d65-4c79-8482-001c4b5a63c6",
+    "ceb16772-ebd7-44d9-9bce-705857710d0f"
+  ],
+  "updatedAt": "2026-12-04T12:28:24.743Z"
+}

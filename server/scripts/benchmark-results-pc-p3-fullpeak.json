@@ -1,0 +1,88 @@
+{
+  "timestamp": "2026-12-06T11:57:26.245Z",
+  "host": {
+    "hostname": "1-4060TI-011",
+    "cpus": 32,
+    "totalRamGiB": 62.4,
+    "gpuBaseline": {
+      "utilPct": 0,
+      "vramUsedMiB": 15088,
+      "vramTotalMiB": 16380,
+      "vramFreeMiB": 1292,
+      "vramPct": 92.1,
+      "tempC": 33,
+      "powerW": 5.68
+    }
+  },
+  "paketB2_combinedPeak": {
+    "rooms": 18,
+    "participants": 90,
+    "egressContainers": 3,
+    "recordingsStarted": 18,
+    "recordingsStoppedOk": 18,
+    "totalVideoBuffersDropped": 0,
+    "livekitPeakCpuPct": 41.8,
+    "egressPeakCpuTotalPct": 2354.6,
+    "estCoreHostCpuPct": 74.9,
+    "diskPeak": {
+      "readMBs": 0,
+      "writeMBs": 273.32,
+      "peakUtilPct": 14.1
+    },
+    "gpu": {
+      "samples": 42,
+      "avgUtilPct": 57.5,
+      "peakUtilPct": 100,
+      "baseVramMiB": 15088,
+      "peakVramMiB": 15184,
+      "vramTotalMiB": 16380,
+      "minFreeVramMiB": 1196,
+      "peakTempC": 42,
+      "peakPowerW": 82.57
+    },
+    "aiWaves": [
+      {
+        "wave": 1,
+        "wallMs": 4107,
+        "whisperNemoOk": true,
+        "whisperNemoMs": 1890.6,
+        "qwen06Ok": true,
+        "qwen06Ms": 4101.5,
+        "qwen17Ok": true,
+        "qwen17Ms": 4057.7,
+        "oom": false
+      },
+      {
+        "wave": 2,
+        "wallMs": 4779,
+        "whisperNemoOk": true,
+        "whisperNemoMs": 4272.8,
+        "qwen06Ok": true,
+        "qwen06Ms": 2989.3,
+        "qwen17Ok": true,
+        "qwen17Ms": 4775.2,
+        "oom": false
+      }
+    ],
+    "createdMeetingIds": [
+      "ae7b5f3e-879a-4463-bab6-8b6da178502e",
+      "dc72c48e-681c-466f-99b5-60b2aff71236",
+      "a6dc8035-79bb-4457-b627-ce7cbed5689f",
+      "16f02e57-ea1e-4dbc-866a-41bd09e2c9d8",
+      "69c982fe-df17-452b-b28d-23df9c81d416",
+      "a9d383eb-1582-4e6c-b08b-928757d29767",
+      "c95284e8-5e98-4939-8851-16aaff806231",
+      "203c26bd-d4b1-40ac-a92e-14d1f8e89dcb",
+      "b6d3933a-31c5-45fb-940d-729f5a601373",
+      "11c8cb3c-85d0-4ab6-ba11-08121378d9d5",
+      "99c2a71f-2283-4a75-9f1e-c921884fc015",
+      "13f05a99-c9e3-4d3b-8f6e-62546b7ffcca",
+      "9383e4c2-ec13-4c16-ae82-17be25f296c6",
+      "f70f65a7-1033-4f63-aec3-a82190410e7d",
+      "ff07a025-4db2-466d-b995-edfac1a42a58",
+      "f640d018-9f78-4849-9873-01592a9bba09",
+      "22b495f0-4713-4ddb-b8a8-19f2fa926c6d",
+      "aedc91ec-720b-4971-a388-9c1ac6fb8906"
+    ]
+  }
+}

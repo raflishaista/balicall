@@ -33,7 +33,7 @@ balicall_health() {
         [[ "$status" == 404 || "$status" == 401 ]] || return 1
         endpoint=/api/health
     fi
-    curl -fsS --max-time 3 "http://127.0.0.1:$port$endpoint" 2>/dev/null |
+    (curl -fsS --max-time 3 "http://127.0.0.1:$port$endpoint" 2>/dev/null || curl -fsS --max-time 3 "http://$(hostname -I | xargs -n1 | head -n1):$port$endpoint" 2>/dev/null) |
         node -e '
           let input = "";
           process.stdin.on("data", chunk => input += chunk);

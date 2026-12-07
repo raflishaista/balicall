@@ -1,0 +1,566 @@
+{
+  "timestamp": "2026-12-06T11:29:59.671Z",
+  "host": {
+    "hostname": "1-4060TI-011",
+    "cpus": 32,
+    "totalRamGiB": 62.4,
+    "gpuBaseline": {
+      "utilPct": 0,
+      "vramUsedMiB": 14742,
+      "vramTotalMiB": 16380,
+      "vramFreeMiB": 1638,
+      "vramPct": 90,
+      "tempC": 33,
+      "powerW": 5.66
+    }
+  },
+  "workerAudit": {
+    "whisper_8001_gpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 29.9,
+      "body": {
+        "model": "small",
+        "models": [
+          "base",
+          "small",
+          "small-id"
+        ],
+        "diarization": false,
+        "recordingModels": [
+          {
+            "model": "base",
+            "diarizers": [
+              "none",
+              "nemotron"
+            ]
+          },
+          {
+            "model": "small",
+            "diarizers": [
+              "none",
+              "nemotron"
+            ]
+          },
+          {
+            "model": "small-id",
+            "diarizers": [
+              "none",
+              "nemotron"
+            ]
+          }
+        ],
+        "diarizers": [
+          "nemotron"
+        ]
+      }
+    },
+    "whisper_live_8003_cpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 2.4,
+      "body": {
+        "status": "ok",
+        "model": "whisperlivekit-small",
+        "streaming": true,
+        "diarization": false
+      }
+    },
+    "qwen_0.6b_8006_gpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 3.1,
+      "body": {
+        "ready": true,
+        "model": "qwen3-asr-0.6b",
+        "models": [
+          "qwen3-asr-0.6b"
+        ],
+        "recordingModels": [
+          {
+            "model": "qwen3-asr-0.6b",
+            "diarizers": [
+              "none"
+            ]
+          }
+        ],
+        "vad": "silero",
+        "diarization": false,
+        "batchDiarization": true,
+        "diarizationConfigured": false,
+        "diarizationValidation": "experimental; per-upload speaker labels; overlap not separated",
+        "wordTimestamps": false
+      }
+    },
+    "nemotron_8007_gpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 1.7,
+      "body": {
+        "ready": true,
+        "diarization": true,
+        "model": "nemotron-3-diarization",
+        "mode": "low_latency"
+      }
+    },
+    "qwen_live_8008_gpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 3.3,
+      "body": {
+        "ready": true,
+        "streaming": true,
+        "native": true,
+        "model": "qwen3-asr-0.6b-live",
+        "diarization": true,
+        "activeSessions": 0,
+        "maxSessions": 2,
+        "retainedSessions": 0,
+        "resumeGraceSeconds": 45
+      }
+    },
+    "nemotron_live_8009_gpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 2.1,
+      "body": {
+        "ready": true,
+        "streaming": true,
+        "diarization": true,
+        "model": "nvidia/Nemotron-3-Diarization"
+      }
+    },
+    "sea_live_8010_gpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 4.2,
+      "body": {
+        "ready": true,
+        "streaming": true,
+        "native": false,
+        "languages": [
+          "id"
+        ],
+        "model": "sea-asr-id-live",
+        "diarization": true,
+        "activeSessions": 0,
+        "maxSessions": null,
+        "retainedSessions": 0,
+        "resumeGraceSeconds": 45
+      }
+    },
+    "qwen_gguf_live_8013_cpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 5.4,
+      "body": {
+        "ready": true,
+        "streaming": true,
+        "native": false,
+        "model": "qwen3-asr-0.6b-gguf-q8-live",
+        "diarization": true,
+        "activeSessions": 0,
+        "maxSessions": 1,
+        "retainedSessions": 0,
+        "resumeGraceSeconds": 45
+      }
+    },
+    "qwen_gguf_rt_8016_cpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 2.3,
+      "body": {
+        "status": "ok",
+        "backend": "qwen3"
+      }
+    },
+    "qwen_q8_batch_8017_cpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 4.2,
+      "body": {
+        "ready": true,
+        "model": "qwen3-asr-0.6b-gguf-q8",
+        "models": [
+          "qwen3-asr-0.6b-gguf-q8"
+        ],
+        "vad": "silero",
+        "diarization": false,
+        "batchDiarization": true,
+        "diarizationConfigured": false,
+        "diarizationValidation": "experimental; per-upload speaker labels; overlap not separated",
+        "wordTimestamps": false
+      }
+    },
+    "qwen_1.7b_8022_loopback": {
+      "reachable": true,
+      "status": 200,
+      "ms": 1.3,
+      "body": {
+        "ready": true,
+        "model": "qwen3-asr-1.7b",
+        "models": [
+          "qwen3-asr-1.7b"
+        ],
+        "recordingModels": [
+          {
+            "model": "qwen3-asr-1.7b",
+            "diarizers": [
+              "none"
+            ]
+          }
+        ],
+        "vad": "silero",
+        "diarization": false,
+        "batchDiarization": false,
+        "diarizationConfigured": false,
+        "diarizationValidation": "experimental; per-upload speaker labels; overlap not separated",
+        "wordTimestamps": false
+      }
+    },
+    "qwen_1.7b_8022_lan_ip": {
+      "reachable": false,
+      "error": "ECONNREFUSED"
+    }
+  },
+  "paketB1_activeGpuStress": {
+    "whisper_small_8001_gpu": [
+      {
+        "conc": 1,
+        "ok": 1,
+        "total": 1,
+        "oomDetected": false,
+        "wallMs": 1064.4,
+        "avgMs": 1063.2,
+        "p95Ms": 1063.2,
+        "rtf": 0.035,
+        "gpu": {
+          "samples": 4,
+          "avgUtilPct": 47.5,
+          "peakUtilPct": 97,
+          "baseVramMiB": 14742,
+          "peakVramMiB": 14824,
+          "vramTotalMiB": 16380,
+          "minFreeVramMiB": 1556,
+          "peakTempC": 38,
+          "peakPowerW": 29.64
+        },
+        "sampleText": "{\"text\":\"Selamat pagi rapatim network hariani. Selamat tinggal!\"}",
+        "errors": []
+      },
+      {
+        "conc": 2,
+        "ok": 2,
+        "total": 2,
+        "oomDetected": false,
+        "wallMs": 2454.4,
+        "avgMs": 1600.8,
+        "p95Ms": 2453,
+        "rtf": 0.053,
+        "gpu": {
+          "samples": 9,
+          "avgUtilPct": 81.1,
+          "peakUtilPct": 97,
+          "baseVramMiB": 14792,
+          "peakVramMiB": 14824,
+          "vramTotalMiB": 16380,
+          "minFreeVramMiB": 1556,
+          "peakTempC": 39,
+          "peakPowerW": 75.48
+        },
+        "sampleText": "{\"text\":\"\"}",
+        "errors": []
+      },
+      {
+        "conc": 4,
+        "ok": 4,
+        "total": 4,
+        "oomDetected": false,
+        "wallMs": 4523.7,
+        "avgMs": 3009.5,
+        "p95Ms": 4519.8,
+        "rtf": 0.1,
+        "gpu": {
+          "samples": 17,
+          "avgUtilPct": 84.8,
+          "peakUtilPct": 97,
+          "baseVramMiB": 14792,
+          "peakVramMiB": 14824,
+          "vramTotalMiB": 16380,
+          "minFreeVramMiB": 1556,
+          "peakTempC": 40,
+          "peakPowerW": 75.86
+        },
+        "sampleText": "{\"text\":\"Selamat pagi rapatim network harini. Selamat tinggal!\"}",
+        "errors": []
+      }
+    ],
+    "whisper_diarize_nemotron_8001_8007_gpu": [
+      {
+        "conc": 1,
+        "ok": 0,
+        "total": 1,
+        "oomDetected": false,
+        "wallMs": 9.4,
+        "avgMs": null,
+        "p95Ms": null,
+        "rtf": null,
+        "gpu": {
+          "samples": 1,
+          "avgUtilPct": 0,
+          "peakUtilPct": 0,
+          "baseVramMiB": 14792,
+          "peakVramMiB": 14792,
+          "vramTotalMiB": 16380,
+          "minFreeVramMiB": 1588,
+          "peakTempC": 37,
+          "peakPowerW": 35.57
+        },
+        "sampleText": "",
+        "errors": [
+          "HTTP 503: {\"detail\":\"Diarization requires HF_TOKEN and accepted model access\"}"
+        ]
+      }
+    ],
+    "qwen_0.6b_8006_gpu": [
+      {
+        "conc": 1,
+        "ok": 1,
+        "total": 1,
+        "oomDetected": false,
+        "wallMs": 2132.9,
+        "avgMs": 2131.5,
+        "p95Ms": 2131.5,
+        "rtf": 0.071,
+        "gpu": {
+          "samples": 8,
+          "avgUtilPct": 28.9,
+          "peakUtilPct": 56,
+          "baseVramMiB": 14792,
+          "peakVramMiB": 14896,
+          "vramTotalMiB": 16380,
+          "minFreeVramMiB": 1484,
+          "peakTempC": 40,
+          "peakPowerW": 54.97
+        },
+        "sampleText": "{\"text\":\"Selamat pagi rapat internet hurry ini Selamat pagi rapat internet hurry ini Selamat pagi ra",
+        "errors": []
+      },
+      {
+        "conc": 2,
+        "ok": 2,
+        "total": 2,
+        "oomDetected": false,
+        "wallMs": 3144.9,
+        "avgMs": 2375.3,
+        "p95Ms": 3143.5,
+        "rtf": 0.079,
+        "gpu": {
+          "samples": 12,
+          "avgUtilPct": 46,
+          "peakUtilPct": 63,
+          "baseVramMiB": 14896,
+          "peakVramMiB": 15020,
+          "vramTotalMiB": 16380,
+          "minFreeVramMiB": 1360,
+          "peakTempC": 41,
+          "peakPowerW": 57.93
+        },
+        "sampleText": "{\"text\":\"Selamat pagi rapat internet hurry ini Selamat pagi rapat internet hurry ini Selamat pagi ra",
+        "errors": []
+      },
+      {
+        "conc": 4,
+        "ok": 3,
+        "total": 4,
+        "oomDetected": false,
+        "wallMs": 4700.7,
+        "avgMs": 3137.4,
+        "p95Ms": 4697.8,
+        "rtf": 0.105,
+        "gpu": {
+          "samples": 17,
+          "avgUtilPct": 46.2,
+          "peakUtilPct": 69,
+          "baseVramMiB": 15020,
+          "peakVramMiB": 15032,
+          "vramTotalMiB": 16380,
+          "minFreeVramMiB": 1348,
+          "peakTempC": 40,
+          "peakPowerW": 57.71
+        },
+        "sampleText": "{\"text\":\"Selamat pagi rapat internet hurry ini Selamat pagi rapat internet hurry ini Selamat pagi ra",
+        "errors": [
+          "HTTP 0: EPIPE"
+        ]
+      }
+    ],
+    "qwen_1.7b_8022_gpu": [
+      {
+        "conc": 1,
+        "ok": 1,
+        "total": 1,
+        "oomDetected": false,
+        "wallMs": 2177.8,
+        "avgMs": 2176.6,
+        "p95Ms": 2176.6,
+        "rtf": 0.073,
+        "gpu": {
+          "samples": 8,
+          "avgUtilPct": 80.5,
+          "peakUtilPct": 96,
+          "baseVramMiB": 15032,
+          "peakVramMiB": 15084,
+          "vramTotalMiB": 16380,
+          "minFreeVramMiB": 1296,
+          "peakTempC": 43,
+          "peakPowerW": 90.4
+        },
+        "sampleText": "{\"text\":\"Selamat pagi rapat tim network hari ini. Selamat pagi rapat tim network hari ini. Selamat p",
+        "errors": []
+      },
+      {
+        "conc": 2,
+        "ok": 2,
+        "total": 2,
+        "oomDetected": false,
+        "wallMs": 4314.4,
+        "avgMs": 3233.6,
+        "p95Ms": 4313.2,
+        "rtf": 0.108,
+        "gpu": {
+          "samples": 16,
+          "avgUtilPct": 78.4,
+          "peakUtilPct": 97,
+          "baseVramMiB": 15088,
+          "peakVramMiB": 15088,
+          "vramTotalMiB": 16380,
+          "minFreeVramMiB": 1292,
+          "peakTempC": 47,
+          "peakPowerW": 90.79
+        },
+        "sampleText": "{\"text\":\"Selamat pagi rapat tim network hari ini. Selamat pagi rapat tim network hari ini. Selamat p",
+        "errors": []
+      },
+      {
+        "conc": 4,
+        "ok": 3,
+        "total": 4,
+        "oomDetected": false,
+        "wallMs": 6449.8,
+        "avgMs": 4294.5,
+        "p95Ms": 6448.6,
+        "rtf": 0.143,
+        "gpu": {
+          "samples": 23,
+          "avgUtilPct": 76.5,
+          "peakUtilPct": 96,
+          "baseVramMiB": 15088,
+          "peakVramMiB": 15088,
+          "vramTotalMiB": 16380,
+          "minFreeVramMiB": 1292,
+          "peakTempC": 50,
+          "peakPowerW": 91.24
+        },
+        "sampleText": "{\"text\":\"Selamat pagi rapat tim network hari ini. Selamat pagi rapat tim network hari ini. Selamat p",
+        "errors": [
+          "HTTP 429: {\"detail\":\"Qwen queue is full; retry this audio request\"}"
+        ]
+      }
+    ],
+    "mixed_all_gpu_simultaneous": {
+      "wallMs": 3026.1,
+      "oomDetected": false,
+      "gpu": {
+        "samples": 11,
+        "avgUtilPct": 90.2,
+        "peakUtilPct": 100,
+        "baseVramMiB": 15088,
+        "peakVramMiB": 15088,
+        "vramTotalMiB": 16380,
+        "minFreeVramMiB": 1292,
+        "peakTempC": 47,
+        "peakPowerW": 85.87
+      },
+      "whisper": {
+        "ok": false,
+        "status": 503,
+        "ms": 9.5,
+        "oom": false,
+        "snippet": "{\"detail\":\"Diarization requires HF_TOKEN and accepted model access\"}"
+      },
+      "qwen06_nemotron": {
+        "ok": true,
+        "status": 200,
+        "ms": 2745.4,
+        "oom": false,
+        "snippet": "{\"text\":\"Selamat pagi rapat internet hurry ini Selamat pagi rapat internet hurry ini Selamat pagi ra"
+      },
+      "qwen17": {
+        "ok": true,
+        "status": 200,
+        "ms": 3021.6,
+        "oom": false,
+        "snippet": "{\"text\":\"Selamat pagi rapat tim network hari ini. Selamat pagi rapat tim network hari ini. Selamat p"
+      }
+    }
+  },
+  "paketB2_combinedPeak": {
+    "rooms": 5,
+    "participants": 25,
+    "egressContainers": 1,
+    "recordingsStarted": 5,
+    "recordingsStoppedOk": 5,
+    "totalVideoBuffersDropped": 0,
+    "livekitPeakCpuPct": 16.5,
+    "egressPeakCpuTotalPct": 627,
+    "estCoreHostCpuPct": 20.1,
+    "diskPeak": {
+      "readMBs": 0,
+      "writeMBs": 42.06,
+      "peakUtilPct": 2.5
+    },
+    "gpu": {
+      "samples": 42,
+      "avgUtilPct": 40.9,
+      "peakUtilPct": 100,
+      "baseVramMiB": 15088,
+      "peakVramMiB": 15088,
+      "vramTotalMiB": 16380,
+      "minFreeVramMiB": 1292,
+      "peakTempC": 48,
+      "peakPowerW": 86.99
+    },
+    "aiWaves": [
+      {
+        "wave": 1,
+        "wallMs": 3056.6,
+        "whisperNemoOk": false,
+        "whisperNemoMs": 7.4,
+        "qwen06Ok": true,
+        "qwen06Ms": 2634.5,
+        "qwen17Ok": true,
+        "qwen17Ms": 3053.8,
+        "oom": false
+      },
+      {
+        "wave": 2,
+        "wallMs": 3100,
+        "whisperNemoOk": false,
+        "whisperNemoMs": 7,
+        "qwen06Ok": true,
+        "qwen06Ms": 2743.1,
+        "qwen17Ok": true,
+        "qwen17Ms": 3098,
+        "oom": false
+      }
+    ],
+    "createdMeetingIds": [
+      "cbf702d8-f129-4c50-9da4-3b69ed72aa73",
+      "a9bc93cd-d68c-4ba7-bc45-cbe1dd79e732",
+      "847293d2-4d34-4ba2-912f-0277459857b7",
+      "d5eb7362-b460-4d80-b754-3dfbaa7c0307",
+      "89c83783-6712-4584-9a4f-f42d083d4255"
+    ]
+  }
+}

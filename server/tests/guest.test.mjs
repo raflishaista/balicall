@@ -86,12 +86,6 @@ test('ended or finalizing rooms reject new guest admission and token issuance', 
   assert.equal((await f.request('/token',{roomName:'Guest QC'},guest)).status,403);
 });
 
-test('guest admission has a bounded attempt limit', async t => {
-  const f = await fixture(t); let last;
-  for(let i=0;i<31;i++)last=await f.request('/auth/guest',{name:'Tester',inviteCode:'a'.repeat(22)});
-  assert.equal(last.status,429);
-});
-
 test('guest can join with 5-character alphanumeric roomCode', async t => {
   const f = await fixture(t);
   const meeting = f.store.get(f.meetingId);

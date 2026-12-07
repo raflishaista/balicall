@@ -1,0 +1,87 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: balicall-redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - livekit
+
+  livekit:
+    image: livekit/livekit-server:v1.13.7
+    container_name: balicall-livekit
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    depends_on:
+      - redis
+    networks:
+      - livekit
+
+  egress:
+    image: livekit/egress:v1.14.1
+    container_name: balicall-egress
+    restart: unless-stopped
+    user: "0:0"
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        TARGET_UID=$${HOST_UID:-1003}
+        if [ "$$(id -u egress 2>/dev/null)" -ne "$$TARGET_UID" ]; then
+          usermod -u "$$TARGET_UID" egress 2>/dev/null || true
+          chown -R egress /home/egress 2>/dev/null || true
+        fi
+        exec runuser -u egress -- /entrypoint.sh
+    environment:
+      TINI_SUBREAPER: "true"
+      EGRESS_CONFIG_BODY: |
+        log_level: debug
+        api_key: devkey
+        api_secret: c35dce5eb68185c1ba3b140ab408da916a75c0d297f42c96cbbe5aa362f7b082
+        ws_url: ws://livekit:7880
+        insecure: true
+        redis:
+          address: redis:6379
+        cpu_cost:
+          room_composite_cpu_cost: 0.5
+          max_cpu_utilization: 0.98
+    volumes:
+      - ./recordings:/out
+    depends_on:
+      - redis
+      - livekit
+    shm_size: "2gb"
+    cap_add:
+      - SYS_ADMIN
+    networks:
+      - livekit
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    container_name: balicall-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-balicall-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-balicall-minio-secret-2026}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - livekit
+
+networks:
+  livekit:
+
+volumes:
+  redis_data:
+  minio_data:

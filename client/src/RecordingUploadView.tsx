@@ -1,3 +1,4 @@
+import { orderUploadModels } from './modelSelection';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, ChevronLeft, ChevronRight, FileVideo, Loader2, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { featureError, type UploadProgress } from './api';
@@ -487,7 +488,12 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
             <label className="rec-field">
               <span>Model transkripsi</span>
               <select value={sttModel} disabled={uploading} onChange={e => setSttModel(e.target.value)}>
-                {sttModels.map(name => <option key={name} value={name}>{SttLabels[name] || name}</option>)}
+                {orderUploadModels(sttModels).map(name => (
+                  <option key={name} value={name}>
+                    {name === 'qwen3-asr-1.7b' ? 'Prioritas akurasi - ' : ''}
+                    {SttLabels[name] || name}
+                  </option>
+                ))}
               </select>
             </label>
           )}

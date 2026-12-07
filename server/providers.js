@@ -1,4 +1,5 @@
 import { SUMMARY_VERSION, SUMMARY_INSTRUCTIONS, buildSummaryInput, validateSummaryEvidence, SummaryGroundingError } from './summaryGrounding.js';
+import { QWEN_17B_BATCH_MODEL } from './config.js';
 import { GoogleGenAI } from '@google/genai';
 import { setTimeout as delay } from 'node:timers/promises';
 import { attributedSpeakerName } from './qwenLiveConfig.js';
@@ -356,8 +357,10 @@ export async function summarize(meeting, config, fetchImpl = fetch) {
 export async function transcribeAudio(audio, mimeType, language, config, fetchImpl = fetch) {
   const qwen = config.sttModel === 'qwen3-asr-0.6b';
   const gguf = config.sttModel === 'qwen3-asr-0.6b-gguf-q8';
-  const baseUrl = gguf ? config.qwenGgufSttBaseUrl : qwen ? config.qwenSttBaseUrl : config.sttBaseUrl;
-  const key = gguf ? '' : qwen ? config.qwenSttKey : config.sttKey;
+  const qwen17 = config.sttModel === QWEN_17B_BATCH_MODEL;
+  const diarize = config.sttDiarization && !qwen17;
+  const baseUrl = qwen17 ? config.recordingQwen17Url : gguf ? config.qwenGgufSttBaseUrl : qwen ? config.qwenSttBaseUrl : config.sttBaseUrl;
+  const key = qwen17 ? config.recordingQwen17Key : gguf ? '' : qwen ? config.qwenSttKey : config.sttKey;
   if (!baseUrl || !config.sttModel) throw new ServiceError('Backend speech-to-text is not configured', 503);
   if (gguf && config.sttDiarization) throw new ServiceError('Qwen GGUF belum mendukung diarization dalam integrasi ini.', 400);
   if (qwen && config.sttDiarization && !config.qwenDiarizationEnabled) throw new ServiceError('Qwen diarization belum diaktifkan untuk pengujian. Nonaktifkan mode mikrofon ruang rapat atau pilih model lain.', 400);
@@ -369,13 +372,13 @@ export async function transcribeAudio(audio, mimeType, language, config, fetchIm
   form.append('model', gguf ? 'qwen3' : config.sttModel);
   form.append('language', language);
   form.append('response_format', 'json');
-  if (config.sttDiarization) form.append('diarize', 'true');
+  if (diarize) form.append('diarize', 'true');
   const data = await fetchJson(`${baseUrl.replace(/\/+$/, '')}/audio/transcriptions`, {
     method: 'POST', headers: key ? { Authorization: `Bearer ${key}` } : {}, body: form,
-  }, qwen || gguf ? config.qwenSttTimeoutMs : config.sttTimeoutMs, fetchImpl);
+  }, qwen || gguf || qwen17 ? config.qwenSttTimeoutMs : config.sttTimeoutMs, fetchImpl);
   if (typeof data.text !== 'string') throw new ServiceError('The speech service returned no text field');
   const text = normalizeTranscriptText(data.text.trim());
-  if (!config.sttDiarization) return { text };
+  if (!diarize) return { text };
   if (!data.segments) {
     if (qwen) throw new ServiceError('The Qwen service returned no diarization segments');
     return { text };

@@ -1,0 +1,374 @@
+{
+  "timestamp": "2026-12-06T12:13:40.039Z",
+  "host": {
+    "hostname": "1-4060TI-011",
+    "cpus": 32,
+    "totalRamGiB": 62.4,
+    "gpuBaseline": {
+      "utilPct": 0,
+      "vramUsedMiB": 15088,
+      "vramTotalMiB": 16380,
+      "vramFreeMiB": 1292,
+      "vramPct": 92.1,
+      "tempC": 33,
+      "powerW": 5.81
+    }
+  },
+  "workerAudit": {
+    "whisper_8001_gpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 20.8,
+      "body": {
+        "model": "small",
+        "models": [
+          "base",
+          "small",
+          "small-id"
+        ],
+        "diarization": false,
+        "recordingModels": [
+          {
+            "model": "base",
+            "diarizers": [
+              "none",
+              "nemotron"
+            ]
+          },
+          {
+            "model": "small",
+            "diarizers": [
+              "none",
+              "nemotron"
+            ]
+          },
+          {
+            "model": "small-id",
+            "diarizers": [
+              "none",
+              "nemotron"
+            ]
+          }
+        ],
+        "diarizers": [
+          "nemotron"
+        ]
+      }
+    },
+    "whisper_live_8003_cpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 2.4,
+      "body": {
+        "status": "ok",
+        "model": "whisperlivekit-small",
+        "streaming": true,
+        "diarization": false
+      }
+    },
+    "qwen_0.6b_8006_gpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 3.2,
+      "body": {
+        "ready": true,
+        "model": "qwen3-asr-0.6b",
+        "models": [
+          "qwen3-asr-0.6b"
+        ],
+        "recordingModels": [
+          {
+            "model": "qwen3-asr-0.6b",
+            "diarizers": [
+              "none"
+            ]
+          }
+        ],
+        "vad": "silero",
+        "diarization": false,
+        "batchDiarization": true,
+        "diarizationConfigured": false,
+        "diarizationValidation": "experimental; per-upload speaker labels; overlap not separated",
+        "wordTimestamps": false
+      }
+    },
+    "nemotron_8007_gpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 2.3,
+      "body": {
+        "ready": true,
+        "diarization": true,
+        "model": "nemotron-3-diarization",
+        "mode": "low_latency"
+      }
+    },
+    "qwen_live_8008_gpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 3.8,
+      "body": {
+        "ready": true,
+        "streaming": true,
+        "native": true,
+        "model": "qwen3-asr-0.6b-live",
+        "diarization": true,
+        "activeSessions": 0,
+        "maxSessions": 2,
+        "retainedSessions": 0,
+        "resumeGraceSeconds": 45
+      }
+    },
+    "nemotron_live_8009_gpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 2.1,
+      "body": {
+        "ready": true,
+        "streaming": true,
+        "diarization": true,
+        "model": "nvidia/Nemotron-3-Diarization"
+      }
+    },
+    "sea_live_8010_gpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 3.7,
+      "body": {
+        "ready": true,
+        "streaming": true,
+        "native": false,
+        "languages": [
+          "id"
+        ],
+        "model": "sea-asr-id-live",
+        "diarization": true,
+        "activeSessions": 0,
+        "maxSessions": null,
+        "retainedSessions": 0,
+        "resumeGraceSeconds": 45
+      }
+    },
+    "qwen_gguf_live_8013_cpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 4.9,
+      "body": {
+        "ready": true,
+        "streaming": true,
+        "native": false,
+        "model": "qwen3-asr-0.6b-gguf-q8-live",
+        "diarization": true,
+        "activeSessions": 0,
+        "maxSessions": 1,
+        "retainedSessions": 0,
+        "resumeGraceSeconds": 45
+      }
+    },
+    "qwen_gguf_rt_8016_cpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 3.6,
+      "body": {
+        "status": "ok",
+        "backend": "qwen3"
+      }
+    },
+    "qwen_q8_batch_8017_cpu": {
+      "reachable": true,
+      "status": 200,
+      "ms": 5.1,
+      "body": {
+        "ready": true,
+        "model": "qwen3-asr-0.6b-gguf-q8",
+        "models": [
+          "qwen3-asr-0.6b-gguf-q8"
+        ],
+        "vad": "silero",
+        "diarization": false,
+        "batchDiarization": true,
+        "diarizationConfigured": false,
+        "diarizationValidation": "experimental; per-upload speaker labels; overlap not separated",
+        "wordTimestamps": false
+      }
+    },
+    "qwen_1.7b_8022_loopback": {
+      "reachable": true,
+      "status": 200,
+      "ms": 2,
+      "body": {
+        "ready": true,
+        "model": "qwen3-asr-1.7b",
+        "models": [
+          "qwen3-asr-1.7b"
+        ],
+        "recordingModels": [
+          {
+            "model": "qwen3-asr-1.7b",
+            "diarizers": [
+              "none"
+            ]
+          }
+        ],
+        "vad": "silero",
+        "diarization": false,
+        "batchDiarization": false,
+        "diarizationConfigured": false,
+        "diarizationValidation": "experimental; per-upload speaker labels; overlap not separated",
+        "wordTimestamps": false
+      }
+    },
+    "qwen_1.7b_8022_lan_ip": {
+      "reachable": false,
+      "error": "ECONNREFUSED"
+    }
+  },
+  "paketC1_nginxHttps": {
+    "httpsRangeSteps": [
+      {
+        "conc": 5,
+        "ok": 5,
+        "total": 5,
+        "wallSec": 0.14,
+        "throughputMiBs": 288.6,
+        "ttfbP95Ms": 103.8,
+        "totalP95Ms": 133.5,
+        "sampleError": null,
+        "nginxProc": {
+          "count": 32,
+          "cpuPct": 0,
+          "rssMiB": 214.5
+        }
+      },
+      {
+        "conc": 10,
+        "ok": 10,
+        "total": 10,
+        "wallSec": 0.2,
+        "throughputMiBs": 408.7,
+        "ttfbP95Ms": 123.8,
+        "totalP95Ms": 191,
+        "sampleError": null,
+        "nginxProc": {
+          "count": 32,
+          "cpuPct": 0,
+          "rssMiB": 214.7
+        }
+      },
+      {
+        "conc": 20,
+        "ok": 20,
+        "total": 20,
+        "wallSec": 0.34,
+        "throughputMiBs": 475.2,
+        "ttfbP95Ms": 247.1,
+        "totalP95Ms": 325.9,
+        "sampleError": null,
+        "nginxProc": {
+          "count": 32,
+          "cpuPct": 0.2,
+          "rssMiB": 218.1
+        }
+      },
+      {
+        "conc": 40,
+        "ok": 40,
+        "total": 40,
+        "wallSec": 0.61,
+        "throughputMiBs": 526.8,
+        "ttfbP95Ms": 318.5,
+        "totalP95Ms": 582.3,
+        "sampleError": null,
+        "nginxProc": {
+          "count": 32,
+          "cpuPct": 0.3,
+          "rssMiB": 234.7
+        }
+      }
+    ],
+    "direct40Baseline": {
+      "conc": 40,
+      "ok": 40,
+      "total": 40,
+      "wallSec": 0.45,
+      "throughputMiBs": 705.4,
+      "ttfbP95Ms": 305.3,
+      "totalP95Ms": 436.3,
+      "sampleError": null
+    },
+    "httpsProxyOverheadPct": 25.3,
+    "httpsHealthConcurrency": [
+      {
+        "conc": 50,
+        "ok": 50,
+        "wallMs": 185.7,
+        "rps": 269.3,
+        "p95Ms": 179.9
+      },
+      {
+        "conc": 100,
+        "ok": 100,
+        "wallMs": 293,
+        "rps": 341.3,
+        "p95Ms": 265.8
+      }
+    ]
+  },
+  "paketC2_enterpriseAudit": {
+    "summary": {
+      "pass": 2,
+      "warn": 3,
+      "fail": 3
+    },
+    "checks": [
+      {
+        "area": "Runtime & Process Manager",
+        "status": "PASS",
+        "finding": "Berjalan dalam mode production.",
+        "action": "Gunakan npm run build + npm run start:prod via systemd/PM2; layani frontend static langsung dari Nginx."
+      },
+      {
+        "area": "LiveKit Credentials",
+        "status": "FAIL",
+        "finding": "LIVEKIT_API_KEY masih 'devkey' (diblokir otomatis oleh config.js saat NODE_ENV=production).",
+        "action": "Generate key+secret acak 32+ byte di livekit.yaml, docker-compose.yml, dan server/.env."
+      },
+      {
+        "area": "TLS / SSL Certificate",
+        "status": "WARN",
+        "finding": "Self-signed certificate (issuer=CN = 10.0.11.59 | subject=CN = 10.0.11.59 | notAfter=Dec  4 04:03:23 2027 GMT)",
+        "action": "Gunakan domain internal (mis. balicall.balitower.co.id) dengan sertifikat CA Perusahaan / Let's Encrypt."
+      },
+      {
+        "area": "Firewall & Internal Port Exposure",
+        "status": "FAIL",
+        "finding": "UFW: ufw_not_available_or_no_sudo | Exposed sockets: 0.0.0.0:8001, 0.0.0.0:8003, 0.0.0.0:8008, 0.0.0.0:8010, 0.0.0.0:9000, 0.0.0.0:9001, 10.0.11.59:8006, 10.0.11.59:8007, *:3001, [::]:9000, [::]:9001",
+        "action": "Aktifkan UFW (buka hanya 80, 443, 7443, 7881/tcp, 7882/udp atau 50000-60000/udp); bind port internal (3001, 8001-8022, 9000-9001) ke 127.0.0.1."
+      },
+      {
+        "area": "GPU VRAM Headroom (RTX 4060 Ti 16GB)",
+        "status": "FAIL",
+        "finding": "Standby VRAM 15088/16380 MiB (92.1%, free 1292 MiB)",
+        "action": "Standar enterprise <= 70-75% VRAM. Hapus model duplikat/eksperimental atau pecah beban ke 2 PC GPU."
+      },
+      {
+        "area": "AI Worker URL Binding (Port 8022)",
+        "status": "WARN",
+        "finding": "Qwen 1.7B (8022) hanya listen di 127.0.0.1 tetapi server/.env menunjuk ke 10.0.11.59:8022 (ECONNREFUSED).",
+        "action": "Ubah RECORDING_QWEN_17B_URL di server/.env ke http://127.0.0.1:8022/v1 atau jalankan uvicorn dengan --host 0.0.0.0."
+      },
+      {
+        "area": "LiveKit UDP Scaling Architecture",
+        "status": "PASS",
+        "finding": "Multi-port UDP range aktif.",
+        "action": "Untuk skala >100 room di VM Linux production, gunakan network_mode: host + port_range_start: 50000 / port_range_end: 60000."
+      },
+      {
+        "area": "Backup & Storage Retention Policy",
+        "status": "WARN",
+        "finding": "Belum ada cron backup PostgreSQL (pg_dump) maupun lifecycle retention MinIO.",
+        "action": "Tambahkan cron harian pg_dump + retensi MinIO (mis. auto-archive/expire 90 hari, estimasi ~360 GB/bulan untuk 10 rapat/hari)."
+      }
+    ]
+  }
+}

@@ -99,6 +99,7 @@ export const SttLabels: Record<string, string> = {
   base: 'Whisper Base',
   sea: 'SEA-ASR-ID (Indonesia)',
   'qwen3-asr-0.6b': 'Qwen3-ASR 0.6B',
+  'qwen3-asr-1.7b': 'Qwen3-ASR 1.7B (GPU)',
   'qwen3-asr-0.6b-gguf-q8': 'Qwen3-ASR 0.6B GGUF Q8_0',
 };
 

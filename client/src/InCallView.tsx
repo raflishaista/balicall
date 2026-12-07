@@ -339,7 +339,7 @@ function RoomContent({
   const paused = isMuted || !connected || isSummarizing || saveBlocked;
   const browserSpeech = useSpeechTranscription({ language: speechLanguage, muted: paused || sttProvider !== 'browser', onFinal: onAddSpeechLine });
   const backendSpeech = useBackendTranscription({ language: speechLanguage, model: sttModel, muted: paused || sttProvider !== 'server' || isLiveModel,
-    track: microphoneTrack?.track?.mediaStreamTrack, volume, readVolume, sharedRoomMic: Boolean(callPreferences.sharedRoomMic), onAudio: onAddAudio });
+    track: microphoneTrack?.track?.mediaStreamTrack, volume, readVolume, sharedRoomMic: sttModel !== 'qwen3-asr-1.7b' && Boolean(callPreferences.sharedRoomMic), onAudio: onAddAudio });
   const liveSpeech = useWhisperLiveTranscription({ language: speechLanguage,
     muted: paused || sttProvider !== 'server' || !isLiveModel,
     track: microphoneTrack?.track?.mediaStreamTrack, createSession: onCreateLiveSession, onFinal: value => onAddSpeechLine(value, sttModel),
