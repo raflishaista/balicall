@@ -1,7 +1,17 @@
 import http from 'node:http';
 import https from 'node:https';
 
-const ROUTE='/sea-live-stt/asr';
+const SEA_ROUTE='/sea-live-stt/asr';
+
+function wsUpstreamFromHealth(healthUrl, fallbackOrigin) {
+  const raw = healthUrl || fallbackOrigin;
+  const parsed = new URL(raw);
+  parsed.protocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+  parsed.pathname = '/asr';
+  parsed.search = '';
+  parsed.hash = '';
+  return parsed.href;
+}
 
 function reject(socket,status,reason,message) {
   if(socket.destroyed)return;
@@ -12,18 +22,45 @@ function reject(socket,status,reason,message) {
   ]));
 }
 
+function resolveLiveRoute(pathname, config) {
+  if (pathname === SEA_ROUTE) {
+    if (!config.seaLivePilotEnabled || !config.seaLiveSttSecret || config.seaLiveSttUrl !== SEA_ROUTE) {
+      return { enabled: false, label: 'SEA Live' };
+    }
+    return { enabled: true, label: 'SEA Live', upstreamUrl: config.seaLiveUpstreamUrl };
+  }
+  if (config.liveSttUrl && pathname === config.liveSttUrl) {
+    if (!config.liveSttSecret) return { enabled: false, label: 'WhisperLiveKit' };
+    return { enabled: true, label: 'WhisperLiveKit', upstreamUrl: wsUpstreamFromHealth(config.liveSttHealthUrl, 'http://127.0.0.1:8003') };
+  }
+  if (config.qwenLiveSttUrl && pathname === config.qwenLiveSttUrl) {
+    if (!config.qwenLiveSttSecret) return { enabled: false, label: 'Qwen Live' };
+    return { enabled: true, label: 'Qwen Live', upstreamUrl: wsUpstreamFromHealth(config.qwenLiveHealthUrl, 'http://127.0.0.1:8008') };
+  }
+  if (config.qwenGgufLiveUrl && pathname === config.qwenGgufLiveUrl) {
+    if (!config.qwenGgufLiveSecret) return { enabled: false, label: 'Qwen GGUF Live' };
+    return { enabled: true, label: 'Qwen GGUF Live', upstreamUrl: wsUpstreamFromHealth(config.qwenGgufLiveHealthUrl, 'http://127.0.0.1:8013') };
+  }
+  if (config.mingLiveSttUrl && pathname === config.mingLiveSttUrl) {
+    if (!config.mingLiveSttSecret) return { enabled: false, label: 'Ming Live' };
+    return { enabled: true, label: 'Ming Live', upstreamUrl: wsUpstreamFromHealth(config.mingLiveHealthUrl, 'http://127.0.0.1:8011') };
+  }
+  return null;
+}
+
 export function attachSeaLiveProxy(server,config) {
   const onUpgrade=(request,clientSocket,clientHead)=>{
     let incoming;
     try { incoming=new URL(request.url || '/', 'http://localhost'); }
     catch { return reject(clientSocket,400,'Bad Request','Invalid WebSocket path'); }
-    if(incoming.pathname!==ROUTE)return;
-    if(!config.seaLivePilotEnabled || !config.seaLiveSttSecret || config.seaLiveSttUrl!==ROUTE) {
-      return reject(clientSocket,503,'Service Unavailable','SEA Live pilot is not enabled');
+    const route = resolveLiveRoute(incoming.pathname, config);
+    if(!route)return;
+    if(!route.enabled) {
+      return reject(clientSocket,503,'Service Unavailable',`${route.label} is not enabled`);
     }
-    if(!incoming.searchParams.get('ticket'))return reject(clientSocket,401,'Unauthorized','SEA Live ticket is required');
+    if(!incoming.searchParams.get('ticket'))return reject(clientSocket,401,'Unauthorized',`${route.label} ticket is required`);
 
-    const target=new URL(config.seaLiveUpstreamUrl);
+    const target=new URL(route.upstreamUrl);
     const secure=target.protocol==='wss:';
     const transport=secure?https:http;
     const upstreamPath=`${target.pathname}${incoming.search}`;
@@ -62,8 +99,8 @@ export function attachSeaLiveProxy(server,config) {
       response.once('error',()=>clientSocket.destroy());
       response.pipe(clientSocket);
     });
-    proxyRequest.once('error',()=>reject(clientSocket,502,'Bad Gateway','SEA Live worker is unavailable'));
-    proxyRequest.setTimeout(5000,()=>proxyRequest.destroy(new Error('SEA Live worker connection timed out')));
+    proxyRequest.once('error',()=>reject(clientSocket,502,'Bad Gateway',`${route.label} worker is unavailable`));
+    proxyRequest.setTimeout(5000,()=>proxyRequest.destroy(new Error(`${route.label} worker connection timed out`)));
     proxyRequest.end();
   };
   server.on('upgrade',onUpgrade);

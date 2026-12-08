@@ -144,6 +144,8 @@ test('recording form distinguishes transfer, server acknowledgement and queued r
   } }));
   assert.equal(root.root.findAllByProps({ role: 'progressbar' }).length, 0);
   assert.match(JSON.stringify(root.toJSON()), /File diterima/);
-  const activeStep = root.root.findByProps({ 'aria-current': 'step' });
-  assert.ok(activeStep.findAllByType('span').some(span => span.props.children === 'Dalam antrean'));
+  const statuses = root.root.findAllByProps({ role: 'status' });
+  assert.ok(statuses.some(el => el.props.children === 'Dalam antrean'));
+  const completedStep = root.root.findByProps({ className: 'is-complete' });
+  assert.ok(completedStep.findAllByType('span').some(span => span.props.children === 'Unggah & validasi'));
 });

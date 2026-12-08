@@ -62,3 +62,48 @@ test('production SEA route rejects upgrades when pilot opt-in is off',{timeout:5
  const [response]=await once(request,'response');
  assert.equal(response.statusCode,503);
 });
+
+test('production live STT proxy routes forward WhisperLiveKit, Qwen Live, and Q8 Live upgrades to remote worker health origins',{timeout:7000},async t=>{
+ const forwarded=[];
+ const upgradedSockets=new Set();
+ const worker=createServer();
+ worker.on('upgrade',(request,socket)=>{
+  upgradedSockets.add(socket);
+  socket.once('close',()=>upgradedSockets.delete(socket));
+  forwarded.push({url:request.url,host:request.headers.host});
+  const accept=createHash('sha1').update(request.headers['sec-websocket-key']+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+ });
+ worker.listen(0,'127.0.0.1');
+ await once(worker,'listening');
+ const workerHealth=`http://127.0.0.1:${worker.address().port}/health`;
+ const server=createServer((_request,response)=>response.end('ok'));
+ const detach=attachSeaLiveProxy(server,{
+  liveSttUrl:'/live-stt/asr',
+  liveSttSecret:'l'.repeat(40),
+  liveSttHealthUrl:workerHealth,
+  qwenLiveSttUrl:'/qwen-live-stt/asr',
+  qwenLiveSttSecret:'q'.repeat(40),
+  qwenLiveHealthUrl:workerHealth,
+  qwenGgufLiveUrl:'/qwen-gguf-live/asr',
+  qwenGgufLiveSecret:'g'.repeat(40),
+  qwenGgufLiveHealthUrl:workerHealth,
+ });
+ server.listen(0,'127.0.0.1');
+ await once(server,'listening');
+ const clients=[];
+ t.after(async()=>{
+  for(const c of clients)c.close();
+  for(const socket of upgradedSockets)socket.destroy();
+  detach();
+  await new Promise(resolve=>server.close(resolve));
+  await new Promise(resolve=>worker.close(resolve));
+ });
+
+ for(const route of ['/live-stt/asr','/qwen-live-stt/asr','/qwen-gguf-live/asr']){
+  const ws=new WebSocket(`ws://127.0.0.1:${server.address().port}${route}?ticket=test.sig`);
+  clients.push(ws);
+  await once(ws,'open');
+ }
+ assert.deepEqual(forwarded.map(item=>item.url),['/asr?ticket=test.sig','/asr?ticket=test.sig','/asr?ticket=test.sig']);
+});

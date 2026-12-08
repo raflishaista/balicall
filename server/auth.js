@@ -70,7 +70,6 @@ export function attachAuth(app,config,injectedStore,guestAccess) {
   const cookieOptions={httpOnly:true,sameSite:'lax',secure:config.authCookieSecure,path:'/',maxAge:8*3600000};
   const clearOptions={httpOnly:true,sameSite:'lax',secure:config.authCookieSecure,path:'/'};
   const guestCookie='balicall_guest';
-  const guestLimits=new Map();
   const originAllowed = req => isOriginAllowed(req.get('Origin'), config, req);
   const router=Router();
   router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
@@ -81,13 +80,6 @@ export function attachAuth(app,config,injectedStore,guestAccess) {
     const guestToken=cookieToken(req,guestCookie), guest=!user?guestAccess?.session(guestToken):null;
     res.json({enabled:true,user:user||guest||null,csrfToken:user?csrfFor(token):guest?csrfFor(guestToken):null});
   }));
-  async function limit(req,res,kind,email) {
-    const ip=req.socket.remoteAddress||'unknown';
-    const ipOK=await store.consumeLimit(kind+':ip:'+ip,30,15);
-    const accountOK=email?await store.consumeLimit(kind+':account:'+email,10,15):true;
-    if(ipOK&&accountOK)return true;
-    res.set('Retry-After','900').status(429).json({error:'Terlalu banyak percobaan. Tunggu 15 menit lalu coba lagi.'});return false;
-  }
   router.use((req,res,next)=>{
     if(!enabled)return res.status(503).json({error:'Login belum dikonfigurasi.'});
     if(!originAllowed(req))return res.status(403).json({error:'Asal permintaan tidak diizinkan.'});
@@ -95,7 +87,6 @@ export function attachAuth(app,config,injectedStore,guestAccess) {
   });
   router.post('/login',wrap(async(req,res)=>{
     const email=emailOf(req.body),password=req.body?.password;
-    if(!await limit(req,res,'login',email))return;
     if(!email.includes('@')||typeof password!=='string'||!password.length||password.length>1024)return res.status(400).json({error:'Isi email dan kata sandi dengan benar.'});
     const account=await store.account(email);
     const verified=await verifyPassword(password,account?.password_hash);
@@ -130,13 +121,6 @@ export function attachAuth(app,config,injectedStore,guestAccess) {
   }));
   router.post('/guest',wrap(async(req,res)=>{
     if(!guestAccess)return res.status(503).json({error:'Akses tamu belum tersedia.'});
-    // Bounded per-process admission limit; random invitation codes are never enumerable.
-    const now=Date.now();
-    for(const [key,value] of guestLimits)if(value.until<=now)guestLimits.delete(key);
-    const ip=req.socket.remoteAddress||'unknown';
-    const bucket=guestLimits.get(ip)||{count:0,until:now+15*60000};
-    if((guestLimits.size>=1000&&!guestLimits.has(ip))||++bucket.count>30)return res.set('Retry-After','900').status(429).json({error:'Terlalu banyak percobaan. Coba lagi nanti.'});
-    guestLimits.set(ip,bucket);
     const employeeToken=cookieToken(req);
     if(employeeToken&&await store.session(hashToken(employeeToken)))return res.status(409).json({error:'Keluar dari akun karyawan sebelum masuk sebagai tamu.'});
     const joined=await guestAccess.join(req.body);
@@ -146,7 +130,6 @@ export function attachAuth(app,config,injectedStore,guestAccess) {
   }));
   router.post('/activate',wrap(async(req,res)=>{
     const email=emailOf(req.body),code=req.body?.activationCode,password=req.body?.password;
-    if(!await limit(req,res,'activate',email))return;
     validatePassword(password);
     if(typeof code!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(code)||!await store.validInvite(email,hashToken(code)))return res.status(400).json({error:invalidActivation});
     const encoded=await hashPassword(password);
@@ -157,7 +140,6 @@ export function attachAuth(app,config,injectedStore,guestAccess) {
     const email=emailOf(req.body);
     const name=typeof req.body?.name==='string'?req.body.name.trim():'';
     const password=req.body?.password;
-    if(!await limit(req,res,'request-activation',email))return;
     if(!name||name.length>128)return res.status(400).json({error:'Nama lengkap diperlukan (maksimal 128 karakter).'});
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.status(400).json({error:'Masukkan alamat email yang valid.'});
     validatePassword(password);

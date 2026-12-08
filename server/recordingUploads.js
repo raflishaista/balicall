@@ -85,7 +85,7 @@ async function defaultExtractAudio(sourcePath, outputPath) {
   }
 }
 
-export function attachRecordingUploads(app, config, { fetchImpl = fetch, extractAudio = defaultExtractAudio, notify } = {}) {
+export function attachRecordingUploads(app, config, { fetchImpl = fetch, extractAudio = defaultExtractAudio, notify, storage } = {}) {
   async function recordingCapabilities() {
     const probe = async (base, key) => {
       if (!base) return null;
@@ -289,6 +289,7 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
       : { path: row.file_path, cleanup: async () => {} };
     let media = null;
     try {
+      media = await prepareAudioForTranscription(source.path);
       await uploads.updateUpload(row.id, { stage: 'transcribing' });
       if (row.diarizer === PYANNOTE_JSWOOK) {
         const form = new FormData();
@@ -460,13 +461,22 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
       const title = String(req.body?.title || '').trim().slice(0, 255)
         || file.originalname.slice(0, -extension.length).slice(0, 255) || 'Rekaman';
       await startup;
-      const created = await uploads.createUpload({
-        id: randomUUID(), ownerId: req.recordingActor.id, ownerName: req.recordingActor.name,
-        title, originalFilename: file.originalname.slice(0, 255), filePath: file.path,
-        fileSize: file.size, llmModel, sttModel, language,diarizer,
-      });
-      enqueue(() => processUpload(created.id));
-      res.status(202).json({ success: true, upload: created });
+      const uploadId = randomUUID();
+      const stored = storage?.uploads
+        ? await storage.uploads.storeUploadedFile(uploadId, file.path, extension)
+        : { filePath: file.path, cleanupOnFailure: discard };
+      try {
+        const created = await uploads.createUpload({
+          id: uploadId, ownerId: req.recordingActor.id, ownerName: req.recordingActor.name,
+          title, originalFilename: file.originalname.slice(0, 255), filePath: stored.filePath,
+          fileSize: file.size, llmModel, sttModel, language, diarizer,
+        });
+        enqueue(() => processUpload(created.id));
+        res.status(202).json({ success: true, upload: created });
+      } catch (dbErr) {
+        await stored.cleanupOnFailure();
+        throw dbErr;
+      }
     } catch (error) {
       await discard();
       throw error;
