@@ -1023,6 +1023,36 @@ export async function getMeetingFile(meetingId, fileId) {
       return null;
     }
   }
+  export async function listMeetingRecordings(meetingId) {
+    const activePool = getPool();
+    if (!activePool || !isConnected || !meetingId) return [];
+    try {
+      const { rows } = await activePool.query(
+        `SELECT * FROM balicall_meeting_recordings
+          WHERE meeting_id = $1 AND status = 'completed'
+          ORDER BY started_at ASC`,
+        [meetingId]
+      );
+      return rows.map(row => ({
+        egressId: row.egress_id,
+        meetingId: row.meeting_id,
+        roomName: row.room_name,
+        livekitRoom: row.livekit_room,
+        storageProvider: row.storage_provider,
+        bucket: row.bucket,
+        objectKey: row.object_key,
+        fileSize: row.file_size !== null ? Number(row.file_size) : null,
+        durationSeconds: row.duration_seconds !== null ? Number(row.duration_seconds) : null,
+        audioOnly: Boolean(row.audio_only),
+        status: row.status,
+        startedAt: row.started_at instanceof Date ? row.started_at.toISOString() : row.started_at,
+        endedAt: row.ended_at instanceof Date ? row.ended_at.toISOString() : row.ended_at,
+      }));
+    } catch (err) {
+      console.error(`[DB] ❌ Failed to list meeting recordings ${meetingId}:`, err.message);
+      return [];
+    }
+  }
 
 export { pool };
 
@@ -1051,4 +1081,5 @@ export default {
   getMeetingFile,
   saveMeetingRecording,
   getLatestMeetingRecording,
+  listMeetingRecordings,
 };

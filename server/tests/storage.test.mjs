@@ -147,7 +147,7 @@ test('egressStorage builds S3Upload with forcePathStyle, handles webhook, downlo
   assert.equal(fakeS3.buckets.has('recordings'), true);
   assert.equal(built.storageProvider, 'minio');
   assert.equal(built.bucket, 'recordings');
-  assert.equal(built.objectKey, `egress/${meeting.id}/${meeting.livekitRoom}.mp4`);
+  assert.match(built.objectKey, new RegExp(`^egress/${meeting.id}/${meeting.livekitRoom}-\\d{8}T\\d{6}Z\\.mp4$`));
   assert.equal(built.output.file.output.case, 's3');
   assert.equal(built.output.file.output.value.endpoint, 'http://minio:9000');
   assert.equal(built.output.file.output.value.forcePathStyle, true);
