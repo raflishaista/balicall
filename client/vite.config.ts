@@ -17,6 +17,14 @@ export default defineConfig(({ mode }) => {
   const serverEnv = loadEnv(mode, path.resolve(__dirname, '../server'), '')
   const apiOrigin = `http://127.0.0.1:${serverEnv.PORT || '3001'}`
   const workerHost = serverEnv.BALICALL_WORKER_HOST || process.env.BALICALL_WORKER_HOST || '10.0.11.59'
+  const livekitInternalRaw = (serverEnv.LIVEKIT_INTERNAL_URL || 'ws://127.0.0.1:7880').replace(/^ws/, 'http')
+  const livekitOrigin = workerOrigin(livekitInternalRaw, 'http://127.0.0.1:7880')
+  const preserveForwardedHost = (proxy: any) => {
+    proxy.on('proxyReq', (proxyReq: any, req: any) => {
+      const host = req.headers['x-forwarded-host'] || req.headers.host
+      if (host) proxyReq.setHeader('X-Forwarded-Host', host)
+    })
+  }
 
   return {
     plugins: [react()],
@@ -37,7 +45,14 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       allowedHosts: true,
       proxy: {
-        '/api': { target: apiOrigin, changeOrigin: true },
+        '/api': { target: apiOrigin, changeOrigin: true, configure: preserveForwardedHost },
+        '/oauth': { target: apiOrigin, changeOrigin: true, configure: preserveForwardedHost },
+        '/livekit': {
+          target: livekitOrigin,
+          changeOrigin: true,
+          ws: true,
+          rewrite: value => value.replace(/^\/livekit(?=\/|$)/, '') || '/',
+        },
         '/live-stt': {
           target: workerOrigin(serverEnv.LIVE_STT_HEALTH_URL, `http://${workerHost}:8003`),
           changeOrigin: true,

@@ -22,7 +22,26 @@ function reject(socket,status,reason,message) {
   ]));
 }
 
+function livekitWsUpstream(pathname, config) {
+  const base = new URL(config.livekitInternalUrl || 'ws://127.0.0.1:7880');
+  base.protocol = base.protocol === 'https:' || base.protocol === 'wss:' ? 'wss:' : 'ws:';
+  const suffix = pathname.replace(/^\/livekit(?=\/|$)/, '') || '/';
+  const prefix = base.pathname.replace(/\/+$/, '');
+  base.pathname = `${prefix}${suffix}`;
+  base.search = '';
+  base.hash = '';
+  return base.href;
+}
+
 function resolveLiveRoute(pathname, config) {
+  if (pathname === '/livekit' || pathname.startsWith('/livekit/')) {
+    return {
+      enabled: true,
+      label: 'LiveKit RTC',
+      upstreamUrl: livekitWsUpstream(pathname, config),
+      requireTicket: false,
+    };
+  }
   if (pathname === SEA_ROUTE) {
     if (!config.seaLivePilotEnabled || !config.seaLiveSttSecret || config.seaLiveSttUrl !== SEA_ROUTE) {
       return { enabled: false, label: 'SEA Live' };
@@ -58,25 +77,33 @@ export function attachSeaLiveProxy(server,config) {
     if(!route.enabled) {
       return reject(clientSocket,503,'Service Unavailable',`${route.label} is not enabled`);
     }
-    if(!incoming.searchParams.get('ticket'))return reject(clientSocket,401,'Unauthorized',`${route.label} ticket is required`);
+    if(route.requireTicket !== false && !incoming.searchParams.get('ticket')) {
+      return reject(clientSocket,401,'Unauthorized',`${route.label} ticket is required`);
+    }
 
     const target=new URL(route.upstreamUrl);
     const secure=target.protocol==='wss:';
     const transport=secure?https:http;
     const upstreamPath=`${target.pathname}${incoming.search}`;
+    const forwardedHeaders={...request.headers,host:target.host,connection:'Upgrade',upgrade:'websocket'};
+    if(!forwardedHeaders['x-forwarded-for']&&request.socket?.remoteAddress) {
+      forwardedHeaders['x-forwarded-for']=request.socket.remoteAddress;
+    }
     const proxyRequest=transport.request({
       protocol:secure?'https:':'http:',
       hostname:target.hostname,
       port:target.port || (secure?443:80),
       path:upstreamPath,
       method:'GET',
-      headers:{...request.headers,host:target.host,connection:'Upgrade',upgrade:'websocket'},
+      headers:forwardedHeaders,
     });
     let upstreamSocket;
     const closeUpstream=()=>upstreamSocket?.destroy();
     clientSocket.once('close',closeUpstream);
     clientSocket.once('error',closeUpstream);
     proxyRequest.once('upgrade',(response,socket,head)=>{
+      proxyRequest.setTimeout(0);
+      socket.setTimeout(0);
       upstreamSocket=socket;
       if(clientSocket.destroyed)return closeUpstream();
       const lines=[`HTTP/${response.httpVersion} ${response.statusCode} ${response.statusMessage || 'Switching Protocols'}`];

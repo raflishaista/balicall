@@ -21,7 +21,7 @@ import { createNotifications } from './notifications.js';
 import { effectiveLlm, ServiceError, summarize, transcribeAudio, batchDiarizeAudio, normalizeTranscriptText } from './providers.js';
 import { attachRecordingUploads } from './recordingUploads.js';
 import { createPostMeetingBatch, publicBatch } from './postMeetingBatch.js';
-import { availableSttModels, QWEN_STT_MODEL } from './config.js';
+import { availableSttModels, QWEN_STT_MODEL, resolveClientLivekitUrl } from './config.js';
 import { qwenDiarizationReady, qwenGgufReady } from './qwenCapabilities.js';
 import { createItProjectClient } from './itproject/client.js';
 import { createStorage } from './storage/index.js';
@@ -84,6 +84,7 @@ const pdfText = value => {
 
 export function createApp(config, { fetchImpl = fetch, livekitProbe, authStore, workspaceStore, sendPush, mcpClient, storage: injectedStorage } = {}) {
   const app = express();
+  app.set('trust proxy', 'loopback');
   const store = new MeetingStore(config.dataFile);
   const storage = injectedStorage || createStorage(config);
   const workspace=workspaceStore||new WorkspaceStore();
@@ -798,9 +799,13 @@ async function syncActionItemsToItProject(
     res.setHeader('X-Request-ID',req.requestId);
     next();
   });
-  app.use(cors({ credentials: true, exposedHeaders:['X-Request-ID'], origin(origin, callback) {
-    callback(null, isOriginAllowed(origin, config));
-  } }));
+  app.use(cors((req, callback) => {
+    callback(null, {
+      credentials: true,
+      exposedHeaders: ['X-Request-ID'],
+      origin: isOriginAllowed(req.get('Origin'), config, req),
+    });
+  }));
 
   // Preserve rawBody buffer for LiveKit cryptographic webhook signature verification
   app.use('/api/profile',express.json({limit:'2mb'}));
@@ -1014,7 +1019,7 @@ async function syncActionItemsToItProject(
     });
   });
 
-  app.get('/oauth/callback', asyncRoute(async (req, res) => {
+  app.get(['/api/itproject/oauth/callback', '/oauth/callback'], asyncRoute(async (req, res) => {
     const state = typeof req.query.state === 'string' ? req.query.state : '';
     const code = typeof req.query.code === 'string' ? req.query.code : '';
     const pending = itprojectOAuthPending.get(state);
@@ -1069,7 +1074,7 @@ async function syncActionItemsToItProject(
   }));
 
   // 1. Health check & provider/database info
-  app.get('/api/health', asyncRoute(async (_req, res) => {
+  app.get('/api/health', asyncRoute(async (req, res) => {
     let livekitStatus = 'unavailable';
     try { await probe(); livekitStatus = 'reachable'; } catch { /* API health is independent of SFU. */ }
     const llmEffectiveProvider = effectiveLlm(config);
@@ -1077,7 +1082,7 @@ async function syncActionItemsToItProject(
     const seaLivePilotReady = config.seaLivePilotEnabled && seaLive.ready;
     res.json({
       status: 'ok',
-      livekitUrl: config.livekitUrl,
+      livekitUrl: resolveClientLivekitUrl(config, req),
       livekitStatus,
       llmProvider: config.llmProvider,
       llmModel: config.llmModel,
@@ -1410,7 +1415,7 @@ async function syncActionItemsToItProject(
 
     res.json({
       token: await at.toJwt(),
-      url: config.livekitUrl,
+      url: resolveClientLivekitUrl(config, req),
       roomName: meeting.roomName,
       roomCode: meeting.roomCode,
       meetingId: meeting.id,
@@ -3690,6 +3695,36 @@ async function syncActionItemsToItProject(
   }));
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API endpoint not found' }));
+
+  // Proxy LiveKit HTTP validation & HEAD checks when serving over single-origin HTTPS (:3001)
+  app.all(['/livekit', '/livekit/*'], asyncRoute(async (req, res) => {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      return res.status(405).send('Method Not Allowed');
+    }
+    const base = new URL((config.livekitInternalUrl || 'ws://127.0.0.1:7880').replace(/^ws/, 'http'));
+    const suffix = req.originalUrl.replace(/^\/livekit(?=\/|\?|$)/, '') || '/';
+    const upstreamUrl = new URL(suffix, `${base.origin}${base.pathname.replace(/\/+$/, '')}/`);
+    const headers = {};
+    for (const key of ['authorization', 'accept', 'user-agent', 'x-forwarded-for', 'x-forwarded-proto']) {
+      const val = req.get(key);
+      if (val) headers[key] = val;
+    }
+    try {
+      const upstream = await fetchImpl(upstreamUrl.href, {
+        method: req.method,
+        headers,
+        signal: AbortSignal.timeout(5000),
+      });
+      res.status(upstream.status);
+      const ct = upstream.headers.get('content-type');
+      if (ct) res.setHeader('Content-Type', ct);
+      if (req.method === 'HEAD') return res.end();
+      const body = Buffer.from(await upstream.arrayBuffer());
+      return res.send(body);
+    } catch {
+      return res.status(502).send('LiveKit SFU unavailable');
+    }
+  }));
 
   if (existsSync(join(config.clientDist, 'index.html'))) {
     app.use(express.static(config.clientDist));

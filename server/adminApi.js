@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { AccessToken } from 'livekit-server-sdk';
 import { AdminPermission, PgAdminStore, validAdminEmployeeId } from './adminStore.js';
 import { compileAdminMeetings, compileLiveMeetingMonitor, readAdminSystem, readLiveKitRooms } from './adminMonitoring.js';
+import { resolveClientLivekitUrl } from './config.js';
 
 const asyncRoute = handler => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 
@@ -284,7 +285,7 @@ export function attachAdminApi(app, config, { meetingStore, probe, fetchImpl, re
       roomCode: meeting.roomCode,
       hostName: meeting.participants.get(meeting.hostId)?.employeeName || meeting.hostId,
       token,
-      url: config.livekitUrl,
+      url: resolveClientLivekitUrl(config, req),
       livekitRoom: meeting.livekitRoom,
       expiresAt: session.expiresAt,
       session,

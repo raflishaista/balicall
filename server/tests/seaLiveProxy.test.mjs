@@ -107,3 +107,37 @@ test('production live STT proxy routes forward WhisperLiveKit, Qwen Live, and Q8
  }
  assert.deepEqual(forwarded.map(item=>item.url),['/asr?ticket=test.sig','/asr?ticket=test.sig','/asr?ticket=test.sig']);
 });
+
+
+test('production /livekit route forwards LiveKit RTC WebSocket upgrades without ticket requirement',{timeout:7000},async t=>{
+ let forwardedPath;
+ const upgradedSockets=new Set();
+ const livekit=createServer();
+ livekit.on('upgrade',(request,socket)=>{
+  upgradedSockets.add(socket);
+  socket.once('close',()=>upgradedSockets.delete(socket));
+  forwardedPath=request.url;
+  const accept=createHash('sha1').update(request.headers['sec-websocket-key']+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+ });
+ livekit.listen(0,'127.0.0.1');
+ await once(livekit,'listening');
+ const server=createServer((_request,response)=>response.end('ok'));
+ const detach=attachSeaLiveProxy(server,{
+  livekitInternalUrl:`ws://127.0.0.1:${livekit.address().port}`,
+ });
+ server.listen(0,'127.0.0.1');
+ await once(server,'listening');
+ let client;
+ t.after(async()=>{
+  client?.close();
+  for(const socket of upgradedSockets)socket.destroy();
+  detach();
+  await new Promise(resolve=>server.close(resolve));
+  await new Promise(resolve=>livekit.close(resolve));
+ });
+
+ client=new WebSocket(`ws://127.0.0.1:${server.address().port}/livekit/rtc/v1?access_token=jwt.token`);
+ await once(client,'open');
+ assert.equal(forwardedPath,'/rtc/v1?access_token=jwt.token');
+});

@@ -2,6 +2,7 @@ import type { JoinMediaChoices } from './usePreJoinMedia';
 import { MING_LIVE_MODEL, SEA_LIVE_MODEL, QWEN_GGUF_LIVE_MODEL } from './modelSelection.ts';
 
 export type ScreenShareResolution = '360p' | '540p' | '720p' | '1080p' | '1440p' | '4k' | 'original';
+export type UiScale = '80%' | '90%' | '100%';
 
 export interface MeetingPreferences {
   microphoneEnabled: boolean;
@@ -38,6 +39,7 @@ export interface MeetingPreferences {
   autoReleaseDevicesOnLeave: boolean;
   showSecurityBadge: boolean;
   screenShareResolution: ScreenShareResolution;
+  uiScale: UiScale;
 }
 
 export const PREFERENCES_KEY = 'sentra.meeting-preferences.v1';
@@ -68,6 +70,7 @@ export const DEFAULT_PREFERENCES: MeetingPreferences = {
   autoReleaseDevicesOnLeave: true,
   showSecurityBadge: true,
   screenShareResolution: '1080p',
+  uiScale: '80%',
 };
 
 export function normalizePreferences(value: unknown): MeetingPreferences {
@@ -98,6 +101,9 @@ export function normalizePreferences(value: unknown): MeetingPreferences {
   }
   if (input.screenShareResolution === '360p' || input.screenShareResolution === '540p' || input.screenShareResolution === '720p' || input.screenShareResolution === '1080p' || input.screenShareResolution === '1440p' || input.screenShareResolution === '4k' || input.screenShareResolution === 'original') {
     result.screenShareResolution = input.screenShareResolution;
+  }
+  if (input.uiScale === '80%' || input.uiScale === '90%' || input.uiScale === '100%') {
+    result.uiScale = input.uiScale;
   }
   for (const key of ['microphoneId', 'cameraId', 'outputId'] as const) {
     if (typeof input[key] === 'string' && input[key].trim() && input[key].length <= 256) result[key] = input[key].trim();
@@ -217,4 +223,16 @@ export function isChromiumBrowser(): boolean {
 
 export function getRecommendedProvider(_configured = false): 'browser' | 'server' {
   return 'browser';
+}
+
+export function uiScaleFactor(scale: UiScale = '80%'): number {
+  if (scale === '100%') return 1;
+  if (scale === '90%') return 0.9;
+  return 0.8;
+}
+
+export function applyUiScale(scale: UiScale = '80%', doc: Pick<Document, 'documentElement'> | undefined = typeof document !== 'undefined' ? document : undefined) {
+  const factor = uiScaleFactor(scale);
+  doc?.documentElement?.style?.setProperty('--ui-user-scale', String(factor));
+  return factor;
 }

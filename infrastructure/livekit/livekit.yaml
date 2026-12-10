@@ -12,3 +12,8 @@ redis:
 
 keys:
   devkey: c35dce5eb68185c1ba3b140ab408da916a75c0d297f42c96cbbe5aa362f7b082
+
+webhook:
+  api_key: devkey
+  urls:
+    - http://10.17.101.232:3001/api/livekit/webhook

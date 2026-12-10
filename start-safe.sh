@@ -107,7 +107,7 @@ if [ "$MODE" = "prod" ] || [ "$MODE" = "production" ] || [ "$MODE" = "deploy" ];
         (cd "$PROJECT_ROOT/server" && NODE_ENV=production node index.js) < /dev/null 9>&- &
         service_groups+=("$!")
         balicall_api_pid=$!
-        balicall_wait_ready 3001 api 30 "$balicall_api_pid" || exit 1
+        balicall_wait_ready 3001 api 120 "$balicall_api_pid" || exit 1
     fi
 
     echo ""
@@ -132,7 +132,7 @@ else
         (cd "$PROJECT_ROOT/server" && npm run dev) < /dev/null 9>&- &
         service_groups+=("$!")
         balicall_api_pid=$!
-        balicall_wait_ready 3001 api 30 "$balicall_api_pid" || exit 1
+        balicall_wait_ready 3001 api 120 "$balicall_api_pid" || exit 1
     fi
 
     if balicall_port_in_use 5187; then

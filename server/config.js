@@ -17,6 +17,42 @@ export function availableSttModels(config) {
     ...(config.qwenSttBaseUrl ? [QWEN_STT_MODEL] : []), ...(config.qwenGgufSttBaseUrl ? [QWEN_GGUF_MODEL] : [])])];
 }
 
+export function isHttpsRequest(req) {
+  if (!req) return false;
+  const proto = (req.get?.('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+  if (proto) return proto === 'https';
+  return Boolean(req.secure) || req.protocol === 'https';
+}
+
+export function resolveClientLivekitUrl(config, req) {
+  const configured = config?.livekitUrl || 'ws://127.0.0.1:7880';
+  if (!req || !isHttpsRequest(req)) return configured;
+  const host = (req.get?.('x-forwarded-host') || req.get?.('host') || '').split(',')[0].trim();
+  if (!host) return configured;
+  if (configured.startsWith('ws://')) {
+    return `wss://${host}/livekit`;
+  }
+  try {
+    const parsed = new URL(configured);
+    if (parsed.protocol === 'wss:' && parsed.pathname.replace(/\/+$/, '') === '/livekit' && parsed.host !== host) {
+      return `wss://${host}/livekit`;
+    }
+  } catch {}
+  return configured;
+}
+
+function defaultInternalLivekitUrl(env) {
+  if (env.LIVEKIT_INTERNAL_URL) return env.LIVEKIT_INTERNAL_URL;
+  if (env.LIVEKIT_URL) {
+    try {
+      const parsed = new URL(env.LIVEKIT_URL);
+      if (parsed.pathname.replace(/\/+$/, '') === '/livekit') return 'ws://127.0.0.1:7880';
+    } catch {}
+    return env.LIVEKIT_URL;
+  }
+  return 'ws://127.0.0.1:7880';
+}
+
 export function loadConfig(env = process.env) {
   const config = {
     port: Number(env.PORT || 3001),
@@ -29,7 +65,7 @@ export function loadConfig(env = process.env) {
     livekitKey: env.LIVEKIT_API_KEY || 'devkey',
     livekitSecret: env.LIVEKIT_API_SECRET || 'secret',
     livekitUrl: env.LIVEKIT_URL || 'ws://127.0.0.1:7880',
-    livekitInternalUrl: env.LIVEKIT_INTERNAL_URL || env.LIVEKIT_URL || 'ws://127.0.0.1:7880',
+    livekitInternalUrl: defaultInternalLivekitUrl(env),
     corsOrigins: (env.CORS_ORIGINS || 'http://localhost:5187,http://127.0.0.1:5187').split(',').map(value => value.trim().replace(/\/+$/, '')).filter(Boolean),
     llmProvider: (env.LLM_PROVIDER || 'office').toLowerCase(),
     llmKey: env.LLM_KEY || env.LLM_API_KEY || '',

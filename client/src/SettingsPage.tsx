@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Bell, Check, ChevronRight, Cloud, Film, HardDrive, Info, Lock, LockKeyhole, LogOut, Mic, Monitor, MonitorUp, RefreshCw, Search, Settings2, ShieldCheck, Sparkles, Trash2, UploadCloud, UserRound, Video, Volume2 } from 'lucide-react';
 import { initials } from './presentation';
 import { DEFAULT_PREFERENCES, transcriptionModelLabel, transcriptionModelDescription, supportsSharedMicrophone, qwenDiarizationForModel, QWEN_TRANSCRIPTION_NOTICE, QWEN_DIARIZATION_NOTICE, QWEN_LIVE_DIARIZATION_NOTICE } from './preferences';
-import type { MeetingPreferences, ScreenShareResolution } from './preferences';
+import type { MeetingPreferences, ScreenShareResolution, UiScale } from './preferences';
 import type { AuthUser } from './AuthGate';
 import './SettingsPage.css';
 import { ProfileEditor, UserAvatar } from './ProfileEditor';
@@ -16,7 +16,7 @@ import { HISTORY_KEY } from './summaryHistory';
 
 const categories = [
   { id: 'devices', title: 'Audio & Video', description: 'Perangkat dan kondisi awal saat bergabung.', Icon: Video, available: true },
-  { id: 'display', title: 'Tampilan Rapat', description: 'Sorotan pembicara, preview kamera, dan animasi.', Icon: Monitor, available: true },
+  { id: 'display', title: 'Tampilan Rapat', description: 'Skala antarmuka, preview kamera, dan animasi.', Icon: Monitor, available: true },
   { id: 'notifications', title: 'Notifikasi', description: 'Inbox akun, pengingat dan notifikasi perangkat.', Icon: Bell, available: true },
   { id: 'ai', title: 'AI & Notulen', description: 'Bahasa dan pilihan transkripsi default.', Icon: Sparkles, available: true },
   { id: 'storage', title: 'Rekaman & Penyimpanan', description: 'Perekaman rapat, unggahan MP4, dan data notulen.', Icon: Cloud, available: true },
@@ -162,7 +162,7 @@ export function SettingsPage({ section: propSection, onSectionChange, preference
           ) : section === 'security' ? (
             <SecuritySettings draft={draft} update={update} authUser={authUser} employeeId={employeeId} employeeName={employeeName} department={department} onLogout={onLogout} logoutPending={logoutPending} />
           ) : (
-            <fieldset className="settings-fields"><legend>Pengalaman rapat</legend><p className="settings-field-help">Rapat dimulai dengan Grid agar semua peserta setara. Pilih Speaker di ruang rapat untuk mengikuti pembicara aktif. Berbagi layar selalu mendapat area utama.</p><PreferenceToggle label="Cerminkan video kamera sendiri" description="Berlaku pada preview dan video lokal. Video peserta lain tetap sesuai aslinya." checked={draft.mirrorLocalVideo} onChange={mirrorLocalVideo => update({ mirrorLocalVideo })} /><PreferenceToggle label="Kurangi animasi" description="Kurangi gerakan antarmuka. Preferensi pengurangan gerakan dari sistem tetap dihormati." checked={draft.reduceMotion} onChange={reduceMotion => update({ reduceMotion })} /></fieldset>
+            <fieldset className="settings-fields"><legend>Pengalaman rapat</legend><p className="settings-field-help">Rapat dimulai dengan Grid agar semua peserta setara. Pilih Speaker di ruang rapat untuk mengikuti pembicara aktif. Berbagi layar selalu mendapat area utama.</p><label className="settings-device-field"><span><Monitor size={17} />Skala tampilan antarmuka</span><select aria-label="Skala tampilan antarmuka" value={draft.uiScale || '80%'} onChange={event => update({ uiScale: event.target.value as UiScale })}><option value="80%">80% (Proporsional • Default)</option><option value="90%">90% (Sedang)</option><option value="100%">100% (Besar)</option></select><small>Menyesuaikan ukuran proporsional seluruh antarmuka pada zoom browser 100%.</small></label><PreferenceToggle label="Cerminkan video kamera sendiri" description="Berlaku pada preview dan video lokal. Video peserta lain tetap sesuai aslinya." checked={draft.mirrorLocalVideo} onChange={mirrorLocalVideo => update({ mirrorLocalVideo })} /><PreferenceToggle label="Kurangi animasi" description="Kurangi gerakan antarmuka. Preferensi pengurangan gerakan dari sistem tetap dihormati." checked={draft.reduceMotion} onChange={reduceMotion => update({ reduceMotion })} /></fieldset>
           )}
           <footer className="settings-save-bar"><p role="status">{dirty ? 'Perubahan belum disimpan' : saved ? <><Check size={16} />Preferensi tersimpan</> : section === 'notifications' ? 'Pengingat mengikuti preferensi tersimpan' : 'Preferensi berlaku untuk rapat berikutnya'}</p><div><button type="button" className="settings-reset" onClick={() => { setDraft({ ...DEFAULT_PREFERENCES }); setSaved(false); }}>Default</button><button type="button" className="button-secondary" disabled={!dirty} onClick={() => { setDraft({ ...preferences }); setSaved(false); }}>Batal</button><button type="submit" className="button-primary" disabled={!dirty}><Settings2 size={16} />Simpan perubahan</button></div></footer>
         </form>}

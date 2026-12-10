@@ -6,13 +6,13 @@
 }
 
 .balitower-loading--workspace {
-  min-height: 100dvh;
+  min-height: var(--ui-dvh, 100dvh);
   background: #f2f5fa;
   color: #102b42;
 }
 
 .balitower-loading--meeting {
-  min-height: min(60dvh, 32rem);
+  min-height: min(calc(var(--ui-dvh, 100dvh) * 0.6), 32rem);
   background: #0b2235;
   color: #f8fbff;
 }
