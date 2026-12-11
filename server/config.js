@@ -5,52 +5,33 @@ import { MING_LIVE_MODEL } from './mingLiveConfig.js';
 
 export const PYANNOTE_JSWOOK = 'pyannote-jswook';
 export const QWEN_STT_MODEL = 'qwen3-asr-0.6b';
-export const QWEN_17B_BATCH_MODEL = 'qwen3-asr-1.7b';
-export const SEA_BATCH_MODEL = 'sea';
-export const SEA_KENLM_BATCH_MODEL = 'sea-kenlm';
-export const WHISPER_TURBO_ID_MODEL = 'whisper-turbo-id';
 export const QWEN_GGUF_MODEL = 'qwen3-asr-0.6b-gguf-q8';
-export function availableSttModels(config) {
-  const batchOnly = new Set([QWEN_17B_BATCH_MODEL, WHISPER_TURBO_ID_MODEL, SEA_BATCH_MODEL, SEA_KENLM_BATCH_MODEL]);
-  const models = config.sttModels?.length ? config.sttModels : (config.sttModel ? [config.sttModel] : []);
-  return [...new Set([...models.filter(model => model !== SEA_LIVE_MODEL && model !== MING_LIVE_MODEL && !batchOnly.has(model) && (model !== QWEN_STT_MODEL || config.qwenSttBaseUrl) && (model !== QWEN_GGUF_MODEL || config.qwenGgufSttBaseUrl)),
-    ...(config.qwenSttBaseUrl ? [QWEN_STT_MODEL] : []), ...(config.qwenGgufSttBaseUrl ? [QWEN_GGUF_MODEL] : [])])];
+
+export function isLocalOrPrivateHost(hostname = '') {
+  if (['127.0.0.1', 'localhost', '[::1]'].includes(hostname)) return true;
+  const ipv4 = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!ipv4) return false;
+  const octets = ipv4.slice(1).map(Number);
+  if (octets.some(n => n < 0 || n > 255)) return false;
+  const [a, b] = octets;
+  return a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
 }
 
-export function isHttpsRequest(req) {
-  if (!req) return false;
-  const proto = (req.get?.('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
-  if (proto) return proto === 'https';
-  return Boolean(req.secure) || req.protocol === 'https';
-}
-
-export function resolveClientLivekitUrl(config, req) {
-  const configured = config?.livekitUrl || 'ws://127.0.0.1:7880';
-  if (!req || !isHttpsRequest(req)) return configured;
-  const host = (req.get?.('x-forwarded-host') || req.get?.('host') || '').split(',')[0].trim();
-  if (!host) return configured;
-  if (configured.startsWith('ws://')) {
-    return `wss://${host}/livekit`;
-  }
-  try {
-    const parsed = new URL(configured);
-    if (parsed.protocol === 'wss:' && parsed.pathname.replace(/\/+$/, '') === '/livekit' && parsed.host !== host) {
-      return `wss://${host}/livekit`;
-    }
-  } catch {}
-  return configured;
-}
-
-function defaultInternalLivekitUrl(env) {
-  if (env.LIVEKIT_INTERNAL_URL) return env.LIVEKIT_INTERNAL_URL;
-  if (env.LIVEKIT_URL) {
+function deriveAsrUpstreamUrl(explicitUrl, healthUrl, fallbackPort) {
+  if (explicitUrl) return explicitUrl;
+  if (healthUrl) {
     try {
-      const parsed = new URL(env.LIVEKIT_URL);
-      if (parsed.pathname.replace(/\/+$/, '') === '/livekit') return 'ws://127.0.0.1:7880';
-    } catch {}
-    return env.LIVEKIT_URL;
+      const parsed = new URL(healthUrl);
+      const wsProto = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${wsProto}//${parsed.host}/asr`;
+    } catch { /* validated later if enabled */ }
   }
-  return 'ws://127.0.0.1:7880';
+  return `ws://127.0.0.1:${fallbackPort}/asr`;
+}
+export function availableSttModels(config) {
+  const models = config.sttModels?.length ? config.sttModels : (config.sttModel ? [config.sttModel] : []);
+  return [...new Set([...models.filter(model => model !== SEA_LIVE_MODEL && model !== MING_LIVE_MODEL && (model !== QWEN_STT_MODEL || config.qwenSttBaseUrl) && (model !== QWEN_GGUF_MODEL || config.qwenGgufSttBaseUrl)),
+    ...(config.qwenSttBaseUrl ? [QWEN_STT_MODEL] : []), ...(config.qwenGgufSttBaseUrl ? [QWEN_GGUF_MODEL] : [])])];
 }
 
 export function loadConfig(env = process.env) {
@@ -65,7 +46,7 @@ export function loadConfig(env = process.env) {
     livekitKey: env.LIVEKIT_API_KEY || 'devkey',
     livekitSecret: env.LIVEKIT_API_SECRET || 'secret',
     livekitUrl: env.LIVEKIT_URL || 'ws://127.0.0.1:7880',
-    livekitInternalUrl: defaultInternalLivekitUrl(env),
+    livekitInternalUrl: env.LIVEKIT_INTERNAL_URL || env.LIVEKIT_URL || 'ws://127.0.0.1:7880',
     corsOrigins: (env.CORS_ORIGINS || 'http://localhost:5187,http://127.0.0.1:5187').split(',').map(value => value.trim().replace(/\/+$/, '')).filter(Boolean),
     llmProvider: (env.LLM_PROVIDER || 'office').toLowerCase(),
     llmKey: env.LLM_KEY || env.LLM_API_KEY || '',
@@ -84,12 +65,15 @@ export function loadConfig(env = process.env) {
     liveSttSecret: env.LIVE_STT_SECRET || '',
     liveSttUrl: env.LIVE_STT_URL || '',
     liveSttHealthUrl: env.LIVE_STT_HEALTH_URL || '',
+    liveSttUpstreamUrl: deriveAsrUpstreamUrl(env.LIVE_STT_UPSTREAM_URL, env.LIVE_STT_HEALTH_URL, 8003),
     qwenLiveSttUrl: env.QWEN_LIVE_STT_URL || '',
     qwenLiveSttSecret: env.QWEN_LIVE_STT_SECRET || '',
     qwenLiveHealthUrl: env.QWEN_LIVE_HEALTH_URL || 'http://127.0.0.1:8008/health',
+    qwenLiveUpstreamUrl: deriveAsrUpstreamUrl(env.QWEN_LIVE_UPSTREAM_URL, env.QWEN_LIVE_HEALTH_URL, 8008),
     qwenGgufLiveUrl: env.QWEN_GGUF_LIVE_URL || '',
     qwenGgufLiveSecret: env.QWEN_GGUF_LIVE_SECRET || '',
     qwenGgufLiveHealthUrl: env.QWEN_GGUF_LIVE_HEALTH_URL || 'http://127.0.0.1:8013/health',
+    qwenGgufLiveUpstreamUrl: deriveAsrUpstreamUrl(env.QWEN_GGUF_LIVE_UPSTREAM_URL, env.QWEN_GGUF_LIVE_HEALTH_URL, 8013),
     seaLiveSttUrl: env.SEA_LIVE_STT_URL || '',
     seaLiveSttSecret: env.SEA_LIVE_STT_SECRET || '',
     seaLiveHealthUrl: env.SEA_LIVE_HEALTH_URL || 'http://127.0.0.1:8010/health',
@@ -98,6 +82,7 @@ export function loadConfig(env = process.env) {
     mingLiveSttUrl: env.MING_LIVE_STT_URL || '',
     mingLiveSttSecret: env.MING_LIVE_STT_SECRET || '',
     mingLiveHealthUrl: env.MING_LIVE_HEALTH_URL || 'http://127.0.0.1:8011/health',
+    mingLiveUpstreamUrl: deriveAsrUpstreamUrl(env.MING_LIVE_UPSTREAM_URL, env.MING_LIVE_HEALTH_URL, 8011),
     sttDiarization: env.STT_DIARIZATION === 'true',
     sttTimeoutMs: Number(env.STT_TIMEOUT_MS || 20000),
 
@@ -107,10 +92,6 @@ export function loadConfig(env = process.env) {
     recordingSttUrl: env.RECORDING_STT_URL || '',
     recordingSttModel: env.RECORDING_STT_MODEL || env.STT_MODEL || '',
     recordingSttKey: env.RECORDING_STT_API_KEY || env.STT_API_KEY || '',
-    recordingTurboIdUrl: env.RECORDING_TURBO_ID_URL || '',
-    recordingTurboIdKey: env.RECORDING_TURBO_ID_API_KEY || '',
-    seaBatchSttUrl: env.SEA_BATCH_STT_URL || '',
-    seaBatchSttKey: env.SEA_BATCH_API_KEY || '',
     recordingPyannoteUrl: env.RECORDING_PYANNOTE_URL || '',
     recordingPyannoteKey: '',
     recordingDiarization: env.RECORDING_DIARIZATION === 'true',
@@ -121,19 +102,8 @@ export function loadConfig(env = process.env) {
     recordingDiarizers: (env.RECORDING_DIARIZERS || '').split(',').map(value => value.trim()).filter(Boolean),
     livekitRecordingsDir: env.LIVEKIT_RECORDINGS_DIR || fileURLToPath(new URL('../infrastructure/livekit/recordings', import.meta.url)),
    
-    // Object Storage (MinIO ). 
-    minioEndpoint: (env.MINIO_ENDPOINT || '').trim().replace(/\/+$/, ''),
-    minioEgressEndpoint: (env.MINIO_EGRESS_ENDPOINT || env.MINIO_ENDPOINT || '').trim().replace(/\/+$/, ''),
-    minioAccessKey: env.MINIO_ACCESS_KEY || '',
-    minioSecretKey: env.MINIO_SECRET_KEY || '',
-    minioBucket: (env.MINIO_BUCKET || 'recordings').trim(),
-    minioRegion: (env.MINIO_REGION || 'us-east-1').trim(),
-    minioForcePathStyle: env.MINIO_FORCE_PATH_STYLE !== 'false',
-
     qwenSttBaseUrl: env.QWEN_STT_BASE_URL || '',
     qwenGgufSttBaseUrl: env.QWEN_GGUF_STT_BASE_URL || '',
-    recordingQwen17Url: env.RECORDING_QWEN_17B_URL || '',
-    recordingQwen17Key: '',
     qwenQ8BatchUrl: env.QWEN_Q8_BATCH_URL || '',
     qwenQ8BatchKey: env.QWEN_Q8_BATCH_KEY || '',
     qwenBatchEnabled: env.QWEN_BATCH_ENABLED === 'true',
@@ -202,8 +172,8 @@ export function loadConfig(env = process.env) {
   if (config.sttModel === QWEN_STT_MODEL && !config.qwenSttBaseUrl) throw new Error('Qwen requires QWEN_STT_BASE_URL');
   if (Boolean(config.qwenGgufLiveUrl) !== Boolean(config.qwenGgufLiveSecret) || (config.qwenGgufLiveSecret && config.qwenGgufLiveSecret.length < 32)) throw new Error('Q8 live requires a paired URL and secret of at least 32 characters');
   if (config.qwenGgufLiveUrl && !/^\/[\w/-]+$/.test(config.qwenGgufLiveUrl)) throw new Error('Q8 live URL must be a same-origin path');
-  if (config.qwenGgufLiveUrl) { const health = new URL(config.qwenGgufLiveHealthUrl); if (!['http:', 'https:'].includes(health.protocol) || health.username || health.password || health.search || health.hash) throw new Error('Q8 live health must use a valid HTTP(S) address'); }
-  if (config.qwenGgufSttBaseUrl) { const url = new URL(config.qwenGgufSttBaseUrl); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error('Qwen GGUF worker must use a valid HTTP(S) address'); }
+  if (config.qwenGgufLiveUrl) { const health = new URL(config.qwenGgufLiveHealthUrl); if (health.protocol !== 'http:' || !isLocalOrPrivateHost(health.hostname) || health.username || health.password || health.search || health.hash) throw new Error('Q8 live health must use a local or private LAN HTTP address'); }
+  if (config.qwenGgufSttBaseUrl) { const url = new URL(config.qwenGgufSttBaseUrl); if (url.protocol !== 'http:' || !isLocalOrPrivateHost(url.hostname)) throw new Error('Qwen GGUF worker must use a local or private LAN HTTP address'); }
   if (config.sttProvider === 'server' && (!config.sttModel || !(config.sttModel === QWEN_STT_MODEL ? config.qwenSttBaseUrl : config.sttBaseUrl))) throw new Error('Server STT requires its endpoint and STT_MODEL');
   if (config.sttModel && !config.sttModels.includes(config.sttModel)) throw new Error('STT_MODELS must include STT_MODEL');
   for (const [field, protocols] of [['livekitUrl', ['ws:', 'wss:']], ['llmBaseUrl', ['http:', 'https:']], ['sttBaseUrl', ['http:', 'https:']], ['qwenSttBaseUrl', ['http:', 'https:']]]) {
@@ -215,47 +185,21 @@ export function loadConfig(env = process.env) {
   if (!Number.isInteger(config.recordingUploadMaxMb) || config.recordingUploadMaxMb < 1 || config.recordingUploadMaxMb > 5000) throw new Error('RECORDING_UPLOAD_MAX_MB must be an integer from 1 to 5000');
   if (config.qwenQ8BatchUrl) {
     const url = new URL(config.qwenQ8BatchUrl);
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || !config.qwenQ8BatchKey) throw new Error('Q8 batch requires a valid HTTP(S) endpoint and a key');
+    if (url.protocol !== 'http:' || !isLocalOrPrivateHost(url.hostname) || url.username || url.password || url.search || url.hash || !config.qwenQ8BatchKey) throw new Error('Q8 batch requires a local or private LAN HTTP endpoint and a key');
   }
   if (!['web', 'sdk'].includes(config.qwenBatchEgressMode)) throw new Error('QWEN_BATCH_EGRESS_MODE must be web or sdk');
   if (!Number.isInteger(config.recordingPollMs) || config.recordingPollMs < 1000 || config.recordingPollMs > 60000) throw new Error('RECORDING_POLL_MS must be 1000–60000 milliseconds');
   if (!Number.isInteger(config.recordingMaxProcessMin) || config.recordingMaxProcessMin < 1 || config.recordingMaxProcessMin > 1440) throw new Error('RECORDING_MAX_PROCESS_MIN must be an integer from 1 to 1440');
   if (config.recordingSttUrl && !['http:', 'https:'].includes(new URL(config.recordingSttUrl).protocol)) throw new Error('Invalid recordingSttUrl protocol');
   config.recordingLlmModels = [...new Set([config.llmModel, ...config.recordingLlmModels])];
+  config.recordingSttModels = [...new Set([config.recordingSttModel, ...config.recordingSttModels].filter(Boolean))];
+  for (const name of [...config.recordingLlmModels, ...config.recordingSttModels]) {
+    if (!/^[\w.\-:/]{1,64}$/.test(name)) throw new Error(`Invalid model name in recording model list: ${name}`);
+  }
+  config.recordingLlmModels = [...new Set([config.llmModel, ...config.recordingLlmModels])];
   config.recordingSttModels = [...new Set([config.recordingSttModel, ...config.recordingSttModels].filter(Boolean))]
     .filter(name => (name !== QWEN_STT_MODEL || config.qwenSttBaseUrl)
-      && (name !== QWEN_GGUF_MODEL || config.qwenQ8BatchUrl)
-      && (name !== QWEN_17B_BATCH_MODEL || config.recordingQwen17Url)
-      && (name !== WHISPER_TURBO_ID_MODEL || config.recordingTurboIdUrl)
-      && ((name !== SEA_BATCH_MODEL && name !== SEA_KENLM_BATCH_MODEL) || config.seaBatchSttUrl));
-  const resolveOptionalBatchWorker = (rawUrl, directKeyRaw, keyFilePath, label) => {
-    const url = new URL(rawUrl);
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
-      throw new Error(`${label} requires a valid HTTP(S) endpoint`);
-    }
-    const directKey = (directKeyRaw || '').trim();
-    if (directKey) return directKey;
-    if (keyFilePath) {
-      const fromFile = readFileSync(keyFilePath, 'utf8').trim();
-      if (!fromFile) throw new Error(`${label} key file is empty`);
-      return fromFile;
-    }
-    return '';
-  };
-  if (config.seaBatchSttUrl) {
-    config.seaBatchSttKey = resolveOptionalBatchWorker(config.seaBatchSttUrl, env.SEA_BATCH_API_KEY, env.SEA_BATCH_KEY_FILE, 'SEA batch');
-    for (const m of [SEA_BATCH_MODEL, SEA_KENLM_BATCH_MODEL]) {
-      if (!config.recordingSttModels.includes(m)) config.recordingSttModels.push(m);
-    }
-  }
-  if (config.recordingTurboIdUrl) {
-    config.recordingTurboIdKey = resolveOptionalBatchWorker(config.recordingTurboIdUrl, env.RECORDING_TURBO_ID_API_KEY, env.RECORDING_TURBO_ID_KEY_FILE, 'Whisper Turbo ID');
-    if (!config.recordingSttModels.includes(WHISPER_TURBO_ID_MODEL)) config.recordingSttModels.push(WHISPER_TURBO_ID_MODEL);
-  }
-  if (config.recordingQwen17Url) {
-    config.recordingQwen17Key = resolveOptionalBatchWorker(config.recordingQwen17Url, env.RECORDING_QWEN_17B_API_KEY, env.RECORDING_QWEN_17B_KEY_FILE, 'Qwen 1.7B batch');
-    if (!config.recordingSttModels.includes(QWEN_17B_BATCH_MODEL)) config.recordingSttModels.push(QWEN_17B_BATCH_MODEL);
-  }
+      && (name !== QWEN_GGUF_MODEL || config.qwenQ8BatchUrl));
   if (config.qwenSttBaseUrl && !config.recordingSttModels.includes(QWEN_STT_MODEL)) config.recordingSttModels.push(QWEN_STT_MODEL);
   if (config.qwenQ8BatchUrl && !config.recordingSttModels.includes(QWEN_GGUF_MODEL)) config.recordingSttModels.push(QWEN_GGUF_MODEL);
   for (const name of [...config.recordingLlmModels, ...config.recordingSttModels]) {
@@ -264,32 +208,13 @@ export function loadConfig(env = process.env) {
   config.recordingDiarizers = ['none', ...new Set(config.recordingDiarizers.filter(name => ['pyannote', 'nemotron'].includes(name)))];
   if (config.recordingPyannoteUrl) {
     const url = new URL(config.recordingPyannoteUrl);
-    const directKey = (env.RECORDING_PYANNOTE_API_KEY || '').trim();
-    if (!['http:', 'https:'].includes(url.protocol)
-      || url.username || url.password || url.search || url.hash || (!env.RECORDING_PYANNOTE_KEY_FILE && !directKey)) {
-      throw new Error('Recording Pyannote requires a valid HTTP(S) endpoint and a key or key file');
+    if (url.protocol !== 'http:' || !isLocalOrPrivateHost(url.hostname)
+      || url.username || url.password || url.search || url.hash || !env.RECORDING_PYANNOTE_KEY_FILE) {
+      throw new Error('Recording Pyannote requires a local or private LAN HTTP endpoint and a key file');
     }
-    config.recordingPyannoteKey = directKey || readFileSync(env.RECORDING_PYANNOTE_KEY_FILE, 'utf8').trim();
-    if (!config.recordingPyannoteKey) throw new Error('Recording Pyannote key is empty');
+    config.recordingPyannoteKey = readFileSync(env.RECORDING_PYANNOTE_KEY_FILE, 'utf8').trim();
+    if (!config.recordingPyannoteKey) throw new Error('Recording Pyannote key file is empty');
     if (config.recordingSttModels.includes('small')) config.recordingDiarizers.push(PYANNOTE_JSWOOK);
-  }
-
-  // Validate MinIO configuration
-  if (config.minioEndpoint) {
-    const minioUrl = new URL(config.minioEndpoint);
-    if (!['http:', 'https:'].includes(minioUrl.protocol)) {
-      throw new Error('MINIO_ENDPOINT must use http or https protocol');
-    }
-    if (!config.minioAccessKey || !config.minioSecretKey) {
-      throw new Error('MINIO_ENDPOINT requires MINIO_ACCESS_KEY and MINIO_SECRET_KEY');
-    }
-    if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(config.minioBucket)) {
-      throw new Error('MINIO_BUCKET must be a valid S3 bucket name (lowercase letters, numbers, dots, or hyphens)');
-    }
-    const egressUrl = new URL(config.minioEgressEndpoint);
-    if (!['http:', 'https:'].includes(egressUrl.protocol)) {
-      throw new Error('MINIO_EGRESS_ENDPOINT must use http or https protocol');
-    }
   }
   return config;
 }
