@@ -22,7 +22,7 @@ start_worker() {
   if ss -ltn "sport = :$port" | tail -n +2 | grep -q .; then
     echo "Port $port is occupied; inspect it before starting $name" >&2; return 1
   fi
-  nohup "$python" -m uvicorn "$module:app" --host 127.0.0.1 --port "$port" --ws-max-size 64000 --ws-max-queue 16 >"$ROOT/logs/qwen-live-build/$name.log" 2>&1 < /dev/null &
+  nohup "$python" -m uvicorn "$module:app" --host "${WORKER_BIND_HOST:-127.0.0.1}" --port "$port" --ws-max-size 64000 --ws-max-queue 16 >"$ROOT/logs/qwen-live-build/$name.log" 2>&1 < /dev/null &
   echo "$!" >"$ROOT/logs/qwen-live-build/$name.pid"
   echo "$name launched on loopback $port (PID $!)"
 }

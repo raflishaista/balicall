@@ -59,7 +59,7 @@ else
         export OPENBLAS_NUM_THREADS=2
         export CUDA_VISIBLE_DEVICES=
         nohup "$NEMOTRON_PYTHON" -m uvicorn nemotron_app:app \
-            --host 127.0.0.1 --port 8007 --limit-concurrency 4 --no-access-log \
+            --host "${WORKER_BIND_HOST:-127.0.0.1}" --port 8007 --limit-concurrency 4 --no-access-log \
             >"$LOG_DIR/nemotron-batch.log" 2>&1 < /dev/null 8>&- &
         echo "$!" > "$LOG_DIR/nemotron-batch.pid"
         echo "Nemotron Batch launched on loopback 8007 (PID $!)"
@@ -88,7 +88,7 @@ else
         export SPEECH_API_KEY="$QWEN_STT_KEY"
         export QWEN_BATCH_NEMOTRON_URL="http://127.0.0.1:8007"
         nohup "$QWEN_PYTHON" -m uvicorn qwen_app:app \
-            --host 127.0.0.1 --port 8006 --limit-concurrency 4 --no-access-log \
+            --host "${WORKER_BIND_HOST:-127.0.0.1}" --port 8006 --limit-concurrency 4 --no-access-log \
             >"$LOG_DIR/qwen-batch.log" 2>&1 < /dev/null 8>&- &
         echo "$!" > "$LOG_DIR/qwen-batch.pid"
         echo "Qwen Batch launched on loopback 8006 (PID $!)"

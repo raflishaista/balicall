@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8001:8001"
+      - "${WORKER_BIND_HOST:-127.0.0.1}:8001:8001"
     environment:
       WHISPER_MODEL: small
       SPEECH_DEVICE: cpu
@@ -31,7 +31,7 @@ services:
       dockerfile: Dockerfile.qwen
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8006:8006"
+      - "${WORKER_BIND_HOST:-127.0.0.1}:8006:8006"
     environment:
       SPEECH_DEVICE: cpu
       QWEN_CPU_THREADS: "4"
@@ -53,7 +53,7 @@ services:
       dockerfile: Dockerfile.nemotron
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8007:8007"
+      - "${WORKER_BIND_HOST:-127.0.0.1}:8007:8007"
     environment:
       NEMOTRON_MODEL_PATH: /models/nemotron3-diarization
       NEMOTRON_CPU_THREADS: "4"

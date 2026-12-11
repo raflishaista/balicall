@@ -1,0 +1,32 @@
+services:
+  egress:
+    image: livekit/egress:v1.14.1
+    container_name: balicall-egress
+    restart: unless-stopped
+    user: "0:0"
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        TARGET_UID=$${HOST_UID:-1003}
+        if [ "$$(id -u egress 2>/dev/null)" -ne "$$TARGET_UID" ]; then
+          usermod -u "$$TARGET_UID" egress 2>/dev/null || true
+          chown -R egress /home/egress 2>/dev/null || true
+        fi
+        exec runuser -u egress -- /entrypoint.sh
+    environment:
+      TINI_SUBREAPER: "true"
+      HOST_UID: "${HOST_UID:-1000}"
+      EGRESS_CONFIG_BODY: |
+        log_level: info
+        api_key: ${LIVEKIT_API_KEY:-balicall_lk_key}
+        api_secret: ${LIVEKIT_API_SECRET:?Set LIVEKIT_API_SECRET in infrastructure/livekit/.env}
+        ws_url: ${LIVEKIT_WS_URL:-ws://10.11.0.78:7880}
+        insecure: true
+        redis:
+          address: ${REDIS_ADDRESS:-10.11.0.78:6379}
+    volumes:
+      - ${EGRESS_RECORDINGS_DIR:-./recordings}:/out
+    cap_add:
+      - SYS_ADMIN
+

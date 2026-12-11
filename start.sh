@@ -6,6 +6,30 @@ cd "$PROJECT_ROOT"
 
 MODE="${1:-dev}"
 
+# Multi-VM role dispatcher: runs ONLY the selected module without requiring other modules locally
+case "$MODE" in
+    livekit)
+        shift || true
+        exec bash "$PROJECT_ROOT/scripts/start-vm-livekit.sh" "$@"
+        ;;
+    backend)
+        shift || true
+        exec bash "$PROJECT_ROOT/scripts/start-vm-backend.sh" "$@"
+        ;;
+    egress)
+        shift || true
+        exec bash "$PROJECT_ROOT/scripts/start-vm-egress.sh" "$@"
+        ;;
+    postgres|db)
+        shift || true
+        exec bash "$PROJECT_ROOT/scripts/start-vm-postgres.sh" "$@"
+        ;;
+    models)
+        shift || true
+        exec bash "$PROJECT_ROOT/scripts/start-vm-models.sh" "$@"
+        ;;
+esac
+
 echo "========================================================"
 echo "  Bali Tower Voice Call, Video & AI Workspace (Linux)"
 echo "========================================================"

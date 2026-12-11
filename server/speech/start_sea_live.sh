@@ -20,5 +20,5 @@ export CUDA_VISIBLE_DEVICES=
 export SEA_CPU_THREADS="${SEA_CPU_THREADS:-4}"
 export SEA_MODEL_PATH="$HF_HOME/hub/models--PixelML--sea-asr-id/snapshots/90567734a716694f47982b00cfec80b454b7470a"
 exec "$SEA_ASR_ROOT/venv/bin/python" -m uvicorn sea_live_app:app \
-  --app-dir "$SEA_ASR_ROOT/service" --host 127.0.0.1 --port 8010 \
+  --app-dir "$SEA_ASR_ROOT/service" --host "${WORKER_BIND_HOST:-127.0.0.1}" --port 8010 \
   --ws-max-size 65536 --ws-max-queue 32 --log-level warning --no-access-log

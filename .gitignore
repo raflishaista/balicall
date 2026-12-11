@@ -5,13 +5,16 @@
 server/.env
 client/.env
 !.env.example
+!**/.env.example
+!*.env.example
 !server/.env.example
 !client/.env.example
 
 # Local meeting records and atomic-write temporary files
 server/data/
 
-# LiveKit Egress recordings
+# LiveKit Egress recordings & local VM runtime config
+infrastructure/livekit/livekit.vm.yaml
 infrastructure/livekit/recordings/*
 !infrastructure/livekit/recordings/.gitkeep
 *.mp4
@@ -34,6 +37,7 @@ server/speech/models/
 # AI & Speech Models (NeMo, Whisper, PyTorch checkpoints, weights)
 models/*
 !models/.gitkeep
+!models/.env.example
 *.nemo
 *.bin
 *.safetensors
