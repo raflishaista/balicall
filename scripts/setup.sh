@@ -3,6 +3,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+REMOTE_WORKER_HOST="${BALICALL_WORKER_HOST:-10.0.11.59}"
+source "$SCRIPT_DIR/service-readiness.sh"
 
 echo "========================================================"
 echo "  BaliCall Linux Setup & Environment Preparation"
@@ -41,12 +43,15 @@ if [ ! -f "server/.env" ]; then
 else
     echo "✅ server/.env already exists."
 fi
+balicall_ensure_remote_env "$PROJECT_ROOT/server/.env" "$REMOTE_WORKER_HOST"
 
 # 3. Check LiveKit SFU binary for Linux
 mkdir -p "$PROJECT_ROOT/bin"
 LIVEKIT_BIN="$PROJECT_ROOT/bin/livekit-server"
 
-if command -v livekit-server >/dev/null 2>&1; then
+if balicall_port_in_use 7880; then
+    echo "✅ LiveKit SFU already active on port 7880."
+elif command -v livekit-server >/dev/null 2>&1; then
     echo "✅ LiveKit server found in system PATH ($(which livekit-server))."
 elif [ -f "$LIVEKIT_BIN" ] && [ -x "$LIVEKIT_BIN" ]; then
     echo "✅ LiveKit server found at $LIVEKIT_BIN."
@@ -97,6 +102,6 @@ echo "[*] Building frontend for production..."
 echo ""
 echo "========================================================"
 echo "  Setup Complete! You can now run:"
-echo "    ./start.sh          (Starts dev servers)"
-echo "    ./start.sh prod     (Starts production deployment)"
+echo "    ./start_linux.sh        (Starts dev servers; AI models on ${REMOTE_WORKER_HOST})"
+echo "    ./start_linux.sh prod   (Starts production deployment)"
 echo "========================================================"

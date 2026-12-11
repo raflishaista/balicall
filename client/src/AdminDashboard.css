@@ -1413,7 +1413,7 @@
   padding: 22px;
   position: sticky;
   top: 16px;
-  max-height: calc(100vh - 32px);
+  max-height: calc(var(--ui-vh, 100vh) - 32px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -1694,8 +1694,8 @@
     top: 0;
     right: 0;
     bottom: 0;
-    width: min(440px, 92vw);
-    max-height: 100vh;
+    width: min(440px, calc(var(--ui-vw, 100vw) * 0.92));
+    max-height: var(--ui-vh, 100vh);
     border-radius: 0;
     z-index: 100;
     box-shadow: -8px 0 30px rgba(0, 0, 0, 0.15);
@@ -2809,7 +2809,7 @@
 
 .admin-dialog {
   width: min(540px, calc(100% - 24px));
-  max-height: calc(100dvh - 24px);
+  max-height: calc(var(--ui-dvh, 100dvh) - 24px);
   padding: 0;
   border: 1px solid #dce6f1;
   border-radius: 12px;

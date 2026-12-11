@@ -8,6 +8,7 @@ services:
       - "${WORKER_BIND_HOST:-127.0.0.1}:8001:8001"
     environment:
       WHISPER_MODEL: small
+      LONG_AUDIO_MAX_MINUTES: "360"
       SPEECH_DEVICE: cpu
       WHISPER_CPU_THREADS: "4"
       WHISPER_SMALL_ID_PATH: /models/faster-whisper-small-id

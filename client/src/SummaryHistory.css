@@ -4,14 +4,18 @@
    ======================================================== */
 
 .history-page {
-  max-width: 1240px;
+  width: 100%;
+  max-width: none;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   margin: 0 auto;
-  padding: 26px clamp(20px, 3.1vw, 44px) 36px;
+  padding: 20px clamp(20px, 2.5vw, 36px) 26px;
   animation: surface-in .38s cubic-bezier(.2,.7,.25,1) both;
 }
 
 .history-header {
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 
 .history-title-row {
@@ -68,11 +72,11 @@
    Toolbar Surface Card (Scope Segmented Switch & Search)
    -------------------------------------------------------- */
 .history-toolbar-card {
-  padding: 18px 22px;
-  margin-bottom: 22px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .history-toolbar-main {
@@ -282,7 +286,10 @@
    Completed Summaries Archive
    -------------------------------------------------------- */
 .history-archive-card {
-  padding: 24px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
 }
 
 .history-cards-grid {

@@ -299,7 +299,7 @@ export async function readAdminSystem({ config, fetchImpl, probe, databaseReady,
       subgroup: 'upload', processingMode: 'batch',
       diagnostic: normalUploadModels.some(model => recordingModels.has(model)) ? 'Mesin Whisper unggahan siap.' : 'Worker STT unggahan belum siap.',
     }),
-    row('recording-sea', 'SEA-ASR-ID untuk unggahan', 'transcription', Boolean(config.recordingSttUrl && config.recordingSttModels.includes('sea')),
+    row('recording-sea', 'SEA-ASR-ID untuk unggahan', 'transcription', Boolean(config.seaBatchSttUrl),
       recordingModels.has('sea'), {
       subgroup: 'upload', processingMode: 'batch',
       diagnostic: recordingModels.has('sea') ? 'Model SEA unggahan tersedia.' : 'Model SEA tidak ditemukan di worker.',

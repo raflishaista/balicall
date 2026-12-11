@@ -21,7 +21,7 @@ import type { MeetingPreferences } from './preferences';
 import { createSaveQueue } from './saveQueue';
 import { createTranscriptDelivery } from './transcriptDelivery';
 import './App.css';
-import { upsertSummary, mergeSummaryRecords, validSummary, normalizeDbSummary, normalizeArchiveTranscripts, scopedSummaryStorage } from './summaryHistory';
+import { upsertSummary, mergeSummaryRecords, validSummary, normalizeDbSummary, normalizeArchiveTranscripts, scopedSummaryStorage, normalizeLivekitServerUrl } from './summaryHistory';
 import { McpReviewPanel } from './McpReviewPanel';
 import type { AuthUser } from './AuthGate';
 import type { MeetingSummary, TranscriptEntry, SummaryRecord, InProgressRecord } from './summaryHistory';
@@ -238,7 +238,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const [speakRequestPending, setSpeakRequestPending] = useState(false);
 
   const [sttProvider, setSttProvider] = useState<'browser' | 'server'>('browser');
-  const [serverUrl, setServerUrl] = useState(() => shouldRestoreCall ? initialCallSession!.serverUrl : 'ws://127.0.0.1:7880');
+  const [serverUrl, setServerUrl] = useState(() => normalizeLivekitServerUrl(shouldRestoreCall ? initialCallSession!.serverUrl : null));
   
   // Active call state
   const [transcripts, setTranscripts] = useState<TranscriptEntry[]>(selectedInitialSummary?.transcripts || initialSession?.transcripts || []);
@@ -987,7 +987,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       }
       if (!data.token || !data.url) throw new Error('Token rapat tidak tersedia.');
       const tokenStr = data.token;
-      const serverUrlStr = data.url;
+      const serverUrlStr = typeof normalizeLivekitServerUrl === 'function' ? normalizeLivekitServerUrl(data.url) : data.url;
       const resolvedSttProvider = data.sttProvider || 'browser';
       endingMeeting.current = false;
       summaryGeneration.current++;
@@ -1108,12 +1108,12 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
           roomName: data.roomName || waitingRoomState.roomName,
           roomCode: data.roomCode || waitingRoomState.roomCode,
           token: data.token,
-          serverUrl: data.url,
+          serverUrl: normalizeLivekitServerUrl(data.url),
           joinedAt: Date.now(),
         });
         setToken(data.token);
         setMeetingId(data.meetingId);
-        setServerUrl(data.url);
+        setServerUrl(normalizeLivekitServerUrl(data.url));
         setSttProvider(resolveTranscriptionPreferences(latestPrefs, latestHealth?.sttConfigured || false, latestHealth?.sttModels || [], latestHealth?.sttModel || '', defaultProvider).provider);
         setTranscripts([]); setCallDuration('00:00'); setMeetingStartTime(Date.now()); setRecordingError(null); setIsRecording(false);
         setGuestInviteCode('');
@@ -1917,7 +1917,11 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
         )}
 
         <div className="header-meta">
-          {authUser&&!isGuest&&<NotificationCenter onJoin={room=>{if(view==='in-call'){setCallError('Keluar dari rapat aktif sebelum membuka undangan lain.');return;}handleJoinScheduledRoom(room);}} onSummary={()=>{if(view==='in-call'){setCallError('Buka notulen setelah keluar dari rapat aktif.');return;}void fetchDbSummaries();navigateTo({ view: 'summary', meetingId: null });}}/>}
+          {authUser&&!isGuest&&<NotificationCenter onJoin={room=>{if(view==='in-call'){setCallError('Keluar dari rapat aktif sebelum membuka undangan lain.');return;}handleJoinScheduledRoom(room);}} onSummary={()=>{if(view==='in-call'){setCallError('Buka notulen setelah keluar dari rapat aktif.');return;}void fetchDbSummaries();navigateTo({ view: 'summary', meetingId: null });}}
+            onRecording={id => {
+              if (view === 'in-call') { setCallError('Buka rekaman setelah keluar dari rapat aktif.'); return; }
+              navigateTo({ view: 'recordings', recordingId: id });
+            }} />}
           {authUser&&!isGuest&&view==='in-call'&&meetingId&&token&&<EmployeeInvites meetingId={meetingId} token={token}/>}
           {view === 'in-call' && authUser && !isGuest && <button className="button-secondary" type="button" onClick={() => {
             void apiRequest<{inviteCode:string; roomCode?: string}>(meetingPath(meetingId!, 'guest-invite'), {method:'POST',headers:{Authorization:'Bearer '+token}})

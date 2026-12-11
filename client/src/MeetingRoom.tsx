@@ -839,13 +839,37 @@ export function MeetingRoom({
   );
 
   // Gunakan status recording yang sudah dikonfirmasi.
+  const [stoppingRecording, setStoppingRecording] = useState(false);
+  const [recordingSavedNotice, setRecordingSavedNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (stoppingRecording && !livekitRecording && !isRecording) {
+      setStoppingRecording(false);
+      setRecordingSavedNotice('Rekaman berhasil disimpan ke server.');
+      const timer = window.setTimeout(() => setRecordingSavedNotice(null), 4000);
+      return () => window.clearTimeout(timer);
+    }
+  }, [stoppingRecording, livekitRecording, isRecording]);
+
+  useEffect(() => {
+    if (recordingError && stoppingRecording) {
+      setStoppingRecording(false);
+    }
+  }, [recordingError, stoppingRecording]);
+
+  // Gunakan status recording yang sudah dikonfirmasi.
   const recording = livekitRecording || isRecording === true;
 
   const handleToggleRecording = async () => {
+    if (stoppingRecording) return;
     if (callPreferences?.recordingConsentPrompt && !recording) {
       if (!window.confirm('Mulai merekam rapat ini? Seluruh peserta akan menerima pemberitahuan visual bahwa sesi ini sedang direkam.')) {
         return;
       }
+    }
+    if (recording) {
+      setRecordingSavedNotice(null);
+      setStoppingRecording(true);
     }
     await onToggleRecording(!recording);
   };
@@ -1185,8 +1209,8 @@ export function MeetingRoom({
           </div>
 
           <div className="meeting-state-chips">
-            <span className={recording ? 'recording-active' : ''} role="status">
-              {recording ? '● Merekam' : 'Tidak merekam'}
+            <span className={recording && !stoppingRecording ? 'recording-active' : ''} role="status">
+              {stoppingRecording ? 'Menyimpan rekaman…' : recording ? '● Merekam' : 'Tidak merekam'}
             </span>
             <span role="status">Transkripsi · {currentTranscriptionStatus.label}</span>
             {callPreferences?.showSecurityBadge !== false && (
@@ -1230,6 +1254,17 @@ export function MeetingRoom({
           <div className="call-error" role="alert">
             <span>{fullScreen.error}</span>
             <button type="button" onClick={fullScreen.clearError}>Tutup</button>
+          </div>
+        )}
+
+        {stoppingRecording && (
+          <div className="meeting-transcription-notice" role="status">
+            Rekaman dihentikan — sedang memfinalisasi &amp; menyimpan video ke server…
+          </div>
+        )}
+        {recordingSavedNotice && !stoppingRecording && (
+          <div className="meeting-transcription-notice" role="status">
+            {recordingSavedNotice}
           </div>
         )}
 
@@ -1486,7 +1521,11 @@ export function MeetingRoom({
                   <select
                     id="stt-lang-select"
                     value={speechLanguage}
-                    disabled={busy || sttModel === SEA_LIVE_MODEL}
+                    disabled={
+                      busy ||
+                      (sttProvider === 'server' &&
+                        (sttModel === SEA_LIVE_MODEL || sttModel === MING_LIVE_MODEL))
+                    }
                     onChange={event =>
                       setSpeechLanguage(event.target.value as 'id-ID' | 'en-US')
                     }
@@ -2105,6 +2144,7 @@ export function MeetingRoom({
         finishLabel={finishLabel}
         recording={recording}
         recordingPending={recordingPending}
+        recordingStopping={stoppingRecording}
         onToggleRecording={handleToggleRecording}
         onToggleMute={onToggleMute}
         onToggleCamera={onToggleCamera}

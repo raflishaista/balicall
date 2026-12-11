@@ -208,6 +208,17 @@ export function normalizeDbSummary(raw: any): SummaryRecord {
   };
 }
 
+export function normalizeLivekitServerUrl(rawUrl: string | undefined | null): string {
+  const fallback = typeof window !== 'undefined' && window.location?.protocol === 'https:' && window.location.host
+    ? `wss://${window.location.host}/livekit`
+    : 'ws://127.0.0.1:7880';
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return fallback;
+  if (typeof window !== 'undefined' && window.location?.protocol === 'https:' && window.location.host && rawUrl.startsWith('ws://')) {
+    return `wss://${window.location.host}/livekit`;
+  }
+  return rawUrl;
+}
+
 export function readCallSession(): ActiveCallSession | null {
   const data = read(CALL_SESSION_KEY, true);
   if (!object(data)) return null;
@@ -217,7 +228,7 @@ export function readCallSession(): ActiveCallSession | null {
     roomCode: typeof data.roomCode === 'string' ? data.roomCode : undefined,
     roomName: data.roomName,
     token: data.token,
-    serverUrl: typeof data.serverUrl === 'string' ? data.serverUrl : 'ws://127.0.0.1:7880',
+    serverUrl: normalizeLivekitServerUrl(typeof data.serverUrl === 'string' ? data.serverUrl : null),
     joinedAt: typeof data.joinedAt === 'number' ? data.joinedAt : Date.now(),
   };
 }

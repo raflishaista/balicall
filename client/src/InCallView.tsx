@@ -487,13 +487,19 @@ function RoomContent({
         sttProvider={sttProvider}
         sttConfigured={sttConfigured}
         setSttProvider={provider =>
-          void changeSpeechSettings(() => setSttProvider(provider))
+          void changeSpeechSettings(() => {
+            setSttProvider(provider);
+            if (provider === 'server') {
+              if (sttModel === SEA_LIVE_MODEL) setSpeechLanguage('id-ID');
+              if (sttModel === MING_LIVE_MODEL) setSpeechLanguage('en-US');
+            }
+          })
         }
         speechLanguage={speechLanguage}
         setSpeechLanguage={language =>
-          sttModel === MING_LIVE_MODEL && language !== 'en-US'
+          sttProvider === 'server' && sttModel === MING_LIVE_MODEL && language !== 'en-US'
             ? setModelError('Ming Live hanya mendukung bahasa Inggris. Pilih model lain untuk Bahasa Indonesia.')
-            : sttModel === SEA_LIVE_MODEL && language !== 'id-ID'
+            : sttProvider === 'server' && sttModel === SEA_LIVE_MODEL && language !== 'id-ID'
               ? setModelError('SEA Live hanya mendukung Bahasa Indonesia.')
               : void changeSpeechSettings(() => setSpeechLanguage(language))
         }

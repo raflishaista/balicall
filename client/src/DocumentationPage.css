@@ -1,4 +1,4 @@
-.documentation-page { max-width: 1160px; margin: 0 auto; padding: 34px 36px 54px; color: #203c5b; }
+.documentation-page { width: 100%; max-width: none; flex: 1; margin: 0 auto; padding: 24px clamp(20px,2.5vw,36px) 42px; color: #203c5b; }
 .documentation-heading { padding: 4px 0 20px; }
 .documentation-logo { display: block; width: 164px; max-width: 100%; height: auto; margin-bottom: 18px; }
 .documentation-heading .page-kicker { display: inline-flex; align-items: center; gap: 7px; }

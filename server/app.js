@@ -21,9 +21,10 @@ import { createNotifications } from './notifications.js';
 import { effectiveLlm, ServiceError, summarize, transcribeAudio, batchDiarizeAudio, normalizeTranscriptText } from './providers.js';
 import { attachRecordingUploads } from './recordingUploads.js';
 import { createPostMeetingBatch, publicBatch } from './postMeetingBatch.js';
-import { availableSttModels, QWEN_STT_MODEL } from './config.js';
+import { availableSttModels, QWEN_STT_MODEL, resolveClientLivekitUrl } from './config.js';
 import { qwenDiarizationReady, qwenGgufReady } from './qwenCapabilities.js';
 import { createItProjectClient } from './itproject/client.js';
+import { createStorage } from './storage/index.js';
 import { createMcpReview } from './mcpReview.js';
 import { QWEN_LIVE_MODEL, qwenLiveCapabilities, validateLiveFinal, speakerAliasKey, applySpeakerAliases } from './qwenLiveConfig.js';
 import { QWEN_GGUF_LIVE_MODEL, qwenGgufLiveCapabilities, ggufSessionDiarized } from './qwenGgufLiveConfig.js';
@@ -81,9 +82,11 @@ const pdfText = value => {
   return String(value);
 };
 
-export function createApp(config, { fetchImpl = fetch, livekitProbe, authStore, workspaceStore, sendPush, mcpClient } = {}) {
+export function createApp(config, { fetchImpl = fetch, livekitProbe, authStore, workspaceStore, sendPush, mcpClient, storage: injectedStorage } = {}) {
   const app = express();
+  app.set('trust proxy', 'loopback');
   const store = new MeetingStore(config.dataFile);
+  const storage = injectedStorage || createStorage(config);
   const workspace=workspaceStore||new WorkspaceStore();
   const verifier = new TokenVerifier(config.livekitKey, config.livekitSecret);
   const webhookReceiver = new WebhookReceiver(config.livekitKey, config.livekitSecret);
@@ -93,7 +96,7 @@ export function createApp(config, { fetchImpl = fetch, livekitProbe, authStore, 
   const inFlightAudio = new Map();
   const inFlightSummarize = new Map();
   const meetingAudios = new Map();
-  const postMeetingBatch = createPostMeetingBatch({ config, store, egress: egressClient, fetchImpl,
+  const postMeetingBatch = createPostMeetingBatch({ config, store, egress: egressClient, storage, fetchImpl,
     summarize: meeting => summarize(meeting, config, fetchImpl),
     persist: async (meeting, result) => {
       if (config.databaseUrl) {
@@ -796,9 +799,13 @@ async function syncActionItemsToItProject(
     res.setHeader('X-Request-ID',req.requestId);
     next();
   });
-  app.use(cors({ credentials: true, exposedHeaders:['X-Request-ID'], origin(origin, callback) {
-    callback(null, isOriginAllowed(origin, config));
-  } }));
+  app.use(cors((req, callback) => {
+    callback(null, {
+      credentials: true,
+      exposedHeaders: ['X-Request-ID'],
+      origin: isOriginAllowed(req.get('Origin'), config, req),
+    });
+  }));
 
   // Preserve rawBody buffer for LiveKit cryptographic webhook signature verification
   app.use('/api/profile',express.json({limit:'2mb'}));
@@ -812,7 +819,9 @@ async function syncActionItemsToItProject(
 
   attachAuth(app, config, authStore, createGuestAccess(store, { getSchedules: getUpcomingSchedules }));
   attachWorkspaceApi(app,config,workspace);
-  const { recordingCapabilities, retryUpload, deleteRecording } = attachRecordingUploads(app, config, { fetchImpl });
+  const { recordingCapabilities, retryUpload, deleteRecording } = attachRecordingUploads(app, config, {
+    fetchImpl, notify: config.authEnabled ? workspace.notify.bind(workspace) : undefined, storage,
+  });
   attachAdminApi(app, config, { meetingStore: store, probe, fetchImpl, recordingCapabilities, postMeetingBatch, retryUpload, deleteRecording, roomService });
   const notifications=config.authEnabled?createNotifications({workspace,meetings:()=>store.meetings,schedules:getUpcomingSchedules,config,sendPush}):null;
 
@@ -1010,7 +1019,7 @@ async function syncActionItemsToItProject(
     });
   });
 
-  app.get('/oauth/callback', asyncRoute(async (req, res) => {
+  app.get(['/api/itproject/oauth/callback', '/oauth/callback'], asyncRoute(async (req, res) => {
     const state = typeof req.query.state === 'string' ? req.query.state : '';
     const code = typeof req.query.code === 'string' ? req.query.code : '';
     const pending = itprojectOAuthPending.get(state);
@@ -1065,7 +1074,7 @@ async function syncActionItemsToItProject(
   }));
 
   // 1. Health check & provider/database info
-  app.get('/api/health', asyncRoute(async (_req, res) => {
+  app.get('/api/health', asyncRoute(async (req, res) => {
     let livekitStatus = 'unavailable';
     try { await probe(); livekitStatus = 'reachable'; } catch { /* API health is independent of SFU. */ }
     const llmEffectiveProvider = effectiveLlm(config);
@@ -1073,7 +1082,7 @@ async function syncActionItemsToItProject(
     const seaLivePilotReady = config.seaLivePilotEnabled && seaLive.ready;
     res.json({
       status: 'ok',
-      livekitUrl: config.livekitUrl,
+      livekitUrl: resolveClientLivekitUrl(config, req),
       livekitStatus,
       llmProvider: config.llmProvider,
       llmModel: config.llmModel,
@@ -1104,6 +1113,7 @@ async function syncActionItemsToItProject(
         connected: isDbConnected(),
         configured: Boolean(config.databaseUrl),
       },
+      storage: await storage.healthCheck(),
       outboundWebhookConfigured: Boolean(config.outboundWebhookUrl),
       totalWebhookEvents: webhookLogs.length,
     });
@@ -1405,7 +1415,7 @@ async function syncActionItemsToItProject(
 
     res.json({
       token: await at.toJwt(),
-      url: config.livekitUrl,
+      url: resolveClientLivekitUrl(config, req),
       roomName: meeting.roomName,
       roomCode: meeting.roomCode,
       meetingId: meeting.id,
@@ -1693,28 +1703,8 @@ async function syncActionItemsToItProject(
     next();
   }));
 
-  function getMeetingRecordingInfo(meetingId, storeMeeting = null) {
-    const cleanId = String(meetingId || '').replace(/^meeting-/, '');
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(cleanId)) return {hasRecording:false};
-    const names = [...new Set(['mp4','ogg'].flatMap(ext => [`meeting-${cleanId}.${ext}`, `${cleanId}.${ext}`]))];
-    const recordedName = storeMeeting?.recording?.filepath && basename(storeMeeting.recording.filepath);
-    if (names.includes(recordedName)) names.unshift(recordedName);
-    const roots = [...new Set([config.livekitRecordingsDir, config.qwenBatchRecordingsDir].filter(Boolean))];
-    for (const root of roots) {
-      let base;
-      try { base = realpathSync(root); } catch { continue; }
-      for (const name of names) {
-        try {
-          const filePath = realpathSync(join(base,name));
-          const rel = relative(base,filePath);
-          if (!rel || rel.startsWith('..') || isAbsolute(rel)) continue;
-          const stats = statSync(filePath);
-          if (stats.isFile() && stats.size > 0) return {hasRecording:true,filePath,
-            fileName:basename(filePath),fileSize:stats.size};
-        } catch { /* Missing files are normal while Egress finishes writing. */ }
-      }
-    }
-    return {hasRecording:false};
+  async function getMeetingRecordingInfo(meetingId, storeMeeting = null) {
+    return storage.egress.getRecordingInfo(meetingId, storeMeeting);
   }
 
   function writable(req, res) {
@@ -2687,16 +2677,11 @@ async function syncActionItemsToItProject(
     }
 
     const audioOnly = batchRequested;
-    const filepath = `/out/${meeting.livekitRoom}.${audioOnly ? 'ogg' : 'mp4'}`;
+    const egressTarget = await storage.egress.buildEgressOutput(meeting, { audioOnly });
 
     const result = await egressClient.startRoomCompositeEgress(
       meeting.livekitRoom,
-      {
-        file: {
-          filepath,
-          fileType: audioOnly ? 2 : 1,
-        },
-      },
+      egressTarget.output,
       // Empty layout skips the default template's screen-share focus switch.
       // Explicit grid keeps camera tiles equal and promotes screen sharing.
       audioOnly ? { audioOnly: true, ...(config.qwenBatchEgressMode === 'sdk' ? {} : { layout: 'grid' }) } : { layout: 'grid' },
@@ -2708,7 +2693,10 @@ async function syncActionItemsToItProject(
       status: 'active',
       startedAt: new Date().toISOString(),
       stoppedAt: null,
-      filepath,
+      filepath: egressTarget.filepath,
+      storageProvider: egressTarget.storageProvider,
+      bucket: egressTarget.bucket,
+      objectKey: egressTarget.objectKey,
     };
 
     store.transact(() => {
@@ -2716,6 +2704,7 @@ async function syncActionItemsToItProject(
       store.get(req.meetingId).recordingRuns = (store.get(req.meetingId).recordingRuns || 0) + 1;
       if (batchRequested) store.get(req.meetingId).postMeetingBatchRequested = { language: req.body?.language || 'id' };
     });
+    await storage.egress.recordStarted(meeting, recording);
 
     res.json({
       success: true,
@@ -2816,13 +2805,14 @@ async function syncActionItemsToItProject(
       return res.status(403).json({ error: 'Tamu tidak diizinkan mengakses rekaman rapat.' });
     }
     const storeMeeting = store.get(req.params.id);
-    const rec = getMeetingRecordingInfo(req.params.id, storeMeeting);
+    const rec = await getMeetingRecordingInfo(req.params.id, storeMeeting);
     res.json({
       success: true,
       meetingId: req.params.id,
       hasRecording: rec.hasRecording,
       recordingSize: rec.fileSize || null,
       fileName: rec.fileName || null,
+      storageProvider: rec.provider || null,
     });
   }));
 
@@ -2831,18 +2821,7 @@ async function syncActionItemsToItProject(
       return res.status(403).json({ error: 'Tamu tidak diizinkan mengunduh rekaman rapat.' });
     }
     const storeMeeting = store.get(req.params.id);
-    const rec = getMeetingRecordingInfo(req.params.id, storeMeeting);
-    if (!rec.hasRecording || !rec.filePath) {
-      return res.status(404).json({ error: 'Berkas rekaman tidak ditemukan untuk rapat ini.' });
-    }
-
-    const downloadFileName = rec.fileName || `meeting-${req.params.id}.mp4`;
-    res.download(rec.filePath, downloadFileName, (err) => {
-      if (err && !res.headersSent) {
-        console.warn('[RECORDING] Download error:', err.message);
-        res.status(500).json({ error: 'Gagal mengunduh berkas rekaman.' });
-      }
-    });
+    await storage.egress.sendDownload(req.params.id, storeMeeting, req, res);
   }));
 
   const meetingFilesDir = config.meetingFilesDir || join(dirname(config.recordingUploadDir), 'meeting-files');
@@ -3233,7 +3212,7 @@ async function syncActionItemsToItProject(
       const final = store.get(req.meetingId).attendanceFinalization;
       final.status = 'complete'; final.error = null;
     });
-    const rec = getMeetingRecordingInfo(req.meetingId, store.get(req.meetingId));
+    const rec = await getMeetingRecordingInfo(req.meetingId, store.get(req.meetingId));
     res.json({
       success: true,
       summary,
@@ -3249,20 +3228,20 @@ async function syncActionItemsToItProject(
     const limit = parseInt(req.query.limit, 10) || 20;
     const summaries = await getMeetingSummaries(limit);
 
-    const enrichedSummaries = summaries.map(s => {
-      const rec = getMeetingRecordingInfo(s.meeting_id, store.get(s.meeting_id));
+    const enrichedSummaries = await Promise.all(summaries.map(async s => {
+      const rec = await getMeetingRecordingInfo(s.meeting_id, store.get(s.meeting_id));
       return {
         ...s,
         hasRecording: rec.hasRecording,
         recordingSize: rec.fileSize || null,
       };
-    });
+    }));
 
     const inProgress = [];
     if (store && store.meetings) {
       for (const [id, meeting] of store.meetings.entries()) {
         if (inFlightSummarize.has(id)) {
-          const rec = getMeetingRecordingInfo(id, meeting);
+          const rec = await getMeetingRecordingInfo(id, meeting);
           inProgress.push({
             meetingId: id,
             roomName: meeting.roomName,
@@ -3289,7 +3268,7 @@ async function syncActionItemsToItProject(
   app.get('/api/meetings/db-details/:meetingId', asyncRoute(async (req, res) => {
     const details = await getMeetingDetails(req.params.meetingId);
     const storeMeeting = store.get(req.params.meetingId);
-    const rec = getMeetingRecordingInfo(req.params.meetingId, storeMeeting);
+    const rec = await getMeetingRecordingInfo(req.params.meetingId, storeMeeting);
 
     if (!details) {
       if (storeMeeting) {
@@ -3672,6 +3651,12 @@ async function syncActionItemsToItProject(
     webhookLogs.unshift(logItem);
     if (webhookLogs.length > 50) webhookLogs.pop();
 
+    if (event.event?.startsWith('egress_')) {
+      const egressResult = await storage.egress.handleEgressWebhook(event, store);
+      if (egressResult?.meetingId) postMeetingBatch.schedule(egressResult.meetingId);
+      return res.json({ success: true, event: event.event, ...(egressResult || {}) });
+    }
+
     const applied = store.applyLivekitEvent(event, config.attendanceGraceMs ?? 10000);
     if (applied.meetingId) postMeetingBatch.schedule(applied.meetingId);
     if (applied.meetingId && !applied.duplicate) {
@@ -3710,6 +3695,36 @@ async function syncActionItemsToItProject(
   }));
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'API endpoint not found' }));
+
+  // Proxy LiveKit HTTP validation & HEAD checks when serving over single-origin HTTPS (:3001)
+  app.all(['/livekit', '/livekit/*'], asyncRoute(async (req, res) => {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+      return res.status(405).send('Method Not Allowed');
+    }
+    const base = new URL((config.livekitInternalUrl || 'ws://127.0.0.1:7880').replace(/^ws/, 'http'));
+    const suffix = req.originalUrl.replace(/^\/livekit(?=\/|\?|$)/, '') || '/';
+    const upstreamUrl = new URL(suffix, `${base.origin}${base.pathname.replace(/\/+$/, '')}/`);
+    const headers = {};
+    for (const key of ['authorization', 'accept', 'user-agent', 'x-forwarded-for', 'x-forwarded-proto']) {
+      const val = req.get(key);
+      if (val) headers[key] = val;
+    }
+    try {
+      const upstream = await fetchImpl(upstreamUrl.href, {
+        method: req.method,
+        headers,
+        signal: AbortSignal.timeout(5000),
+      });
+      res.status(upstream.status);
+      const ct = upstream.headers.get('content-type');
+      if (ct) res.setHeader('Content-Type', ct);
+      if (req.method === 'HEAD') return res.end();
+      const body = Buffer.from(await upstream.arrayBuffer());
+      return res.send(body);
+    } catch {
+      return res.status(502).send('LiveKit SFU unavailable');
+    }
+  }));
 
   if (existsSync(join(config.clientDist, 'index.html'))) {
     app.use(express.static(config.clientDist));

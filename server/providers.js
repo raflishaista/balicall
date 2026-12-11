@@ -158,13 +158,13 @@ export function parseSummary(text, input) {
     !Array.isArray(result.actionItems) ||
     !result.actionItems.every(item =>
       item &&
-      ['task', 'assignee', 'deadline', 'project', 'parent'].every(
-        key => typeof item[key] === 'string'
-      ) &&
+      ['task', 'assignee', 'deadline'].every(key => typeof item[key] === 'string') &&
       ['High', 'Medium', 'Low'].includes(item.priority) &&
       (item.status === undefined ||
         ['To Do', 'Blocked', 'In Progress', 'Finished', 'In Review', 'Completed']
           .includes(item.status)) &&
+      (item.project === undefined || typeof item.project === 'string') &&
+      (item.parent === undefined || typeof item.parent === 'string') &&
       (item.type === undefined || typeof item.type === 'string') &&
       (item.startDate === undefined || typeof item.startDate === 'string')
     ) ||
@@ -188,7 +188,12 @@ export function parseSummary(text, input) {
     executiveSummary: result.executiveSummary,
     keyDiscussionPoints: result.keyDiscussionPoints,
     decisions: result.decisions,
-    actionItems: result.actionItems,
+    actionItems: result.actionItems.map(item => ({
+      ...item,
+      project: item.project ?? '',
+      parent: item.parent ?? '',
+      status: item.status ?? 'To Do',
+    })),
     taskUpdates: Array.isArray(result.taskUpdates) ? result.taskUpdates : [],
     taskEdits: Array.isArray(result.taskEdits) ? result.taskEdits : [],
     projectCreations: Array.isArray(result.projectCreations)

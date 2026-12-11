@@ -1,0 +1,16 @@
+services:
+  minio:
+    image: minio/minio:latest
+    container_name: balicall-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER wajib diisi}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD wajib diisi}
+    ports:
+      # Port 9000 (S3 API): buka HANYA untuk VM BaliCall dan VM Egress
+      - "9000:9000"
+      # Port 9001 (Web Console): buka HANYA untuk admin / VPN internal
+      - "9001:9001"
+    volumes:
+      - ./data:/data

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { promisify } from 'node:util';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { hashToken, publicUser, PgAuthStore } from './authStore.js';
+import { isHttpsRequest } from './config.js';
 
 const derive = promisify(scrypt);
 const KDF = { N: 131072, r: 8, p: 1, maxmem: 192*1024*1024 };
@@ -50,9 +51,9 @@ export function isOriginAllowed(origin, config, req) {
   const cleanOrigin = origin.replace(/\/+$/, '');
   if (config?.corsOrigins?.includes(cleanOrigin) || config?.corsOrigins?.includes(origin)) return true;
   if (req) {
-    const host = req.get('x-forwarded-host') || req.get('host');
-    const proto = req.get('x-forwarded-proto') || req.protocol;
-    if (host && (cleanOrigin === `${proto}://${host}` || origin === `${proto}://${host}`)) return true;
+    const host = (req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+    const proto = (req.get('x-forwarded-proto') || req.protocol || '').split(',')[0].trim();
+    if (host && proto && (cleanOrigin === `${proto}://${host}` || origin === `${proto}://${host}`)) return true;
   }
   try {
     const url = new URL(origin);
@@ -67,27 +68,19 @@ export function isOriginAllowed(origin, config, req) {
 export function attachAuth(app,config,injectedStore,guestAccess) {
   const store=injectedStore||new PgAuthStore();
   const enabled=config.authEnabled;
-  const cookieOptions={httpOnly:true,sameSite:'lax',secure:config.authCookieSecure,path:'/',maxAge:8*3600000};
-  const clearOptions={httpOnly:true,sameSite:'lax',secure:config.authCookieSecure,path:'/'};
+  const cookieOptions = req => ({ httpOnly: true, sameSite: 'lax', secure: config.authCookieSecure || isHttpsRequest(req), path: '/', maxAge: 8 * 3600000 });
+  const clearOptions = req => ({ httpOnly: true, sameSite: 'lax', secure: config.authCookieSecure || isHttpsRequest(req), path: '/' });
   const guestCookie='balicall_guest';
-  const guestLimits=new Map();
   const originAllowed = req => isOriginAllowed(req.get('Origin'), config, req);
   const router=Router();
   router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
   router.get('/session',wrap(async(req,res)=>{
     if(!enabled) return res.json({enabled:false,user:null});
     const token=cookieToken(req),user=token?await store.session(hashToken(token)):null;
-    if(token&&!user) res.clearCookie(COOKIE,clearOptions);
+    if(token&&!user) res.clearCookie(COOKIE,clearOptions(req));
     const guestToken=cookieToken(req,guestCookie), guest=!user?guestAccess?.session(guestToken):null;
     res.json({enabled:true,user:user||guest||null,csrfToken:user?csrfFor(token):guest?csrfFor(guestToken):null});
   }));
-  async function limit(req,res,kind,email) {
-    const ip=req.socket.remoteAddress||'unknown';
-    const ipOK=await store.consumeLimit(kind+':ip:'+ip,30,15);
-    const accountOK=email?await store.consumeLimit(kind+':account:'+email,10,15):true;
-    if(ipOK&&accountOK)return true;
-    res.set('Retry-After','900').status(429).json({error:'Terlalu banyak percobaan. Tunggu 15 menit lalu coba lagi.'});return false;
-  }
   router.use((req,res,next)=>{
     if(!enabled)return res.status(503).json({error:'Login belum dikonfigurasi.'});
     if(!originAllowed(req))return res.status(403).json({error:'Asal permintaan tidak diizinkan.'});
@@ -95,7 +88,6 @@ export function attachAuth(app,config,injectedStore,guestAccess) {
   });
   router.post('/login',wrap(async(req,res)=>{
     const email=emailOf(req.body),password=req.body?.password;
-    if(!await limit(req,res,'login',email))return;
     if(!email.includes('@')||typeof password!=='string'||!password.length||password.length>1024)return res.status(400).json({error:'Isi email dan kata sandi dengan benar.'});
     const account=await store.account(email);
     const verified=await verifyPassword(password,account?.password_hash);
@@ -125,39 +117,30 @@ export function attachAuth(app,config,injectedStore,guestAccess) {
       return res.status(401).json({error:invalidLogin});
     }
     const guestToken=cookieToken(req,guestCookie);
-    if(guestToken){guestAccess?.revoke(guestToken);res.clearCookie(guestCookie,clearOptions);}
-    res.cookie(COOKIE,token,cookieOptions).json({enabled:true,user:publicUser(account),csrfToken:csrfFor(token)});
+    if(guestToken){guestAccess?.revoke(guestToken);res.clearCookie(guestCookie,clearOptions(req));}
+    res.cookie(COOKIE,token,cookieOptions(req)).json({enabled:true,user:publicUser(account),csrfToken:csrfFor(token)});
   }));
   router.post('/guest',wrap(async(req,res)=>{
     if(!guestAccess)return res.status(503).json({error:'Akses tamu belum tersedia.'});
-    // Bounded per-process admission limit; random invitation codes are never enumerable.
-    const now=Date.now();
-    for(const [key,value] of guestLimits)if(value.until<=now)guestLimits.delete(key);
-    const ip=req.socket.remoteAddress||'unknown';
-    const bucket=guestLimits.get(ip)||{count:0,until:now+15*60000};
-    if((guestLimits.size>=1000&&!guestLimits.has(ip))||++bucket.count>30)return res.set('Retry-After','900').status(429).json({error:'Terlalu banyak percobaan. Coba lagi nanti.'});
-    guestLimits.set(ip,bucket);
     const employeeToken=cookieToken(req);
     if(employeeToken&&await store.session(hashToken(employeeToken)))return res.status(409).json({error:'Keluar dari akun karyawan sebelum masuk sebagai tamu.'});
     const joined=await guestAccess.join(req.body);
     const previous=cookieToken(req,guestCookie);if(previous)guestAccess.revoke(previous);
-    res.clearCookie(COOKIE,clearOptions);
-    res.cookie(guestCookie,joined.token,cookieOptions).json({enabled:true,user:joined.user,csrfToken:csrfFor(joined.token)});
+    res.clearCookie(COOKIE,clearOptions(req));
+    res.cookie(guestCookie,joined.token,cookieOptions(req)).json({enabled:true,user:joined.user,csrfToken:csrfFor(joined.token)});
   }));
   router.post('/activate',wrap(async(req,res)=>{
     const email=emailOf(req.body),code=req.body?.activationCode,password=req.body?.password;
-    if(!await limit(req,res,'activate',email))return;
     validatePassword(password);
     if(typeof code!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(code)||!await store.validInvite(email,hashToken(code)))return res.status(400).json({error:invalidActivation});
     const encoded=await hashPassword(password);
     if(!await store.activate(email,hashToken(code),encoded))return res.status(400).json({error:invalidActivation});
-    res.clearCookie(COOKIE,clearOptions).json({success:true,message:'Kata sandi tersimpan. Silakan masuk.'});
+    res.clearCookie(COOKIE,clearOptions(req)).json({success:true,message:'Kata sandi tersimpan. Silakan masuk.'});
   }));
   router.post('/request-activation',wrap(async(req,res)=>{
     const email=emailOf(req.body);
     const name=typeof req.body?.name==='string'?req.body.name.trim():'';
     const password=req.body?.password;
-    if(!await limit(req,res,'request-activation',email))return;
     if(!name||name.length>128)return res.status(400).json({error:'Nama lengkap diperlukan (maksimal 128 karakter).'});
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.status(400).json({error:'Masukkan alamat email yang valid.'});
     validatePassword(password);
@@ -172,8 +155,8 @@ export function attachAuth(app,config,injectedStore,guestAccess) {
     if(token&&!csrfValid(req,token))return res.status(403).json({error:'Permintaan tidak valid. Muat ulang halaman.'});
     if(token)await store.revoke(hashToken(token));
     if(guestToken)guestAccess?.revoke(guestToken);
-    res.clearCookie(guestCookie,clearOptions);
-    res.clearCookie(COOKIE,clearOptions).json({success:true});
+    res.clearCookie(guestCookie,clearOptions(req));
+    res.clearCookie(COOKIE,clearOptions(req)).json({success:true});
   }));
   app.use('/api/auth',router);
   app.use('/api',wrap(async(req,res,next)=>{

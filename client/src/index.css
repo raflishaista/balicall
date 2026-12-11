@@ -18,11 +18,26 @@
   --call-surface: #123247;
   --success: #18835c;
   --danger: #bb3f3f;
+  --ui-user-scale: 0.8;
+  --ui-scale: var(--ui-user-scale, 0.8);
+  --ui-vh: calc(100vh / var(--ui-scale, 0.8));
+  --ui-dvh: calc(100dvh / var(--ui-scale, 0.8));
+  --ui-vw: calc(100vw / var(--ui-scale, 0.8));
+}
+
+@media (max-width: 720px) {
+  :root {
+    --ui-scale: 1;
+    --ui-vh: 100vh;
+    --ui-dvh: 100dvh;
+    --ui-vw: 100vw;
+  }
 }
 
 * { box-sizing: border-box; }
+html { zoom: var(--ui-scale, 0.8); }
 html, body, #root { min-height: 100%; margin: 0; }
-body { min-width: 320px; min-height: 100vh; background: var(--canvas); color: var(--ink); }
+body { min-width: 320px; min-height: var(--ui-vh, 100vh); min-height: var(--ui-dvh, 100dvh); background: var(--canvas); color: var(--ink); }
 button, input, select { font: inherit; }
 button { color: inherit; }
 :is(button, a, input, select, summary, [tabindex]):focus-visible {

@@ -2,6 +2,13 @@ import { Component, StrictMode, type ErrorInfo, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { AuthGate } from './AuthGate.tsx'
+import { applyUiScale, DEFAULT_PREFERENCES, readPreferences } from './preferences.ts'
+
+try {
+  applyUiScale(readPreferences(window.localStorage).preferences.uiScale);
+} catch {
+  applyUiScale(DEFAULT_PREFERENCES.uiScale);
+}
 
 interface ErrorBoundaryProps {
   children: ReactNode;

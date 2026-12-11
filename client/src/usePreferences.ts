@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { DEFAULT_PREFERENCES, readPreferences, writePreferences } from './preferences';
+import { useEffect, useState } from 'react';
+import { applyUiScale, DEFAULT_PREFERENCES, readPreferences, writePreferences } from './preferences';
 import type { MeetingPreferences } from './preferences';
 
 export function usePreferences() {
@@ -9,9 +9,13 @@ export function usePreferences() {
   });
   const [preferences, setPreferences] = useState(initial.preferences);
   const [notice, setNotice] = useState(initial.notice);
+  useEffect(() => {
+    applyUiScale(preferences.uiScale);
+  }, [preferences.uiScale]);
   const save = (next: MeetingPreferences) => {
     try {
       const saved = writePreferences(window.localStorage, next);
+      applyUiScale(saved.uiScale);
       setPreferences(saved); setNotice(null);
       return true;
     } catch { setNotice('Gagal menyimpan preferensi. Izinkan penyimpanan browser, lalu coba lagi.'); return false; }

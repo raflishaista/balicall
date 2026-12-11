@@ -1,4 +1,4 @@
-.in-call-layout .workspace-body { height: 100dvh; min-height: 0; overflow: hidden; }
+.in-call-layout .workspace-body { height: var(--ui-dvh, 100dvh); min-height: 0; overflow: hidden; }
 .in-call-layout .app-header { flex-shrink: 0; }
 .in-call-layout .app-main { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .meeting-layout.call-room { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0; flex: 1; height: 100%; min-height: 0; overflow: hidden; }
@@ -83,7 +83,7 @@
 .presentation-clock { color: #b2c9dc; font-size: 11px; margin-left: auto; padding: 0 10px; white-space: nowrap; }
 .presentation-focused .meeting-view-toggle,.presentation-focused .call-bottom-note { display: none; }
 .in-call-layout:has(.presentation-focused) .app-header { display: none; }
-.meeting-layout:fullscreen { width: 100vw; height: 100dvh; background: #0b2233; }
+.meeting-layout:fullscreen { width: var(--ui-vw, 100vw); height: var(--ui-dvh, 100dvh); background: #0b2233; }
 .meeting-layout .call-error { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
 .meeting-layout .call-error > span { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
 .meeting-layout .call-error button { border: 1px solid #718da7; border-radius: 5px; background: transparent; color: inherit; padding: 6px 10px; min-height: 36px; cursor: pointer; }
@@ -97,7 +97,7 @@
   .meeting-layout.call-room { height: 100%; flex: 1; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
   .meeting-layout .call-stage { min-height: 0; overflow: auto; }
   .meeting-layout .call-control-bar { grid-row: 2; grid-column: 1; position: relative; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
-  .meeting-layout dialog.meeting-panel-drawer { display: none; position: fixed; inset: 0 0 0 auto; width: min(440px, 94vw); height: 100dvh; max-height: 100dvh; max-width: 94vw; margin: 0; border-radius: 12px 0 0 12px; z-index: 10; }
+  .meeting-layout dialog.meeting-panel-drawer { display: none; position: fixed; inset: 0 0 0 auto; width: min(440px, calc(var(--ui-vw, 100vw) * 0.94)); height: var(--ui-dvh, 100dvh); max-height: var(--ui-dvh, 100dvh); max-width: calc(var(--ui-vw, 100vw) * 0.94); margin: 0; border-radius: 12px 0 0 12px; z-index: 10; }
   .meeting-layout dialog.meeting-panel-drawer[open] { display: flex; }
   .meeting-panel-drawer::backdrop { background: #02101cb3; }
   .meeting-layout .call-side-panel { grid-column: auto; grid-row: auto; }

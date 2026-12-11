@@ -37,8 +37,8 @@
   z-index: 30;
   top: calc(100% + 10px);
   left: 0;
-  width: min(29rem, 100vw - 2rem);
-  max-height: min(75dvh, 30rem);
+  width: min(29rem, calc(var(--ui-vw, 100vw) - 2rem));
+  max-height: min(calc(var(--ui-dvh, 100dvh) * 0.75), 30rem);
   overflow: auto;
   padding: 20px;
   border: 1px solid #34556f;

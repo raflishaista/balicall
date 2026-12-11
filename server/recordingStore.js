@@ -31,13 +31,14 @@ export const toApi = (row, { detail = false } = {}) => ({
   hasSummary: row.has_summary ?? Boolean(row.summary),
   hasMedia: Boolean(row.file_path),
   diarizer: row.diarizer ?? null,
-  ...(detail ? { transcript: row.transcript, summary: row.summary } : {}),
+  ...(detail ? { transcript: row.transcript, summary: row.summary, transcriptionProgress: row.transcription_progress ?? null } : {}),
 });
 
 const COLUMNS = {
   status: 'status', stage: 'stage', error: 'error', workerJobId: 'worker_job_id',
   durationSeconds: 'duration_seconds', transcript: 'transcript', summary: 'summary',
   provider: 'provider', filePath: 'file_path', completedAt: 'completed_at', llmModel: 'llm_model',
+  transcriptionProgress: 'transcription_progress',
 };
 
 export async function createUpload(u) {
@@ -76,7 +77,7 @@ export async function updateUpload(id, fields, expectedStatuses = null) {
   for (const [key, value] of Object.entries(fields)) {
     const column = COLUMNS[key]; // whitelist: only known column names reach the SQL text
     if (!column) continue;
-    values.push(['transcript', 'summary'].includes(key) && value !== null ? JSON.stringify(value) : value);
+    values.push(['transcript', 'summary', 'transcriptionProgress'].includes(key) && value !== null ? JSON.stringify(value) : value);
     sets.push(`${column} = $${values.length}`);
   }
   if (!sets.length) return null;
@@ -131,11 +132,13 @@ export async function deleteUpload(id, { ownerId = null, actorId = null, stageMe
 
 // Jobs run inside this Node process, so anything still queued/processing at startup was interrupted.
 export async function failInterrupted() {
-  await db().query(
+  const result = await db().query(
     `UPDATE balicall_recording_uploads
-        SET status = 'failed', stage = NULL, updated_at = NOW(),
+        SET status = 'failed', updated_at = NOW(),
             error = CASE WHEN transcript IS NOT NULL
                          THEN 'Server dimulai ulang sebelum ringkasan selesai. Coba ringkas ulang.'
-                         ELSE 'Server dimulai ulang saat rekaman diproses. Unggah ulang rekaman.' END
-      WHERE status IN ('queued', 'processing')`);
+                         ELSE 'Server dimulai ulang saat rekaman diproses.' END
+      WHERE status IN ('queued', 'processing') RETURNING id, owner_id, title, status, updated_at`);
+  return result.rows.map(row => ({ id: row.id, ownerId: row.owner_id, title: row.title,
+    status: row.status, updatedAt: row.updated_at }));
 }

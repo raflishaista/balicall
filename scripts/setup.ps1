@@ -8,9 +8,21 @@ try {
     }
     $nodeVersion = [version]((node --version).TrimStart('v'))
     if ($nodeVersion -lt [version]'22.18.0') { throw 'Node 22.18 or newer is required. Recommended: Node 24 LTS.' }
+    $workerHost = if ($env:BALICALL_WORKER_HOST) { $env:BALICALL_WORKER_HOST } else { '10.0.11.59' }
     if (-not (Test-Path -LiteralPath 'server/.env')) {
         Copy-Item -LiteralPath 'server/.env.example' -Destination 'server/.env'
-        Write-Host 'Created server/.env. Configure STT and LLM separately when available.'
+        Write-Host "Created server/.env (remote AI model workers configured for $workerHost)."
+    }
+    if (Test-Path -LiteralPath 'server/.env') {
+        $envContent = Get-Content -LiteralPath 'server/.env' -Raw
+        $updatedEnv = [regex]::Replace(
+            $envContent,
+            '(?m)^(\s*(?:STT_BASE_URL|LIVE_STT_HEALTH_URL|QWEN_STT_BASE_URL|QWEN_LIVE_HEALTH_URL|SEA_LIVE_HEALTH_URL|SEA_LIVE_UPSTREAM_URL|QWEN_GGUF_LIVE_HEALTH_URL|MING_LIVE_HEALTH_URL|RECORDING_STT_URL|QWEN_GGUF_STT_BASE_URL|QWEN_Q8_BATCH_URL|RECORDING_PYANNOTE_URL|SEA_BATCH_STT_URL|RECORDING_TURBO_ID_URL|RECORDING_QWEN_17B_URL)\s*=\s*(?:https?|wss?)://)(?:127\.0\.0\.1|localhost)(:\d+)',
+            ('${1}' + $workerHost + '${2}')
+        )
+        if ($updatedEnv -ne $envContent) {
+            Set-Content -LiteralPath 'server/.env' -Value $updatedEnv -NoNewline
+        }
     }
     $binaryPath = Join-Path $projectRoot 'bin/livekit-server.exe'
     if (-not $SkipLiveKitDownload -and -not (Test-Path -LiteralPath $binaryPath)) {

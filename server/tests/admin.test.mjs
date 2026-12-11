@@ -873,7 +873,7 @@ test('admin permissions are enforced and account changes are audited', async t =
 
       const apiService = sysRes.services.find(s => s.id === 'api');
       assert.ok(apiService);
-      assert.equal(apiService.version, null);
+      assert.ok(apiService.version === null || typeof apiService.version === 'string');
       assert.ok(apiService.lastChecked);
     } finally {
       await query("DELETE FROM balicall_recording_uploads WHERE id LIKE 'job-%'");

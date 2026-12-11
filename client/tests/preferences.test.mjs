@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_PREFERENCES, PREFERENCES_KEY, normalizePreferences, readPreferences, writePreferences, mediaChoices, resolveTranscriptionPreferences, transcriptionModelLabel } from '../src/preferences.ts';
+import { DEFAULT_PREFERENCES, PREFERENCES_KEY, normalizePreferences, readPreferences, writePreferences, mediaChoices, resolveTranscriptionPreferences, transcriptionModelLabel, uiScaleFactor, applyUiScale } from '../src/preferences.ts';
 
 test('preferences round-trip restores media and display choices without identity data', () => {
   let raw;
@@ -126,4 +126,25 @@ test('screen share resolution preference round-trips and sanitizes invalid value
   }
   assert.equal(normalizePreferences({ screenShareResolution: '8k' }).screenShareResolution, '1080p');
   assert.equal(normalizePreferences({ screenShareResolution: 1080 }).screenShareResolution, '1080p');
+});
+
+test('UI scale defaults to 80%, round-trips, sanitizes invalid inputs, and sets CSS scale variable', () => {
+  assert.equal(DEFAULT_PREFERENCES.uiScale, '80%');
+  assert.equal(uiScaleFactor('80%'), 0.8);
+  assert.equal(uiScaleFactor('90%'), 0.9);
+  assert.equal(uiScaleFactor('100%'), 1);
+
+  let raw;
+  const storage = { getItem: () => raw, setItem: (_, value) => { raw = value; } };
+  writePreferences(storage, { ...DEFAULT_PREFERENCES, uiScale: '100%' });
+  assert.equal(readPreferences(storage).preferences.uiScale, '100%');
+  assert.equal(normalizePreferences({ uiScale: '125%' }).uiScale, '80%');
+  assert.equal(normalizePreferences({ uiScale: 80 }).uiScale, '80%');
+
+  const vars = new Map();
+  const factor = applyUiScale('80%', {
+    documentElement: { style: { setProperty: (k, v) => vars.set(k, v) } },
+  });
+  assert.equal(factor, 0.8);
+  assert.equal(vars.get('--ui-user-scale'), '0.8');
 });
