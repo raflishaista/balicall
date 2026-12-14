@@ -15,17 +15,22 @@ if [ ! -f "$PROJECT_ROOT/server/.env" ]; then
     exit 1
 fi
 
-if [ ! -d "$PROJECT_ROOT/server/node_modules" ]; then
-    echo "[*] Installing server dependencies..."
-    (cd "$PROJECT_ROOT/server" && npm install)
+if [ ! -d "$PROJECT_ROOT/server/node_modules" ] \
+   || [ ! -d "$PROJECT_ROOT/server/node_modules/@aws-sdk/client-s3" ] \
+   || [ "$PROJECT_ROOT/server/package.json" -nt "$PROJECT_ROOT/server/node_modules" ]; then
+    echo "[*] Installing/updating server dependencies..."
+    (cd "$PROJECT_ROOT/server" && npm install && touch node_modules)
 fi
 
-if [ ! -d "$PROJECT_ROOT/client/node_modules" ]; then
-    echo "[*] Installing client dependencies..."
-    (cd "$PROJECT_ROOT/client" && npm install)
+if [ ! -d "$PROJECT_ROOT/client/node_modules" ] \
+   || [ "$PROJECT_ROOT/client/package.json" -nt "$PROJECT_ROOT/client/node_modules" ]; then
+    echo "[*] Installing/updating client dependencies..."
+    (cd "$PROJECT_ROOT/client" && npm install && touch node_modules)
 fi
 
-if [ "${1:-}" = "--rebuild" ] || [ ! -f "$PROJECT_ROOT/client/dist/index.html" ]; then
+if [ "${1:-}" = "--rebuild" ] \
+   || [ ! -f "$PROJECT_ROOT/client/dist/index.html" ] \
+   || [ "$PROJECT_ROOT/client/vite.config.ts" -nt "$PROJECT_ROOT/client/dist/index.html" ]; then
     echo "[*] Building production frontend bundle (client/dist)..."
     (cd "$PROJECT_ROOT/client" && npm run build)
 fi
