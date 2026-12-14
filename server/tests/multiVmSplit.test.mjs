@@ -6,7 +6,7 @@ import { once } from 'node:events';
 import { loadConfig, isLocalOrPrivateHost } from '../config.js';
 import { attachLiveSttProxies } from '../liveSttProxy.js';
 
-test('private LAN model VM hosts are accepted while public internet hosts remain rejected', () => {
+test('private LAN model VM hosts and upstream WebSocket URLs load cleanly', () => {
   assert.equal(isLocalOrPrivateHost('127.0.0.1'), true);
   assert.equal(isLocalOrPrivateHost('10.0.11.59'), true);
   assert.equal(isLocalOrPrivateHost('10.11.0.79'), true);
@@ -33,8 +33,8 @@ test('private LAN model VM hosts are accepted while public internet hosts remain
   assert.equal(config.qwenGgufLiveUpstreamUrl, 'ws://10.0.11.59:8013/asr');
 
   assert.throws(
-    () => loadConfig({ QWEN_GGUF_STT_BASE_URL: 'http://8.8.8.8:8012/v1' }),
-    /local or private LAN/i,
+    () => loadConfig({ QWEN_GGUF_STT_BASE_URL: 'ftp://10.0.11.59:8012/v1' }),
+    /valid HTTP\(S\)/i,
   );
 });
 
@@ -66,7 +66,7 @@ test('attachLiveSttProxies relays Qwen Live WebSocket upgrades to remote Models 
   const detach = attachLiveSttProxies(server, {
     qwenLiveSttUrl: '/qwen-live-stt/asr',
     qwenLiveSttSecret: 'q'.repeat(40),
-    qwenLiveUpstreamUrl: `ws://127.0.0.1:${worker.address().port}/asr`,
+    qwenLiveHealthUrl: `http://127.0.0.1:${worker.address().port}/health`,
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

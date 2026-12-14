@@ -27,6 +27,7 @@ services:
           address: ${REDIS_ADDRESS:-10.11.0.78:6379}
     volumes:
       - ${EGRESS_RECORDINGS_DIR:-./recordings}:/out
+    shm_size: "2gb"
     cap_add:
       - SYS_ADMIN
 

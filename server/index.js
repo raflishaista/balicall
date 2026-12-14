@@ -5,7 +5,6 @@ import { loadConfig } from './config.js';
 import { initDb } from './db.js';
 import { initAuthDb } from './authStore.js';
 import { attachSeaLiveProxy } from './seaLiveProxy.js';
-import { attachLiveSttProxies } from './liveSttProxy.js';
 
 dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
 const config = loadConfig();
@@ -34,5 +33,4 @@ const server = app.listen(config.port, () => {
 });
 
 const detachSeaLiveProxy = attachSeaLiveProxy(server, config);
-const detachLiveSttProxies = attachLiveSttProxies(server, config);
-server.on('close', () => { detachSeaLiveProxy(); detachLiveSttProxies(); close(); });
+server.on('close', () => { detachSeaLiveProxy(); close(); });
