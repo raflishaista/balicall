@@ -28,6 +28,7 @@ const onlyArg = process.argv.find((a) => a.startsWith('--only='))?.split('=')[1]
 const onlySet = onlyArg ? new Set(onlyArg.split(',').map((s) => s.trim().toLowerCase())) : null;
 const shouldRun = (k) => !onlySet || onlySet.has(k);
 const B2_ROOMS = Number(process.argv.find((a) => a.startsWith('--rooms='))?.split('=')[1] || 5);
+const SOAK_MINUTES = Number(process.argv.find((a) => a.startsWith('--minutes='))?.split('=')[1] || 15);
 const OUT_PATH = join(__dir, outArg || 'benchmark-results-pc-ai-gpu.json');
 
 dotenv.config({ path: join(SERVER_DIR, '.env') });
@@ -314,7 +315,7 @@ async function runPaketB1(audio) {
   const monMix = startGpuMonitor(250);
   const tMix = performance.now();
   const [rW, rQ06, rQ17] = await Promise.all([
-    sendTranscribe({ url: 'http://127.0.0.1:8001/v1/audio/transcriptions', key: process.env.STT_API_KEY || '', model: 'small', audioBuf: audio.buffer }),
+    sendTranscribe({ url: 'http://127.0.0.1:8001/v1/audio/transcriptions', key: process.env.STT_API_KEY || '', model: 'small', audioBuf: audio.buffer, extra: { diarize: 'true', diarizer: 'nemotron' } }),
     sendTranscribe({ url: 'http://10.0.11.59:8006/v1/audio/transcriptions', key: process.env.QWEN_STT_API_KEY || '', model: 'qwen3-asr-0.6b', audioBuf: audio.buffer }),
     sendTranscribe({ url: 'http://127.0.0.1:8022/v1/audio/transcriptions', key: qwen17Key, model: 'qwen3-asr-1.7b', audioBuf: audio.buffer }),
   ]);
@@ -676,6 +677,386 @@ async function runPaketC2(workerAudit) {
 // ============================================================================
 // MAIN
 // ============================================================================
+// ============================================================================
+// STEP 6: LAYER 2 — FULL ALL-FEATURES REALISTIC PEAK (ALL SUBSYSTEMS AT ONCE)
+// ============================================================================
+async function runLayer2AllFeatures(audio) {
+  const rooms = B2_ROOMS;
+  const qwen17Key = await loadQwen17Key();
+  console.log(`\n=== 6. LAYER 2: FULL ALL-FEATURES PEAK (${rooms} Rooms/${rooms * 5}p + ${rooms} Egress Rec + 3 GPU AI + 20 HTTPS Playback + 50 HTTPS API) ===`);
+
+  const s3 = new S3Client({
+    endpoint: process.env.MINIO_ENDPOINT || 'http://127.0.0.1:9000',
+    region: process.env.MINIO_REGION || 'us-east-1',
+    forcePathStyle: true,
+    credentials: { accessKeyId: process.env.MINIO_ACCESS_KEY, secretAccessKey: process.env.MINIO_SECRET_KEY },
+  });
+  const bucket = process.env.MINIO_BUCKET || 'recordings';
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+
+  // Seed 32 MiB MP4 in MinIO for concurrent HTTPS playback during recording + AI peak
+  const pbRes = await apiJson(API_DIRECT, '/api/token', {
+    method: 'POST',
+    body: { roomName: `bench-l2-pb-${Date.now().toString(36)}`, employeeId: 'BT-L2PB', employeeName: 'Layer2 Playback', department: 'Benchmark' },
+  });
+  const pbMeetingId = pbRes.data.meetingId;
+  const pbKey = `egress/${pbMeetingId}/bench-l2-32mb.mp4`;
+  const sizeBytes = 32 * 1024 * 1024;
+  const payload = Buffer.alloc(sizeBytes, 0x42);
+  Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32]).copy(payload, 0);
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: pbKey, Body: payload, ContentType: 'video/mp4' }));
+  await pool.query(`INSERT INTO balicall_meetings (id, room_name, status) VALUES ($1, $2, 'active') ON CONFLICT (id) DO NOTHING`, [pbMeetingId, pbRes.data.roomName]);
+  await pool.query(
+    `INSERT INTO balicall_meeting_recordings (egress_id, meeting_id, room_name, livekit_room, storage_provider, bucket, object_key, file_size, status, ended_at)
+     VALUES ($1, $2, $3, $4, 'minio', $5, $6, $7, 'completed', NOW())`,
+    [`EG_L2PB_${Date.now().toString(36)}`, pbMeetingId, pbRes.data.roomName, pbRes.data.livekitRoom, bucket, pbKey, sizeBytes]
+  );
+
+  const sinceIso = new Date().toISOString();
+  const meetings = [];
+  const lkProcs = [];
+  const egressIds = [];
+
+  for (let i = 1; i <= rooms; i++) {
+    const mRes = await apiJson(API_DIRECT, '/api/token', {
+      method: 'POST',
+      body: { roomName: `bench-l2-r${i}-${Date.now().toString(36)}`, employeeId: `BT-L2-${i}`, employeeName: `L2 Host ${i}`, department: 'Benchmark' },
+    });
+    if (!mRes.ok) throw new Error(`Create meeting ${i} failed: HTTP ${mRes.status}`);
+    const m = { meetingId: mRes.data.meetingId, livekitRoom: mRes.data.livekitRoom || `meeting-${mRes.data.meetingId}`, token: mRes.data.token };
+    meetings.push(m);
+
+    const cname = `lk-l2-r${i}-${Date.now().toString(36)}`;
+    const child = spawn('docker', [
+      'run', '--rm', '--name', cname, '--network', DOCKER_NETWORK, LK_CLI_IMAGE,
+      'load-test', '--url', LK_DOCKER_URL, '--api-key', LK_API_KEY, '--api-secret', LK_API_SECRET,
+      '--room', m.livekitRoom, '--video-publishers', '2', '--subscribers', '3',
+      '--video-resolution', 'medium', '--layout', '3x3', '--duration', '95s',
+    ]);
+    lkProcs.push({ cname, child });
+  }
+
+  console.log(`  [L2] Waiting 8s for ${rooms * 5} participants (${rooms * 2} cam + ${rooms * 3} sub) to stabilize...`);
+  await sleep(8000);
+
+  for (const m of meetings) {
+    const s = await apiJson(API_DIRECT, `/api/meetings/${m.meetingId}/recording/start`, { method: 'POST', token: m.token, body: {} });
+    const eid = s.data?.recording?.egressId || s.data?.egressId;
+    if (s.ok && eid) egressIds.push({ meeting: m, egressId: eid });
+    else console.log(`  [L2] Start recording failed for ${m.meetingId}: HTTP ${s.status}`);
+    await sleep(900);
+  }
+  console.log(`  [L2] Active Egress recordings started: ${egressIds.length}/${rooms}. Firing 2 FULL ALL-FEATURES waves...`);
+
+  const egListRes = await sh('bash', ['-lc', "docker ps --format '{{.Names}}' | grep -i egress"], 5000);
+  const egNames = egListRes.stdout ? egListRes.stdout.split('\n').filter(Boolean) : ['balicall-egress'];
+
+  const gpuMon = startGpuMonitor(300);
+  const dockerPeak = { lkCpu: 0, egCpuTotal: 0, minioCpu: 0, nodeRssMiB: 0 };
+  let diskPeak = { readMBs: 0, writeMBs: 0, peakUtilPct: 0 };
+  let sampleActive = true;
+  const sampler = (async () => {
+    while (sampleActive) {
+      const ds = await sampleDockerStats(['balicall-livekit', 'balicall-minio', ...egNames]);
+      if (ds['balicall-livekit']?.cpuPct > dockerPeak.lkCpu) dockerPeak.lkCpu = ds['balicall-livekit'].cpuPct;
+      if (ds['balicall-minio']?.cpuPct > dockerPeak.minioCpu) dockerPeak.minioCpu = ds['balicall-minio'].cpuPct;
+      const egSum = egNames.reduce((acc, n) => acc + (ds[n]?.cpuPct || 0), 0);
+      if (egSum > dockerPeak.egCpuTotal) dockerPeak.egCpuTotal = egSum;
+      const nodeProc = await sampleProcessRss('node server/index\\.js|node index\\.js');
+      if (nodeProc.rssMiB > dockerPeak.nodeRssMiB) dockerPeak.nodeRssMiB = nodeProc.rssMiB;
+      const dio = await sampleDiskIo();
+      if (dio) {
+        diskPeak.readMBs = Math.max(diskPeak.readMBs, dio.readMBs);
+        diskPeak.writeMBs = Math.max(diskPeak.writeMBs, dio.writeMBs);
+        diskPeak.peakUtilPct = Math.max(diskPeak.peakUtilPct, dio.peakUtilPct);
+      }
+      await sleep(1500);
+    }
+  })();
+
+  const waves = [];
+  for (let w = 1; w <= 2; w++) {
+    const tw = performance.now();
+    const [rW, rQ06, rQ17, pbRes20, apiRes50] = await Promise.all([
+      sendTranscribe({ url: 'http://127.0.0.1:8001/v1/audio/transcriptions', key: process.env.STT_API_KEY || '', model: 'small', audioBuf: audio.buffer }),
+      sendTranscribe({ url: 'http://10.0.11.59:8006/v1/audio/transcriptions', key: process.env.QWEN_STT_API_KEY || '', model: 'qwen3-asr-0.6b', audioBuf: audio.buffer }),
+      sendTranscribe({ url: 'http://127.0.0.1:8022/v1/audio/transcriptions', key: qwen17Key, model: 'qwen3-asr-1.7b', audioBuf: audio.buffer }),
+      runRangeTest(API_HTTPS, pbMeetingId, 20),
+      Promise.all(Array.from({ length: 50 }, async () => {
+        const s = performance.now();
+        try {
+          const r = await fetch(`${API_HTTPS}/api/health`, { signal: AbortSignal.timeout(15000) });
+          await r.text();
+          return { ok: r.ok, ms: round(performance.now() - s, 1) };
+        } catch {
+          return { ok: false, ms: round(performance.now() - s, 1) };
+        }
+      })),
+    ]);
+    const apiOk = apiRes50.filter((x) => x.ok).length;
+    const apiP95 = percentile(apiRes50.filter((x) => x.ok).map((x) => x.ms), 95);
+    const waveObj = {
+      wave: w,
+      wallMs: round(performance.now() - tw, 1),
+      ai: { whisperOk: rW.ok, whisperMs: rW.ms, qwen06Ok: rQ06.ok, qwen06Ms: rQ06.ms, qwen17Ok: rQ17.ok, qwen17Ms: rQ17.ms, oom: rW.oom || rQ06.oom || rQ17.oom },
+      httpsPlayback20: { ok: pbRes20.ok, total: 20, throughputMiBs: pbRes20.throughputMiBs, p95Ms: pbRes20.totalP95Ms },
+      httpsApi50: { ok: apiOk, total: 50, p95Ms: apiP95 },
+    };
+    waves.push(waveObj);
+    console.log(`  [L2 Wave ${w}] wall=${waveObj.wallMs}ms | AI: W=${rW.ok?'OK':'FAIL'}(${rW.ms}ms) Q0.6=${rQ06.ok?'OK':'FAIL'}(${rQ06.ms}ms) Q1.7=${rQ17.ok?'OK':'FAIL'}(${rQ17.ms}ms) | HTTPS20=${pbRes20.ok}/20 (${pbRes20.throughputMiBs} MiB/s, p95=${pbRes20.totalP95Ms}ms) | API50=${apiOk}/50 (p95=${apiP95}ms)`);
+    await sleep(2500);
+  }
+
+  sampleActive = false;
+  await sampler;
+  const gpu = await gpuMon.stop();
+
+  let stoppedOk = 0;
+  for (const item of egressIds) {
+    const st = await apiJson(API_DIRECT, `/api/meetings/${item.meeting.meetingId}/recording/stop`, { method: 'POST', token: item.meeting.token, body: {} });
+    if (st.ok) stoppedOk++;
+  }
+  await Promise.all(lkProcs.map((p) => sh('docker', ['rm', '-f', p.cname], 8000)));
+  await Promise.all(meetings.map((m) => apiJson(API_DIRECT, `/api/meetings/${m.meetingId}/leave`, { method: 'POST', token: m.token, body: { endMeeting: true } }).catch(() => {})));
+  await sleep(4000);
+
+  let totalDropped = 0;
+  for (const egName of egNames) {
+    const logs = await sh('docker', ['logs', '--since', sinceIso, egName], 10000);
+    for (const line of `${logs.stdout}\n${logs.stderr}`.split(/\r?\n/)) {
+      if (!egressIds.some((e) => line.includes(e.egressId))) continue;
+      const j = line.indexOf('{');
+      if (j === -1) continue;
+      try {
+        const o = JSON.parse(line.slice(j));
+        if (o.videoBuffersDropped) totalDropped += Number(o.videoBuffersDropped);
+      } catch {}
+    }
+  }
+
+  // Cleanup playback seed
+  await pool.query(`DELETE FROM balicall_meeting_recordings WHERE meeting_id = $1`, [pbMeetingId]).catch(() => {});
+  await pool.query(`DELETE FROM balicall_meetings WHERE id = $1`, [pbMeetingId]).catch(() => {});
+  await pool.end();
+  await s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: [{ Key: pbKey }] } })).catch(() => {});
+
+  const estCoreHostCpuPct = round(((dockerPeak.lkCpu + dockerPeak.egCpuTotal + dockerPeak.minioCpu) / (os.cpus().length * 100)) * 100, 1);
+  const res = {
+    rooms,
+    participants: rooms * 5,
+    egressContainers: egNames.length,
+    recordingsStarted: egressIds.length,
+    recordingsStoppedOk: stoppedOk,
+    totalVideoBuffersDropped: totalDropped,
+    livekitPeakCpuPct: round(dockerPeak.lkCpu, 1),
+    egressPeakCpuTotalPct: round(dockerPeak.egCpuTotal, 1),
+    minioPeakCpuPct: round(dockerPeak.minioCpu, 1),
+    nodePeakRssMiB: dockerPeak.nodeRssMiB,
+    estCoreHostCpuPct,
+    diskPeak,
+    gpu,
+    waves,
+    createdMeetingIds: meetings.map((m) => m.meetingId),
+  };
+  console.log(`  [L2 SUMMARY] Rec=${egressIds.length}/${rooms} (${egNames.length} Eg), Dropped=${totalDropped}, LK=${res.livekitPeakCpuPct}%, EG=${res.egressPeakCpuTotalPct}% (~${estCoreHostCpuPct}% PC), NodeRSS=${res.nodePeakRssMiB}MiB, DiskR/W=${diskPeak.readMBs}/${diskPeak.writeMBs}MB/s (${diskPeak.peakUtilPct}%util), GPU=${gpu?.peakUtilPct}% (VRAM=${gpu?.peakVramMiB}MiB, ${gpu?.peakTempC}C)`);
+  return res;
+}
+
+function parseMemMiB(raw) {
+  const m = String(raw || '').trim().match(/^([\d.]+)\s*([A-Za-z]+)/);
+  if (!m) return 0;
+  const v = parseFloat(m[1]);
+  const u = m[2].toLowerCase();
+  if (u.startsWith('g')) return v * 1024;
+  if (u.startsWith('k')) return v / 1024;
+  return v;
+}
+
+// ============================================================================
+// STEP 7: LAYER 3 — SOAK / ENDURANCE TEST (MEMORY LEAK & THERMAL STABILITY)
+// ============================================================================
+async function runLayer3Soak(audio) {
+  const rooms = B2_ROOMS;
+  const minutes = SOAK_MINUTES;
+  const qwen17Key = await loadQwen17Key();
+  console.log(`\n=== 7. LAYER 3: SOAK / ENDURANCE TEST (${rooms} Rooms/${rooms * 5}p + ${rooms} Rec + Periodic AI GPU & HTTPS x ${minutes} Minutes) ===`);
+
+  const s3 = new S3Client({
+    endpoint: process.env.MINIO_ENDPOINT || 'http://127.0.0.1:9000',
+    region: process.env.MINIO_REGION || 'us-east-1',
+    forcePathStyle: true,
+    credentials: { accessKeyId: process.env.MINIO_ACCESS_KEY, secretAccessKey: process.env.MINIO_SECRET_KEY },
+  });
+  const bucket = process.env.MINIO_BUCKET || 'recordings';
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+
+  const pbRes = await apiJson(API_DIRECT, '/api/token', {
+    method: 'POST',
+    body: { roomName: `bench-l3-pb-${Date.now().toString(36)}`, employeeId: 'BT-L3PB', employeeName: 'Layer3 Playback', department: 'Benchmark' },
+  });
+  const pbMeetingId = pbRes.data.meetingId;
+  const pbKey = `egress/${pbMeetingId}/bench-l3-32mb.mp4`;
+  const sizeBytes = 32 * 1024 * 1024;
+  const payload = Buffer.alloc(sizeBytes, 0x42);
+  Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32]).copy(payload, 0);
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: pbKey, Body: payload, ContentType: 'video/mp4' }));
+  await pool.query(`INSERT INTO balicall_meetings (id, room_name, status) VALUES ($1, $2, 'active') ON CONFLICT (id) DO NOTHING`, [pbMeetingId, pbRes.data.roomName]);
+  await pool.query(
+    `INSERT INTO balicall_meeting_recordings (egress_id, meeting_id, room_name, livekit_room, storage_provider, bucket, object_key, file_size, status, ended_at)
+     VALUES ($1, $2, $3, $4, 'minio', $5, $6, $7, 'completed', NOW())`,
+    [`EG_L3PB_${Date.now().toString(36)}`, pbMeetingId, pbRes.data.roomName, pbRes.data.livekitRoom, bucket, pbKey, sizeBytes]
+  );
+
+  const sinceIso = new Date().toISOString();
+  const meetings = [];
+  const lkProcs = [];
+  const egressIds = [];
+  const lkDurSec = minutes * 60 + 90;
+
+  for (let i = 1; i <= rooms; i++) {
+    const mRes = await apiJson(API_DIRECT, '/api/token', {
+      method: 'POST',
+      body: { roomName: `bench-l3-r${i}-${Date.now().toString(36)}`, employeeId: `BT-L3-${i}`, employeeName: `L3 Host ${i}`, department: 'Benchmark' },
+    });
+    if (!mRes.ok) throw new Error(`Create meeting ${i} failed: HTTP ${mRes.status}`);
+    const m = { meetingId: mRes.data.meetingId, livekitRoom: mRes.data.livekitRoom || `meeting-${mRes.data.meetingId}`, token: mRes.data.token };
+    meetings.push(m);
+
+    const cname = `lk-l3-r${i}-${Date.now().toString(36)}`;
+    const child = spawn('docker', [
+      'run', '--rm', '--name', cname, '--network', DOCKER_NETWORK, LK_CLI_IMAGE,
+      'load-test', '--url', LK_DOCKER_URL, '--api-key', LK_API_KEY, '--api-secret', LK_API_SECRET,
+      '--room', m.livekitRoom, '--video-publishers', '2', '--subscribers', '3',
+      '--video-resolution', 'medium', '--layout', '3x3', '--duration', `${lkDurSec}s`,
+    ]);
+    lkProcs.push({ cname, child });
+  }
+
+  console.log(`  [L3] Waiting 8s for ${rooms * 5} participants to stabilize...`);
+  await sleep(8000);
+
+  for (const m of meetings) {
+    const s = await apiJson(API_DIRECT, `/api/meetings/${m.meetingId}/recording/start`, { method: 'POST', token: m.token, body: {} });
+    const eid = s.data?.recording?.egressId || s.data?.egressId;
+    if (s.ok && eid) egressIds.push({ meeting: m, egressId: eid });
+    else console.log(`  [L3] Start recording failed for ${m.meetingId}: HTTP ${s.status}`);
+    await sleep(900);
+  }
+  console.log(`  [L3] Active Egress recordings started: ${egressIds.length}/${rooms}. Running ${minutes}-minute endurance loop...`);
+
+  const egListRes = await sh('bash', ['-lc', "docker ps --format '{{.Names}}' | grep -i egress"], 5000);
+  const egNames = egListRes.stdout ? egListRes.stdout.split('\n').filter(Boolean) : ['balicall-egress'];
+
+  const timeline = [];
+  let aiOkTotal = 0, aiReqTotal = 0, oomCount = 0;
+  let httpsOkTotal = 0, httpsReqTotal = 0;
+
+  for (let min = 1; min <= minutes; min++) {
+    const cycleStart = performance.now();
+    const [rW, rQ06, rQ17, pb10] = await Promise.all([
+      sendTranscribe({ url: 'http://127.0.0.1:8001/v1/audio/transcriptions', key: process.env.STT_API_KEY || '', model: 'small', audioBuf: audio.buffer }),
+      sendTranscribe({ url: 'http://10.0.11.59:8006/v1/audio/transcriptions', key: process.env.QWEN_STT_API_KEY || '', model: 'qwen3-asr-0.6b', audioBuf: audio.buffer }),
+      sendTranscribe({ url: 'http://127.0.0.1:8022/v1/audio/transcriptions', key: qwen17Key, model: 'qwen3-asr-1.7b', audioBuf: audio.buffer }),
+      runRangeTest(API_HTTPS, pbMeetingId, 10),
+    ]);
+    aiReqTotal += 3;
+    aiOkTotal += (rW.ok ? 1 : 0) + (rQ06.ok ? 1 : 0) + (rQ17.ok ? 1 : 0);
+    if (rW.oom || rQ06.oom || rQ17.oom) oomCount++;
+    httpsReqTotal += 10;
+    httpsOkTotal += pb10.ok;
+
+    const [ds, gpu, nodeProc, dio] = await Promise.all([
+      sampleDockerStats(['balicall-livekit', ...egNames]),
+      sampleGpu(),
+      sampleProcessRss('node server/index\\.js|node index\\.js'),
+      sampleDiskIo(),
+    ]);
+    const lkCpu = round(ds['balicall-livekit']?.cpuPct || 0, 1);
+    const egCpu = round(egNames.reduce((a, n) => a + (ds[n]?.cpuPct || 0), 0), 1);
+    const egMemMiB = round(egNames.reduce((a, n) => a + parseMemMiB(ds[n]?.memRaw), 0), 1);
+    const hostMemUsedPct = round(((os.totalmem() - os.freemem()) / os.totalmem()) * 100, 1);
+
+    const snap = {
+      minute: min,
+      lkCpuPct: lkCpu,
+      egCpuPct: egCpu,
+      egMemMiB,
+      nodeRssMiB: nodeProc.rssMiB,
+      hostMemUsedPct,
+      gpuUtilPct: gpu?.utilPct ?? null,
+      gpuVramMiB: gpu?.vramUsedMiB ?? null,
+      gpuTempC: gpu?.tempC ?? null,
+      gpuPowerW: gpu?.powerW ?? null,
+      diskWriteMBs: dio?.writeMBs ?? null,
+      diskUtilPct: dio?.peakUtilPct ?? null,
+      aiOk: (rW.ok ? 1 : 0) + (rQ06.ok ? 1 : 0) + (rQ17.ok ? 1 : 0),
+      aiMs: { w: rW.ms, q06: rQ06.ms, q17: rQ17.ms },
+      https10Ok: pb10.ok,
+      https10MiBs: pb10.throughputMiBs,
+    };
+    timeline.push(snap);
+    console.log(`  [L3 Min ${String(min).padStart(2, '0')}/${minutes}] LK=${lkCpu}% | EG=${egCpu}% (${egMemMiB}MiB) | Node=${snap.nodeRssMiB}MiB | HostRAM=${hostMemUsedPct}% | GPU=${snap.gpuUtilPct}% VRAM=${snap.gpuVramMiB}MiB ${snap.gpuTempC}C | DiskW=${snap.diskWriteMBs}MB/s (${snap.diskUtilPct}%) | AI=${snap.aiOk}/3 | HTTPS=${snap.https10Ok}/10 (${snap.https10MiBs}MiB/s)`);
+
+    if (min < minutes) {
+      const elapsed = performance.now() - cycleStart;
+      const waitMs = Math.max(2000, 60000 - elapsed);
+      await sleep(waitMs);
+    }
+  }
+
+  let stoppedOk = 0;
+  for (const item of egressIds) {
+    const st = await apiJson(API_DIRECT, `/api/meetings/${item.meeting.meetingId}/recording/stop`, { method: 'POST', token: item.meeting.token, body: {} });
+    if (st.ok) stoppedOk++;
+  }
+  await Promise.all(lkProcs.map((p) => sh('docker', ['rm', '-f', p.cname], 8000)));
+  await Promise.all(meetings.map((m) => apiJson(API_DIRECT, `/api/meetings/${m.meetingId}/leave`, { method: 'POST', token: m.token, body: { endMeeting: true } }).catch(() => {})));
+  await sleep(5000);
+
+  let totalDropped = 0;
+  for (const egName of egNames) {
+    const logs = await sh('docker', ['logs', '--since', sinceIso, egName], 15000);
+    for (const line of `${logs.stdout}\n${logs.stderr}`.split(/\r?\n/)) {
+      if (!egressIds.some((e) => line.includes(e.egressId))) continue;
+      const j = line.indexOf('{');
+      if (j === -1) continue;
+      try {
+        const o = JSON.parse(line.slice(j));
+        if (o.videoBuffersDropped) totalDropped += Number(o.videoBuffersDropped);
+      } catch {}
+    }
+  }
+
+  await pool.query(`DELETE FROM balicall_meeting_recordings WHERE meeting_id = $1`, [pbMeetingId]).catch(() => {});
+  await pool.query(`DELETE FROM balicall_meetings WHERE id = $1`, [pbMeetingId]).catch(() => {});
+  await pool.end();
+  await s3.send(new DeleteObjectsCommand({ Bucket: bucket, Delete: { Objects: [{ Key: pbKey }] } })).catch(() => {});
+
+  const first = timeline[0] || {};
+  const last = timeline[timeline.length - 1] || {};
+  const temps = timeline.map((t) => t.gpuTempC).filter((v) => Number.isFinite(v));
+  const summary = {
+    rooms,
+    participants: rooms * 5,
+    minutes,
+    recordingsStarted: egressIds.length,
+    recordingsStoppedOk: stoppedOk,
+    totalVideoBuffersDropped: totalDropped,
+    aiSuccess: `${aiOkTotal}/${aiReqTotal}`,
+    oomCount,
+    httpsSuccess: `${httpsOkTotal}/${httpsReqTotal}`,
+    egressMemStartToEndMiB: `${first.egMemMiB} -> ${last.egMemMiB} (delta ${round((last.egMemMiB || 0) - (first.egMemMiB || 0), 1)} MiB)`,
+    nodeRssStartToEndMiB: `${first.nodeRssMiB} -> ${last.nodeRssMiB} (delta ${round((last.nodeRssMiB || 0) - (first.nodeRssMiB || 0), 1)} MiB)`,
+    vramStartToEndMiB: `${first.gpuVramMiB} -> ${last.gpuVramMiB} (delta ${round((last.gpuVramMiB || 0) - (first.gpuVramMiB || 0), 1)} MiB)`,
+    gpuTempMinMaxC: temps.length ? `${Math.min(...temps)}C -> ${Math.max(...temps)}C` : null,
+  };
+  console.log('\n  [L3 SOAK SUMMARY]', JSON.stringify(summary, null, 2));
+  return { summary, timeline, createdMeetingIds: meetings.map((m) => m.meetingId) };
+}
+
+// ============================================================================
+// MAIN
+// ============================================================================
 async function main() {
   const report = {
     timestamp: new Date().toISOString(),
@@ -688,9 +1069,15 @@ async function main() {
     if (shouldRun('b2')) report.paketB2_combinedPeak = await runPaketB2(audio);
     if (shouldRun('c1')) report.paketC1_nginxHttps = await runPaketC1();
     if (shouldRun('c2')) report.paketC2_enterpriseAudit = await runPaketC2(report.workerAudit || {});
+    if (shouldRun('layer2')) report.layer2_allFeaturesPeak = await runLayer2AllFeatures(audio);
+    if (shouldRun('layer3')) report.layer3_soakEndurance = await runLayer3Soak(audio);
 
     const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-    const ids = report.paketB2_combinedPeak?.createdMeetingIds || [];
+    const ids = [
+      ...(report.paketB2_combinedPeak?.createdMeetingIds || []),
+      ...(report.layer2_allFeaturesPeak?.createdMeetingIds || []),
+      ...(report.layer3_soakEndurance?.createdMeetingIds || []),
+    ];
     if (ids.length) {
       await pool.query(`DELETE FROM balicall_meeting_recordings WHERE meeting_id = ANY($1)`, [ids]).catch(() => {});
       await pool.query(`DELETE FROM balicall_meetings WHERE id = ANY($1)`, [ids]).catch(() => {});

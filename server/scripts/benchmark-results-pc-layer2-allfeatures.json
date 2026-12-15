@@ -1,0 +1,113 @@
+{
+  "timestamp": "2026-12-07T05:26:47.524Z",
+  "host": {
+    "hostname": "1-4060TI-011",
+    "cpus": 32,
+    "totalRamGiB": 62.4,
+    "gpuBaseline": {
+      "utilPct": 0,
+      "vramUsedMiB": 15088,
+      "vramTotalMiB": 16380,
+      "vramFreeMiB": 1292,
+      "vramPct": 92.1,
+      "tempC": 32,
+      "powerW": 5.75
+    }
+  },
+  "layer2_allFeaturesPeak": {
+    "rooms": 15,
+    "participants": 75,
+    "egressContainers": 3,
+    "recordingsStarted": 15,
+    "recordingsStoppedOk": 15,
+    "totalVideoBuffersDropped": 0,
+    "livekitPeakCpuPct": 37.4,
+    "egressPeakCpuTotalPct": 1886.8,
+    "minioPeakCpuPct": 0,
+    "nodePeakRssMiB": 218.2,
+    "estCoreHostCpuPct": 60.1,
+    "diskPeak": {
+      "readMBs": 0,
+      "writeMBs": 32.84,
+      "peakUtilPct": 5.7
+    },
+    "gpu": {
+      "samples": 55,
+      "avgUtilPct": 39.6,
+      "peakUtilPct": 100,
+      "baseVramMiB": 15088,
+      "peakVramMiB": 15184,
+      "vramTotalMiB": 16380,
+      "minFreeVramMiB": 1196,
+      "peakTempC": 41,
+      "peakPowerW": 82.75
+    },
+    "waves": [
+      {
+        "wave": 1,
+        "wallMs": 4237.6,
+        "ai": {
+          "whisperOk": true,
+          "whisperMs": 3352.3,
+          "qwen06Ok": true,
+          "qwen06Ms": 3996.8,
+          "qwen17Ok": true,
+          "qwen17Ms": 4233.7,
+          "oom": false
+        },
+        "httpsPlayback20": {
+          "ok": 20,
+          "total": 20,
+          "throughputMiBs": 130.7,
+          "p95Ms": 1203.1
+        },
+        "httpsApi50": {
+          "ok": 50,
+          "total": 50,
+          "p95Ms": 885.2
+        }
+      },
+      {
+        "wave": 2,
+        "wallMs": 4993.5,
+        "ai": {
+          "whisperOk": true,
+          "whisperMs": 3116.9,
+          "qwen06Ok": true,
+          "qwen06Ms": 3482.9,
+          "qwen17Ok": true,
+          "qwen17Ms": 4990.7,
+          "oom": false
+        },
+        "httpsPlayback20": {
+          "ok": 20,
+          "total": 20,
+          "throughputMiBs": 118.9,
+          "p95Ms": 1330.4
+        },
+        "httpsApi50": {
+          "ok": 50,
+          "total": 50,
+          "p95Ms": 1254.1
+        }
+      }
+    ],
+    "createdMeetingIds": [
+      "822f428a-05ae-4f8a-9852-b6acfd8a939d",
+      "f4ea9e27-7f20-4c41-bdd0-e956804bfe21",
+      "1d2ad8ac-970b-4e44-bf10-7b4a618bac5a",
+      "931eaa9a-6d36-409a-8fa4-44eb3b54d15a",
+      "dbd99ae5-1845-46c3-a5d7-0bae667ce244",
+      "d26c6a81-75a2-4fff-8481-825e6b909841",
+      "d0d7ae93-7d98-49bf-afab-49538b35ab53",
+      "ac52a95a-6cde-4b55-966e-c736f3994e99",
+      "3760b52a-ae02-41f7-8696-1a672155dba8",
+      "45ff0884-d03d-4931-8d3f-6d3de3734900",
+      "2203a9e7-cc76-4a2b-b3bf-f882c4998c0b",
+      "cbcdcf80-b941-4f3a-8b55-0847b9a3c7e4",
+      "9c48b5b1-a2c3-45ec-b131-c289d95a5211",
+      "7124b91d-2c27-4e95-98ed-eaf3d0ab042f",
+      "8b69d4c0-997c-4a6b-9521-ee592c27a94d"
+    ]
+  }
+}

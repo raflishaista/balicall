@@ -700,9 +700,11 @@ async function runScenario1B(results) {
   const stepResults = [];
   let stopReason = 'completed_all_steps';
 
-  for (let pubs = 16; ; pubs += 4) {
+  for (let pubs = 50; ; pubs += 50) {
     const roomTitle = `bench-s1b-p${pubs}-${Date.now().toString(36)}`;
-    console.log(`\n[1B] Step ${pubs} video publishers + 1 Egress grid recording...`);
+    const warmupMs = Math.min(25000, Math.ceil((pubs / 25) * 1000) + 4000);
+    const durSec = Math.ceil(warmupMs / 1000) + 28;
+    console.log(`\n[1B] Step ${pubs} video publishers + 1 Egress grid recording (warmup ${Math.round(warmupMs / 1000)}s, dur ${durSec}s)...`);
 
     const meeting = await createBenchMeeting(roomTitle, pubs);
     results.createdMeetings.push(meeting.meetingId);
@@ -711,7 +713,6 @@ async function runScenario1B(results) {
     const monitor = new ResourceMonitor(2500);
     monitor.start();
 
-    // Start publishers for 38s (enough for 5s warmup + 22s recording + stop)
     const lk = spawnLkLoadTest({
       name: `s1b-p${pubs}`,
       room: meeting.livekitRoom,
@@ -720,11 +721,11 @@ async function runScenario1B(results) {
       subscribers: 1,
       videoResolution: 'medium',
       layout: '4x4',
-      duration: '36s',
-      numPerSecond: 6,
+      duration: `${durSec}s`,
+      numPerSecond: 25,
     });
 
-    await sleep(6000); // wait for tracks to publish
+    await sleep(warmupMs); // wait for all publishers to join before recording
     const startRec = await apiJson(`/api/meetings/${meeting.meetingId}/recording/start`, {
       method: 'POST',
       token: meeting.token,

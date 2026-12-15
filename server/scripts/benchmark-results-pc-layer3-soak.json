@@ -1,0 +1,378 @@
+{
+  "timestamp": "2026-12-07T06:20:07.466Z",
+  "host": {
+    "hostname": "1-4060TI-011",
+    "cpus": 32,
+    "totalRamGiB": 62.4,
+    "gpuBaseline": {
+      "utilPct": 0,
+      "vramUsedMiB": 15088,
+      "vramTotalMiB": 16380,
+      "vramFreeMiB": 1292,
+      "vramPct": 92.1,
+      "tempC": 33,
+      "powerW": 5.7
+    }
+  },
+  "layer3_soakEndurance": {
+    "summary": {
+      "rooms": 10,
+      "participants": 50,
+      "minutes": 15,
+      "recordingsStarted": 10,
+      "recordingsStoppedOk": 10,
+      "totalVideoBuffersDropped": 0,
+      "aiSuccess": "45/45",
+      "oomCount": 0,
+      "httpsSuccess": "150/150",
+      "egressMemStartToEndMiB": "6027.9 -> 6714 (delta 686.1 MiB)",
+      "nodeRssStartToEndMiB": "219.3 -> 223.2 (delta 3.9 MiB)",
+      "vramStartToEndMiB": "15088 -> 15088 (delta 0 MiB)",
+      "gpuTempMinMaxC": "40C -> 48C"
+    },
+    "timeline": [
+      {
+        "minute": 1,
+        "lkCpuPct": 25.9,
+        "egCpuPct": 1256.5,
+        "egMemMiB": 6027.9,
+        "nodeRssMiB": 219.3,
+        "hostMemUsedPct": 38.4,
+        "gpuUtilPct": 91,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 40,
+        "gpuPowerW": 82.91,
+        "diskWriteMBs": 24.72,
+        "diskUtilPct": 3.6,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 2960.7,
+          "q06": 3224.3,
+          "q17": 3766
+        },
+        "https10Ok": 10,
+        "https10MiBs": 194.6
+      },
+      {
+        "minute": 2,
+        "lkCpuPct": 29.6,
+        "egCpuPct": 1158.3,
+        "egMemMiB": 6422.8,
+        "nodeRssMiB": 221.4,
+        "hostMemUsedPct": 39.2,
+        "gpuUtilPct": 76,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 41,
+        "gpuPowerW": 74.5,
+        "diskWriteMBs": 1.29,
+        "diskUtilPct": 0.6,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 5913.3,
+          "q06": 2864,
+          "q17": 4089
+        },
+        "https10Ok": 10,
+        "https10MiBs": 166.4
+      },
+      {
+        "minute": 3,
+        "lkCpuPct": 26.3,
+        "egCpuPct": 1045.3,
+        "egMemMiB": 6529.1,
+        "nodeRssMiB": 219.4,
+        "hostMemUsedPct": 39,
+        "gpuUtilPct": 91,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 43,
+        "gpuPowerW": 85.93,
+        "diskWriteMBs": 0.97,
+        "diskUtilPct": 1,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 2588.1,
+          "q06": 3254.6,
+          "q17": 3710.9
+        },
+        "https10Ok": 10,
+        "https10MiBs": 189.6
+      },
+      {
+        "minute": 4,
+        "lkCpuPct": 27.3,
+        "egCpuPct": 1045.4,
+        "egMemMiB": 6573.1,
+        "nodeRssMiB": 219.4,
+        "hostMemUsedPct": 39.1,
+        "gpuUtilPct": 92,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 44,
+        "gpuPowerW": 83.27,
+        "diskWriteMBs": 0.73,
+        "diskUtilPct": 0.2,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 4385.1,
+          "q06": 3214.4,
+          "q17": 3991.2
+        },
+        "https10Ok": 10,
+        "https10MiBs": 175
+      },
+      {
+        "minute": 5,
+        "lkCpuPct": 26.4,
+        "egCpuPct": 1026.8,
+        "egMemMiB": 6612.4,
+        "nodeRssMiB": 230.7,
+        "hostMemUsedPct": 39.2,
+        "gpuUtilPct": 94,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 44,
+        "gpuPowerW": 84.77,
+        "diskWriteMBs": 0,
+        "diskUtilPct": 0,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 4247.7,
+          "q06": 2935.8,
+          "q17": 4031.4
+        },
+        "https10Ok": 10,
+        "https10MiBs": 195.8
+      },
+      {
+        "minute": 6,
+        "lkCpuPct": 25.8,
+        "egCpuPct": 1043.1,
+        "egMemMiB": 6627,
+        "nodeRssMiB": 219.4,
+        "hostMemUsedPct": 39.3,
+        "gpuUtilPct": 94,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 43,
+        "gpuPowerW": 86.26,
+        "diskWriteMBs": 1.08,
+        "diskUtilPct": 1.3,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 2710.9,
+          "q06": 3264.2,
+          "q17": 3667.4
+        },
+        "https10Ok": 10,
+        "https10MiBs": 213.9
+      },
+      {
+        "minute": 7,
+        "lkCpuPct": 24.5,
+        "egCpuPct": 1093.2,
+        "egMemMiB": 6639.5,
+        "nodeRssMiB": 219.4,
+        "hostMemUsedPct": 39.2,
+        "gpuUtilPct": 91,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 45,
+        "gpuPowerW": 86.23,
+        "diskWriteMBs": 0.89,
+        "diskUtilPct": 0.6,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 2492.2,
+          "q06": 2956.3,
+          "q17": 3694.2
+        },
+        "https10Ok": 10,
+        "https10MiBs": 207.5
+      },
+      {
+        "minute": 8,
+        "lkCpuPct": 25.6,
+        "egCpuPct": 1085.4,
+        "egMemMiB": 6645.6,
+        "nodeRssMiB": 222.4,
+        "hostMemUsedPct": 39.2,
+        "gpuUtilPct": 86,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 45,
+        "gpuPowerW": 86.36,
+        "diskWriteMBs": 0.92,
+        "diskUtilPct": 1,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 2368.9,
+          "q06": 3261.5,
+          "q17": 3652.1
+        },
+        "https10Ok": 10,
+        "https10MiBs": 216.8
+      },
+      {
+        "minute": 9,
+        "lkCpuPct": 27.3,
+        "egCpuPct": 1099.9,
+        "egMemMiB": 6664.9,
+        "nodeRssMiB": 222.4,
+        "hostMemUsedPct": 39.2,
+        "gpuUtilPct": 93,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 46,
+        "gpuPowerW": 86.51,
+        "diskWriteMBs": 1.6,
+        "diskUtilPct": 0.7,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 2798.3,
+          "q06": 3324.2,
+          "q17": 3678.3
+        },
+        "https10Ok": 10,
+        "https10MiBs": 181.3
+      },
+      {
+        "minute": 10,
+        "lkCpuPct": 30.6,
+        "egCpuPct": 1130.2,
+        "egMemMiB": 6671.1,
+        "nodeRssMiB": 222.4,
+        "hostMemUsedPct": 39.2,
+        "gpuUtilPct": 96,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 44,
+        "gpuPowerW": 76.64,
+        "diskWriteMBs": 0,
+        "diskUtilPct": 0,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 5781.3,
+          "q06": 3348.3,
+          "q17": 3876.9
+        },
+        "https10Ok": 10,
+        "https10MiBs": 215.7
+      },
+      {
+        "minute": 11,
+        "lkCpuPct": 26.4,
+        "egCpuPct": 1140.3,
+        "egMemMiB": 6682.8,
+        "nodeRssMiB": 219.5,
+        "hostMemUsedPct": 39.3,
+        "gpuUtilPct": 65,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 46,
+        "gpuPowerW": 79.81,
+        "diskWriteMBs": 0.74,
+        "diskUtilPct": 0.2,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 4920.8,
+          "q06": 3400.4,
+          "q17": 4201.5
+        },
+        "https10Ok": 10,
+        "https10MiBs": 208.1
+      },
+      {
+        "minute": 12,
+        "lkCpuPct": 25.8,
+        "egCpuPct": 1048.3,
+        "egMemMiB": 6690.4,
+        "nodeRssMiB": 219.5,
+        "hostMemUsedPct": 39.3,
+        "gpuUtilPct": 93,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 47,
+        "gpuPowerW": 85.19,
+        "diskWriteMBs": 5.43,
+        "diskUtilPct": 0.1,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 3050.1,
+          "q06": 3226.9,
+          "q17": 3740.7
+        },
+        "https10Ok": 10,
+        "https10MiBs": 206.9
+      },
+      {
+        "minute": 13,
+        "lkCpuPct": 28.9,
+        "egCpuPct": 1134.9,
+        "egMemMiB": 6701.6,
+        "nodeRssMiB": 220.7,
+        "hostMemUsedPct": 39.3,
+        "gpuUtilPct": 75,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 47,
+        "gpuPowerW": 83.46,
+        "diskWriteMBs": 0,
+        "diskUtilPct": 0,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 4243.4,
+          "q06": 3325.4,
+          "q17": 3924.9
+        },
+        "https10Ok": 10,
+        "https10MiBs": 157.3
+      },
+      {
+        "minute": 14,
+        "lkCpuPct": 28.9,
+        "egCpuPct": 1098.5,
+        "egMemMiB": 6700.9,
+        "nodeRssMiB": 231.1,
+        "hostMemUsedPct": 39.4,
+        "gpuUtilPct": 92,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 47,
+        "gpuPowerW": 87.07,
+        "diskWriteMBs": 0,
+        "diskUtilPct": 0,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 3445.2,
+          "q06": 3261.7,
+          "q17": 3914.3
+        },
+        "https10Ok": 10,
+        "https10MiBs": 203.5
+      },
+      {
+        "minute": 15,
+        "lkCpuPct": 26.4,
+        "egCpuPct": 1023.3,
+        "egMemMiB": 6714,
+        "nodeRssMiB": 223.2,
+        "hostMemUsedPct": 39.3,
+        "gpuUtilPct": 69,
+        "gpuVramMiB": 15088,
+        "gpuTempC": 48,
+        "gpuPowerW": 83.96,
+        "diskWriteMBs": 0.18,
+        "diskUtilPct": 0.2,
+        "aiOk": 3,
+        "aiMs": {
+          "w": 4237.9,
+          "q06": 3113.4,
+          "q17": 3991.2
+        },
+        "https10Ok": 10,
+        "https10MiBs": 195.1
+      }
+    ],
+    "createdMeetingIds": [
+      "e1204a39-2734-46aa-aa08-d07e8af7d8cf",
+      "b971d086-cb5d-4ec5-8f1c-6947420e9ca1",
+      "4354a274-fe6b-4795-9d48-4dcbdfe13c86",
+      "69e64c30-b478-411c-9cd6-dc99ba6e2f66",
+      "42af1677-cc75-40cb-86dd-b674ccff81ba",
+      "fa7c6282-e4df-490b-968e-c953d4c0265a",
+      "f8459943-cf45-47b0-8e56-efefb3052e69",
+      "ac3c542a-93c6-4f62-8f5a-72fc252934db",
+      "8ada1318-8489-4ccd-b06d-bc315d11ef30",
+      "c395aeda-d125-4e93-b669-853df04cd691"
+    ]
+  }
+}
