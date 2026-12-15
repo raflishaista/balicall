@@ -360,11 +360,11 @@ fi
 
 echo ""
 if [ -x "$MODELS_DIR/qwen3-asr-1.7b/start-worker.sh" ]; then
-    if unit_active "qwen17-batch-8022" && curl -fsS --max-time 2 http://127.0.0.1:8022/health >/dev/null 2>&1; then
-        echo "[8022] Qwen 1.7B Batch already active"
+    if unit_active "qwen17-batch-8022" && curl -fsS --max-time 2 "http://$LAN_IP:8022/health" >/dev/null 2>&1; then
+        echo "[8022] Qwen 1.7B Batch already active on $LAN_IP:8022"
     elif [ "$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits | head -1)" -ge 5500 ]; then
         launch_service "qwen17-batch-8022" "exec '$MODELS_DIR/qwen3-asr-1.7b/start-worker.sh'"
-        wait_http_ok "qwen17-batch-8022" 127.0.0.1 8022 100
+        wait_http_ok "qwen17-batch-8022" "$LAN_IP" 8022 100
     else
         echo "[8022] Qwen 1.7B not started: insufficient free GPU memory"
     fi

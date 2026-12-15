@@ -37,7 +37,7 @@ for idx in "${!PORTS[@]}"; do
         printf "%-6s %-32s %-20s %s\n" "$port" "$name" "NOT LISTENING" "-"
     else
         target_ip="$LAN_IP"
-        [[ "$port" = "8009" || "$port" = "8022" ]] && target_ip="127.0.0.1"
+        [ "$port" = "8009" ] && target_ip="127.0.0.1"
         health="$(curl -fsS --max-time 3 "http://$target_ip:$port/health" 2>/dev/null | tr -d '\n' | cut -c1-85 || echo "UNREACHABLE on $target_ip")"
         printf "%-6s %-32s %-20s %s\n" "$port" "$name" "$addrs" "$health"
     fi

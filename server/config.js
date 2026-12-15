@@ -7,6 +7,30 @@ export const PYANNOTE_JSWOOK = 'pyannote-jswook';
 export const QWEN_STT_MODEL = 'qwen3-asr-0.6b';
 export const QWEN_17B_BATCH_MODEL = 'qwen3-asr-1.7b';
 export const QWEN_GGUF_MODEL = 'qwen3-asr-0.6b-gguf-q8';
+
+export function isHttpsRequest(req) {
+  if (!req) return false;
+  const proto = (req.get?.('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+  if (proto) return proto === 'https';
+  return Boolean(req.secure) || req.protocol === 'https';
+}
+
+export function resolveClientLivekitUrl(config, req) {
+  const configured = config?.livekitUrl || 'ws://127.0.0.1:7880';
+  if (!req || !isHttpsRequest(req)) return configured;
+  const host = (req.get?.('x-forwarded-host') || req.get?.('host') || '').split(',')[0].trim();
+  if (!host) return configured;
+  if (configured.startsWith('ws://')) {
+    return `wss://${host}/livekit`;
+  }
+  try {
+    const parsed = new URL(configured);
+    if (parsed.protocol === 'wss:' && parsed.pathname.replace(/\/+$/, '') === '/livekit' && parsed.host !== host) {
+      return `wss://${host}/livekit`;
+    }
+  } catch {}
+  return configured;
+}
 export function availableSttModels(config) {
   const models = config.sttModels?.length ? config.sttModels : (config.sttModel ? [config.sttModel] : []);
   return [...new Set([...models.filter(model => model !== SEA_LIVE_MODEL && model !== MING_LIVE_MODEL && model !== QWEN_17B_BATCH_MODEL && (model !== QWEN_STT_MODEL || config.qwenSttBaseUrl) && (model !== QWEN_GGUF_MODEL || config.qwenGgufSttBaseUrl)),
@@ -90,7 +114,7 @@ export function loadConfig(env = process.env) {
     qwenSttBaseUrl: env.QWEN_STT_BASE_URL || '',
     qwenGgufSttBaseUrl: env.QWEN_GGUF_STT_BASE_URL || '',
     recordingQwen17Url: env.RECORDING_QWEN_17B_URL || '',
-    recordingQwen17Key: env.RECORDING_QWEN_17B_KEY_FILE ? readFileSync(env.RECORDING_QWEN_17B_KEY_FILE, 'utf8').trim() : '',
+    recordingQwen17Key: (env.RECORDING_QWEN_17B_API_KEY || '').trim() || (env.RECORDING_QWEN_17B_KEY_FILE ? readFileSync(env.RECORDING_QWEN_17B_KEY_FILE, 'utf8').trim() : ''),
     qwenQ8BatchUrl: env.QWEN_Q8_BATCH_URL || '',
     qwenQ8BatchKey: env.QWEN_Q8_BATCH_KEY || '',
     qwenBatchEnabled: env.QWEN_BATCH_ENABLED === 'true',
@@ -190,7 +214,7 @@ export function loadConfig(env = process.env) {
       && (name !== QWEN_17B_BATCH_MODEL || config.recordingQwen17Url));
   if (config.recordingQwen17Url) {
     const url = new URL(config.recordingQwen17Url);
-    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.username || url.password || url.search || url.hash || !config.recordingQwen17Key) throw new Error('Qwen 1.7B batch requires a local authenticated HTTP worker');
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || !config.recordingQwen17Key) throw new Error('Qwen 1.7B batch requires a valid authenticated HTTP(S) worker');
     if (!config.recordingSttModels.includes(QWEN_17B_BATCH_MODEL)) config.recordingSttModels.push(QWEN_17B_BATCH_MODEL);
   }
   if (config.qwenSttBaseUrl && !config.recordingSttModels.includes(QWEN_STT_MODEL)) config.recordingSttModels.push(QWEN_STT_MODEL);
