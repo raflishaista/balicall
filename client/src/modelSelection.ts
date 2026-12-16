@@ -10,11 +10,12 @@ export const MING_LIVE_MODEL = 'ming3-asr-tiny-live';
 export const MING_LIVE_NOTICE = 'Ming ASR Tiny: transkripsi Inggris per potongan audio. Pembicara memakai nama akun peserta; diarization belum tersedia.';
 
 export function modelOptions(models: string[]) {
+  if (models.includes('qwen3-asr-1.7b-live')) return [{model:'qwen3-asr-1.7b-live',disabled:false}];
   return [...new Set([...models.filter(model => model !== MING_LIVE_MODEL), SEA_LIVE_MODEL])].map(model => ({model, disabled: !models.includes(model)}));
 }
 
 export function isLiveTranscriptionModel(model: string) {
-  return ['whisperlivekit-small', 'qwen3-asr-0.6b-live', QWEN_GGUF_LIVE_MODEL, MING_LIVE_MODEL, SEA_LIVE_MODEL].includes(model);
+  return ['whisperlivekit-small', 'qwen3-asr-1.7b-live','qwen3-asr-0.6b-live', QWEN_GGUF_LIVE_MODEL, MING_LIVE_MODEL, SEA_LIVE_MODEL].includes(model);
 }
 
 export function modelPreferencePatch(model: string) {
@@ -27,6 +28,6 @@ export function modelPreferencePatch(model: string) {
 
 export function liveTranscriptBody(value: LiveFinal, model: string, requestId: string) {
   if (typeof value === 'string') return {text:value.trim(), requestId};
-  if (!['qwen3-asr-0.6b-live', QWEN_GGUF_LIVE_MODEL, MING_LIVE_MODEL, SEA_LIVE_MODEL].includes(model)) throw new Error('Model transkrip live tidak valid.');
+  if (!['qwen3-asr-1.7b-live','qwen3-asr-0.6b-live', QWEN_GGUF_LIVE_MODEL, MING_LIVE_MODEL, SEA_LIVE_MODEL].includes(model)) throw new Error('Model transkrip live tidak valid.');
   return {sttModel:model, final:value};
 }

@@ -2113,7 +2113,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
               onToggleSharedMic={enabled => userPreferences.save({ ...userPreferences.preferences, sharedRoomMic: enabled })}
               onToggleLiveDiarization={enabled => userPreferences.save({ ...userPreferences.preferences, liveDiarization: enabled })}
               onToggleBatchDiarization={enabled => userPreferences.save({ ...userPreferences.preferences, batchDiarization: enabled })}
-              transcriptionProvider={userPreferences.preferences.transcriptionProvider}
+              transcriptionProvider={backendHealth?.sttModel === 'qwen3-asr-1.7b-live' ? 'server' : userPreferences.preferences.transcriptionProvider}
               onChangeTranscriptionProvider={provider => userPreferences.save({ ...userPreferences.preferences, transcriptionProvider: provider })}
               transcriptionModel={resolveTranscriptionPreferences(userPreferences.preferences, Boolean(backendHealth?.sttConfigured), backendHealth?.sttModels || [], backendHealth?.sttModel || '', 'browser').model}
               onChangeTranscriptionModel={model => userPreferences.save({ ...userPreferences.preferences, ...modelPreferencePatch(model) })}

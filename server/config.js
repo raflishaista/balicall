@@ -34,6 +34,7 @@ function deriveAsrUpstreamUrl(explicitUrl, healthUrl, fallbackPort) {
 }
 
 export function availableSttModels(config) {
+  if (config.qwen17Only) return [];
   const batchOnly = new Set([QWEN_17B_BATCH_MODEL, WHISPER_TURBO_ID_MODEL, SEA_BATCH_MODEL, SEA_KENLM_BATCH_MODEL]);
   const models = config.sttModels?.length ? config.sttModels : (config.sttModel ? [config.sttModel] : []);
   return [...new Set([...models.filter(model => model !== SEA_LIVE_MODEL && model !== MING_LIVE_MODEL && !batchOnly.has(model) && (model !== QWEN_STT_MODEL || config.qwenSttBaseUrl) && (model !== QWEN_GGUF_MODEL || config.qwenGgufSttBaseUrl)),
@@ -102,6 +103,7 @@ export function loadConfig(env = process.env) {
     llmRetryDelayMs: Number(env.LLM_RETRY_DELAY_MS ?? 500),
     llmRetryBudgetMs: Number(env.LLM_RETRY_BUDGET_MS || Math.min(Number(env.LLM_TIMEOUT_MS || 60000) * 2, 120000)),
     sttProvider: env.STT_PROVIDER || 'browser',
+    qwen17Only: env.QWEN_17B_ONLY === 'true',
     sttBaseUrl: env.STT_BASE_URL || '',
     sttModel: env.STT_MODEL || '',
     sttModels: (env.STT_MODELS || env.STT_MODEL || '').split(',').map(value => value.trim()).filter(Boolean),
@@ -312,6 +314,18 @@ export function loadConfig(env = process.env) {
     if (!['http:', 'https:'].includes(egressUrl.protocol)) {
       throw new Error('MINIO_EGRESS_ENDPOINT must use http or https protocol');
     }
+  }
+  if (config.qwen17Only) {
+    if (!config.qwenLiveSttUrl || !config.recordingQwen17Url) throw Error('Missing Qwen 1.7B endpoint');
+    config.sttProvider='server';
+    config.sttModel='qwen3-asr-1.7b-live';
+    config.sttModels=[config.sttModel];
+    config.recordingSttModel = QWEN_17B_BATCH_MODEL;
+    config.recordingSttModels = config.recordingQwen17Url ? [QWEN_17B_BATCH_MODEL] : [];
+    config.recordingDiarizers = ['none', 'nemotron'];
+    config.recordingDiarization = true;
+    config.qwenBatchEnabled = false;
+    config.sttDiarization = false;
   }
   return config;
 }
