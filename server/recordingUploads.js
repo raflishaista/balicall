@@ -94,7 +94,9 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
           { headers: key ? { Authorization: `Bearer ${key}` } : {} }, 2000, fetchImpl);
       } catch { return null; }
     };
-    const [whisper, qwen, q8, pyannote, sea, turboId, qwen17] = await Promise.all([
+    const [whisper, qwen, q8, pyannote, sea, turboId, qwen17] = config.qwen17Only
+      ? [null, null, null, null, null, null, await probe(config.recordingQwen17Url, config.recordingQwen17Key)]
+      : await Promise.all([
       probe(config.recordingSttUrl, config.recordingSttKey),
       probe(config.qwenSttBaseUrl, config.qwenSttKey),
       probe(config.qwenQ8BatchUrl, config.qwenQ8BatchKey),
@@ -110,6 +112,16 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
     };
     const byModel = new Map();
     for (const model of config.recordingSttModels) {
+      // Older 1.7B workers expose Nemotron only through batchDiarization.
+      if (config.qwen17Only) {
+        if (model !== QWEN_17B_BATCH_MODEL || qwen17?.ready !== true || qwen17.model !== model) continue;
+        const choices = advertised(qwen17, model);
+        const supported = choices.includes('none') ? ['none'] : [];
+        if (qwen17.batchDiarization === true ||
+            (qwen17.batchDiarization === undefined && choices.includes('nemotron'))) supported.push('nemotron');
+        if (supported.length) byModel.set(model, supported);
+        continue;
+      }
       let candidates;
       if (seaModels.has(model)) {
         candidates = sea?.ready === true ? advertised(sea, model).filter(name =>
@@ -453,7 +465,9 @@ export function attachRecordingUploads(app, config, { fetchImpl = fetch, extract
         await discard();
         return res.status(capabilities.size ? 400 : 503).json({ error: 'Model transkripsi tidak tersedia.' });
       }
-      const diarizer = String(req.body?.diarizer || (supportedDiarizers.includes('none') ? 'none' : supportedDiarizers[0])).trim();
+      const defaultDiarizer = config.qwen17Only && supportedDiarizers.includes('nemotron') ? 'nemotron'
+        : supportedDiarizers.includes('none') ? 'none' : supportedDiarizers[0];
+      const diarizer = String(req.body?.diarizer || defaultDiarizer).trim();
       if (!supportedDiarizers.includes(diarizer)) {
         await discard();
         return res.status(400).json({ error: 'Pemisah pembicara tidak tersedia untuk model transkripsi ini.' });

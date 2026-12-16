@@ -138,7 +138,7 @@ export function mediaChoices(preferences: MeetingPreferences, qwenDiarizationRea
 }
 
 export function supportsSharedMicrophone(model?: string, qwenDiarizationReady = false) {
-  if (model === 'qwen3-asr-0.6b-gguf-q8') return false;
+  if (model === 'qwen3-asr-1.7b-live' || model === 'qwen3-asr-0.6b-gguf-q8') return false;
   if (model === MING_LIVE_MODEL) return false;
   if (model === SEA_LIVE_MODEL) return qwenDiarizationReady;
   return !model?.startsWith('qwen3-asr-') || qwenDiarizationReady;
@@ -155,6 +155,9 @@ export const QWEN_GGUF_NOTICE = 'Qwen Q8 memproses audio per potongan di PC. Dia
 export const QWEN_DIARIZATION_NOTICE = 'Qwen + Nemotron eksperimental: label pembicara berlaku per potongan audio, bukan nama orang atau identitas tetap sepanjang rapat. Suara bertumpuk belum dipisahkan. Batch pasca-rapat belum tersedia untuk Qwen.';
 
 export function resolveTranscriptionPreferences(preferences: MeetingPreferences, configured: boolean, models: string[], defaultModel: string, defaultProvider: 'browser' | 'server') {
+  if (defaultModel === 'qwen3-asr-1.7b-live') {
+    return {provider:'server' as const, model:defaultModel, notice:configured ? null : 'Qwen 1.7B belum siap. Subtitle live belum tersedia.'};
+  }
   const requested = preferences.transcriptionProvider === 'auto' ? defaultProvider : preferences.transcriptionProvider;
   const provider: 'browser' | 'server' = requested === 'server' && configured ? 'server' : 'browser';
   const model = models.includes(preferences.transcriptionModel) ? preferences.transcriptionModel
@@ -167,6 +170,7 @@ export function resolveTranscriptionPreferences(preferences: MeetingPreferences,
 }
 
 export function transcriptionModelLabel(model: string) {
+  if (model === 'qwen3-asr-1.7b-live') return 'Qwen3-ASR 1.7B · Live';
   if (model === QWEN_GGUF_LIVE_MODEL) return 'Qwen3-ASR 0.6B · Q8 + Nemotron (Lokal)';
   if (model === 'qwen3-asr-0.6b-gguf-q8') return 'Qwen3-ASR 0.6B · GGUF Q8 (Lokal, per potongan)';
   if (model === SEA_LIVE_MODEL) return 'SEA-ASR-ID · Live (Indonesia)';
@@ -179,6 +183,7 @@ export function transcriptionModelLabel(model: string) {
 }
 
 export function transcriptionModelShortTag(model?: string): string | null {
+  if (model === 'qwen3-asr-1.7b-live') return 'Per mikrofon';
   if (!model) return null;
   if (model === 'small-id') return 'Ringan, rapat Indonesia';
   if (model === 'small') return 'Ringan, ID & Inggris';
@@ -194,6 +199,7 @@ export function transcriptionModelShortTag(model?: string): string | null {
 }
 
 export function transcriptionModelDescription(model?: string): string | null {
+  if (model === 'qwen3-asr-1.7b-live') return 'Subtitle mengikuti akun peserta. Pemisahan pembicara tersedia saat mengunggah rekaman.';
   if (!model) return null;
   if (model === 'small-id') return 'Ringan, untuk rapat bahasa Indonesia.';
   if (model === 'small') return 'Ringan, untuk rapat bahasa Indonesia & Inggris.';

@@ -1545,7 +1545,7 @@ export function MeetingRoom({
                       setSttProvider(event.target.value as 'browser' | 'server')
                     }
                   >
-                    <option value="browser">Browser</option>
+                    {sttModel !== 'qwen3-asr-1.7b-live' && <option value="browser">Browser</option>}
                     <option value="server" disabled={!sttConfigured}>
                       Server{!sttConfigured ? ' · belum tersedia' : ''}
                     </option>
