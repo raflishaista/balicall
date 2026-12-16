@@ -20,11 +20,11 @@ export async function qwenLiveCapabilities(config,fetchImpl=fetch){
   const response=await fetchImpl(config.qwenLiveHealthUrl||'http://127.0.0.1:8008/health',{signal:AbortSignal.timeout(1500)});
   if(!response.ok)return {ready:false,diarization:false};
   const data=await response.json();
-  const ready=data.ready===true&&data.streaming===true&&data.native===true&&data.model===QWEN_LIVE_MODEL && (!config.qwen17Only || data.loadedModel==='qwen3-asr-1.7b');
+  const ready=data.ready===true&&data.streaming===true&&data.native===true&&data.model===QWEN_LIVE_MODEL;
   // Use the configured worker's HTTP clock for its short-lived tickets.
   // Expiry and single-use enforcement remain unchanged on the worker.
   const workerTime=Date.parse(response.headers.get('date'))/1000;
-  return {ready,diarization:!config.qwen17Only&&ready&&data.diarization===true,...(Number.isFinite(workerTime)?{workerTime:Math.floor(workerTime)}:{})};
+  return {ready,diarization:ready&&data.diarization===true,...(Number.isFinite(workerTime)?{workerTime:Math.floor(workerTime)}:{})};
  }catch{return {ready:false,diarization:false};}
 }
 

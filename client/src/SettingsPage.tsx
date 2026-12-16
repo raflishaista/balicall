@@ -187,8 +187,6 @@ function AISettings({ draft, update, transcription, aiStatus }: {
   aiStatus?: ReturnType<typeof useBackendHealth>;
 }) {
   const models = transcription?.models || [];
-  const only17 = transcription?.defaultModel === 'qwen3-asr-1.7b-live';
-  if (only17) draft = {...draft, transcriptionProvider:'server', transcriptionModel:'qwen3-asr-1.7b-live', sharedRoomMic:false};
   const isQwen = (draft.transcriptionModel || transcription?.defaultModel) === 'qwen3-asr-0.6b';
   const sharedMicSupported = supportsSharedMicrophone(draft.transcriptionModel || transcription?.defaultModel, qwenDiarizationForModel(draft.transcriptionModel || transcription?.defaultModel, aiStatus?.health))
     && (!isQwen || draft.transcriptionProvider === 'server');
@@ -197,7 +195,7 @@ function AISettings({ draft, update, transcription, aiStatus }: {
     {aiStatus && <AIServicesPanel health={aiStatus.health} checking={aiStatus.checking} error={aiStatus.error} checkedAt={aiStatus.checkedAt} onRefresh={() => void aiStatus.refresh()} />}
     <fieldset className="settings-fields"><legend>Transkripsi default</legend>
       <label className="settings-device-field"><span>Bahasa transkripsi</span><select aria-label="Bahasa transkripsi" value={draft.speechLanguage} disabled={draft.transcriptionProvider === 'server' && [MING_LIVE_MODEL,SEA_LIVE_MODEL].includes(draft.transcriptionModel)} onChange={event => update({ speechLanguage: event.target.value as MeetingPreferences['speechLanguage'] })}><option value="id-ID">Bahasa Indonesia</option><option value="en-US">English</option></select></label>
-      <label className="settings-device-field"><span>Layanan transkripsi</span><select aria-label="Layanan transkripsi" disabled={only17} value={draft.transcriptionProvider} onChange={event => update({ transcriptionProvider: event.target.value as MeetingPreferences['transcriptionProvider'] })}><option value="auto">Otomatis — ikuti default server</option><option value="browser">Browser</option><option value="server" disabled={!transcription?.configured}>Server{!transcription?.configured ? ' · belum tersedia' : ''}</option></select></label>
+      <label className="settings-device-field"><span>Layanan transkripsi</span><select aria-label="Layanan transkripsi" value={draft.transcriptionProvider} onChange={event => update({ transcriptionProvider: event.target.value as MeetingPreferences['transcriptionProvider'] })}><option value="auto">Otomatis — ikuti default server</option><option value="browser">Browser</option><option value="server" disabled={!transcription?.configured}>Server{!transcription?.configured ? ' · belum tersedia' : ''}</option></select></label>
       <label className="settings-device-field"><span>Model transkripsi default</span><select aria-label="Model transkripsi default" value={draft.transcriptionModel} disabled={!transcription?.configured || draft.transcriptionProvider === 'browser'} onChange={event => update(modelPreferencePatch(event.target.value))}><option value="">Ikuti default server{transcription?.defaultModel ? ` — ${transcriptionModelLabel(transcription.defaultModel)}` : ''}</option>{missingModel && ![MING_LIVE_MODEL,SEA_LIVE_MODEL].includes(draft.transcriptionModel) && <option value={draft.transcriptionModel} disabled>{draft.transcriptionModel} · pilihan tersimpan belum tersedia</option>}<TranscriptionModelOptions models={models} /></select>{draft.transcriptionProvider !== 'browser' && transcriptionModelDescription?.(draft.transcriptionModel || transcription?.defaultModel) && <small className="transcription-model-guide">{transcriptionModelDescription(draft.transcriptionModel || transcription?.defaultModel)}</small>}</label>
       {draft.transcriptionModel === MING_LIVE_MODEL && <p role="status">{MING_LIVE_NOTICE}</p>}
       {draft.transcriptionModel === SEA_LIVE_MODEL && !(draft.sharedRoomMic && sharedMicSupported) && <p role="status">{SEA_LIVE_NOTICE}</p>}
@@ -208,7 +206,7 @@ function AISettings({ draft, update, transcription, aiStatus }: {
         disabled={!sharedMicSupported}
         onChange={sharedRoomMic => update({ sharedRoomMic })}
       />
-      {!only17 && !sharedMicSupported && ![MING_LIVE_MODEL,SEA_LIVE_MODEL].includes(draft.transcriptionModel) && <p className="settings-notice" role="status">{QWEN_TRANSCRIPTION_NOTICE}</p>}
+      {!sharedMicSupported && ![MING_LIVE_MODEL,SEA_LIVE_MODEL].includes(draft.transcriptionModel) && <p className="settings-notice" role="status">{QWEN_TRANSCRIPTION_NOTICE}</p>}
       {isQwen && sharedMicSupported && <p role="status">{QWEN_DIARIZATION_NOTICE}</p>}
       {draft.transcriptionModel === 'qwen3-asr-0.6b-live' && <p role="status">{QWEN_LIVE_DIARIZATION_NOTICE}</p>}
       {draft.transcriptionModel === QWEN_GGUF_LIVE_MODEL && <p role="status">{QWEN_GGUF_LIVE_NOTICE}</p>}

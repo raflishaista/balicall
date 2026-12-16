@@ -1078,8 +1078,7 @@ async function syncActionItemsToItProject(
     let livekitStatus = 'unavailable';
     try { await probe(); livekitStatus = 'reachable'; } catch { /* API health is independent of SFU. */ }
     const llmEffectiveProvider = effectiveLlm(config);
-    const off={ready:false,diarization:false};
-    const [qwenLive, mingLive, seaLive, qwenGguf, qwenGgufLive] = config.qwen17Only ? [await qwenLiveCapabilities(config,fetchImpl),off,off,false,off] : await Promise.all([qwenLiveCapabilities(config, fetchImpl), mingLiveCapabilities(config, fetchImpl), seaLiveCapabilities(config, fetchImpl), qwenGgufReady(config, fetchImpl), qwenGgufLiveCapabilities(config,fetchImpl)]);
+    const [qwenLive, mingLive, seaLive, qwenGguf, qwenGgufLive] = await Promise.all([qwenLiveCapabilities(config, fetchImpl), mingLiveCapabilities(config, fetchImpl), seaLiveCapabilities(config, fetchImpl), qwenGgufReady(config, fetchImpl), qwenGgufLiveCapabilities(config,fetchImpl)]);
     const seaLivePilotReady = config.seaLivePilotEnabled && seaLive.ready;
     res.json({
       status: 'ok',
@@ -1090,9 +1089,9 @@ async function syncActionItemsToItProject(
       llmEffectiveProvider,
       hasLlmKey: llmEffectiveProvider !== 'demo',
       sttProvider: config.sttProvider,
-      sttConfigured: config.qwen17Only ? qwenLive.ready : Boolean(config.sttModel && (config.sttModel === QWEN_STT_MODEL ? config.qwenSttBaseUrl : config.sttBaseUrl)),
+      sttConfigured: Boolean(config.sttModel && (config.sttModel === QWEN_STT_MODEL ? config.qwenSttBaseUrl : config.sttBaseUrl)),
       sttDiarization: Boolean(config.sttDiarization),
-      qwenDiarizationReady: !config.qwen17Only && await qwenDiarizationReady(config, fetchImpl),
+      qwenDiarizationReady: await qwenDiarizationReady(config, fetchImpl),
       qwenLiveReady: qwenLive.ready,
       qwenGgufReady: qwenGguf,
       qwenGgufLiveReady: qwenGgufLive.ready,
@@ -1104,7 +1103,7 @@ async function syncActionItemsToItProject(
       seaLivePilotReady,
       seaLiveDiarizationReady: seaLivePilotReady && seaLive.diarization,
       sttModel: config.sttModel,
-      sttModels: config.qwen17Only ? (qwenLive.ready ? [config.sttModel] : []) : [...availableSttModels(config).filter(model => model !== 'qwen3-asr-0.6b-gguf-q8' || qwenGguf),
+      sttModels: [...availableSttModels(config).filter(model => model !== 'qwen3-asr-0.6b-gguf-q8' || qwenGguf),
         ...(config.liveSttUrl && config.liveSttSecret ? ['whisperlivekit-small'] : []),
         ...(qwenLive.ready ? [QWEN_LIVE_MODEL] : []),
         ...(qwenGgufLive.ready && qwenGgufLive.diarization ? [QWEN_GGUF_LIVE_MODEL] : []),
@@ -2327,12 +2326,7 @@ async function syncActionItemsToItProject(
 
   app.post('/api/meetings/:id/live-session', asyncRoute(async (req, res) => {
     if (!writable(req, res)) return;
-    const { language, model: requestedModel, diarize = false, streamId } = req.body || {};
-    if (config.qwen17Only && (requestedModel !== config.sttModel || diarize !== false)) {
-      return res.status(400).json({error:'Gunakan Qwen 1.7B tanpa pemisahan pembicara untuk sesi live.'});
-    }
-    // Native workers retain the original signed WebSocket protocol identifier.
-    const model = config.qwen17Only ? QWEN_LIVE_MODEL : requestedModel;
+    const { language, model, diarize = false, streamId } = req.body || {};
     if (model === QWEN_GGUF_LIVE_MODEL) {
       const capabilities=await qwenGgufLiveCapabilities(config,fetchImpl);
       if (!capabilities.ready || !capabilities.diarization) return res.status(503).json({error:'Q8 dan Nemotron belum siap.'});
@@ -2625,8 +2619,7 @@ async function syncActionItemsToItProject(
   }));
 
   app.post('/api/meetings/:id/transcript', (req, res) => {
-    if (config.qwen17Only && req.body?.sttModel !== config.sttModel) return res.status(400).json({error:'Hanya transkrip Qwen 1.7B yang diterima.'});
-    if (config.qwen17Only || [QWEN_LIVE_MODEL,QWEN_GGUF_LIVE_MODEL,MING_LIVE_MODEL,SEA_LIVE_MODEL].includes(req.body?.sttModel)) {
+    if ([QWEN_LIVE_MODEL,QWEN_GGUF_LIVE_MODEL,MING_LIVE_MODEL,SEA_LIVE_MODEL].includes(req.body?.sttModel)) {
       let final;
       try {
         final = validateLiveFinal(req.body.final,req.speakerId);
@@ -3074,7 +3067,7 @@ async function syncActionItemsToItProject(
   app.post('/api/meetings/:id/batch-diarize', express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '50mb' }), asyncRoute(async (req, res) => {
     const meeting = store.get(req.meetingId);
     if (!meeting) return res.status(404).json({ error: 'Rapat tidak ditemukan.' });
-    const hasLive = () => meeting.transcripts.some(entry => [QWEN_LIVE_MODEL,'qwen3-asr-1.7b-live',QWEN_GGUF_LIVE_MODEL,MING_LIVE_MODEL,SEA_LIVE_MODEL].includes(entry.sttModel));
+    const hasLive = () => meeting.transcripts.some(entry => [QWEN_LIVE_MODEL,QWEN_GGUF_LIVE_MODEL,MING_LIVE_MODEL,SEA_LIVE_MODEL].includes(entry.sttModel));
     if (hasLive()) return res.status(409).json({ error: 'Transkrip live tidak dapat diganti dengan batch audio yang hanya memuat sebagian rapat.' });
 
     let audioBuffers = [];
@@ -3184,7 +3177,7 @@ async function syncActionItemsToItProject(
     if (meeting.postMeetingBatch?.status === 'done') return res.json({ success: true,
       summary: meeting.postMeetingBatch.summary, transcripts: meeting.postMeetingBatch.transcripts, meetingStatus: meeting.status });
     const shouldBatch = req.query.batchDiarize === 'true' || req.body?.batchDiarize === true;
-    const hasLive = () => meeting.transcripts.some(entry => [QWEN_LIVE_MODEL,'qwen3-asr-1.7b-live',QWEN_GGUF_LIVE_MODEL,MING_LIVE_MODEL,SEA_LIVE_MODEL].includes(entry.sttModel));
+    const hasLive = () => meeting.transcripts.some(entry => [QWEN_LIVE_MODEL,QWEN_GGUF_LIVE_MODEL,MING_LIVE_MODEL,SEA_LIVE_MODEL].includes(entry.sttModel));
 
     if (shouldBatch && !hasLive() && meetingAudios.get(req.meetingId)?.length) {
       try {
