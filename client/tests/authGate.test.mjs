@@ -227,3 +227,73 @@ test('invite link defaults unauthenticated user to guest join with pre-filled co
     await act(async () => root?.unmount());
   }
 });
+
+test('Portal BaliTower SSO button is hidden by default and preserves invite code & force takeover when enabled', async () => {
+  const assignedUrls = [];
+  globalThis.window = {
+    location: {
+      pathname: '/',
+      search: '?portalConflict=1&portalEmail=nadia%40balitower.co.id&code=xy89z',
+      hash: '#/lobby?intent=join&code=XY89Z',
+      assign(url) { assignedUrls.push(url); },
+    },
+    history: { replaceState() {} },
+    addEventListener() {},
+    removeEventListener() {},
+    localStorage: { setItem() {}, removeItem() {} },
+  };
+  const dependencies = {
+    react: React,
+    'react/jsx-runtime': require('react/jsx-runtime'),
+    './App': { __esModule: true, default: () => null },
+    './api': { AUTH_EXPIRED_EVENT: 'expired', setAuthCsrfToken() {}, apiRequest: async () => ({ enabled: true, user: null }) },
+    './accountScope': { setAccountScope() {} },
+    './summaryHistory': { clearSummarySession() {} },
+    './usePreferences': { usePreferences: () => ({ preferences: {} }) },
+    './BalitowerLoading': { BalitowerLoading: () => null },
+    './pushNotifications': { disablePush: async () => {} },
+    'lucide-react': { AlertCircle: () => null, Eye: () => null, EyeOff: () => null, Loader2: () => null, LockKeyhole: () => null, Mail: () => null, User: () => null },
+  };
+  const source = readFileSync(new URL('../src/AuthGate.tsx', import.meta.url), 'utf8');
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const exports = {};
+  new Function('exports', 'require', code)(exports, name => dependencies[name] || {});
+
+  let root;
+  try {
+    // 1. Disabled by default -> button must not render
+    await act(async () => {
+      root = create(React.createElement(exports.LoginPage, {
+        checking: false,
+        serviceError: null,
+        unavailable: false,
+        onRetry: async () => {},
+        onAuthenticated: () => {},
+      }));
+    });
+    assert.equal(root.root.findAllByProps({ className: 'login-portal-button' }).length, 0);
+
+    // 2. Enabled -> button renders AND conflict dialog triggers ?force=1 with inviteCode=XY89Z
+    await act(async () => {
+      root.update(React.createElement(exports.LoginPage, {
+        checking: false,
+        serviceError: null,
+        unavailable: false,
+        portalLoginEnabled: true,
+        portalLoginLabel: 'Masuk dengan Portal BaliTower',
+        onRetry: async () => {},
+        onAuthenticated: () => {},
+      }));
+    });
+    const portalButtons = root.root.findAllByProps({ className: 'login-portal-button' });
+    assert.equal(portalButtons.length, 1);
+
+    const forceBtn = root.root.findByProps({ className: 'login-conflict-force' });
+    await act(async () => {
+      forceBtn.props.onClick();
+    });
+    assert.equal(assignedUrls[0], '/api/auth/portal/start?inviteCode=XY89Z&force=1');
+  } finally {
+    await act(async () => root?.unmount());
+  }
+});

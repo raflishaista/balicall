@@ -22,6 +22,11 @@
 .login-forgot{display:block;margin:-8px 0 32px auto;font-size:14px;text-decoration:none}
 .login-submit{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:0;border-radius:9px;background:#087bff;color:#fff;font:inherit;font-size:18px;padding:17px;cursor:pointer;box-shadow:0 6px 18px #087bff12}
 .login-submit:hover:not(:disabled){background:#0066e5}
+.login-divider{display:flex;align-items:center;gap:12px;margin:16px 0 14px;color:#7a8fb4;font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.login-divider::before,.login-divider::after{content:"";flex:1;height:1px;background:#d6e4f7}
+.login-portal-button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:15px 17px;border:1.5px solid #0b4f9c;border-radius:9px;background:#fff;color:#083873;font:inherit;font-size:16px;font-weight:650;cursor:pointer;box-shadow:0 2px 8px rgba(8,56,115,.06);transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}
+.login-portal-button:hover:not(:disabled){background:#f2f8ff;border-color:#087bff;box-shadow:0 4px 14px rgba(8,123,255,.12)}
+.login-portal-button svg{flex-shrink:0;color:#087bff}
 .login-guest-button{width:100%;margin-top:14px;padding:14px;border:1px solid #bdd6f4;border-radius:8px;background:#f1f7ff;color:#004b91;font:inherit;cursor:pointer}
 .login-page button:disabled,.login-page input:disabled{opacity:.6;cursor:not-allowed}
 .login-assistance{text-align:center;margin-top:26px;color:#61769d;font-size:14px}

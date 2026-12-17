@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { hashToken, publicUser, PgAuthStore } from './authStore.js';
 import { isHttpsRequest } from './config.js';
+import { attachPortalOAuthRoutes } from './portalOAuth.js';
 
 const derive = promisify(scrypt);
 const KDF = { N: 131072, r: 8, p: 1, maxmem: 192*1024*1024 };
@@ -65,9 +66,11 @@ export function isOriginAllowed(origin, config, req) {
   return false;
 }
 
-export function attachAuth(app,config,injectedStore,guestAccess) {
+export function attachAuth(app,config,injectedStore,guestAccess,{fetchImpl=fetch}={}) {
   const store=injectedStore||new PgAuthStore();
   const enabled=config.authEnabled;
+  const portalLoginEnabled=Boolean(enabled&&config.portalOAuthEnabled&&config.portalOAuthClientId);
+  const portalLoginLabel=config.portalOAuthLabel||'Masuk dengan Portal BaliTower';
   const cookieOptions = req => ({ httpOnly: true, sameSite: 'lax', secure: config.authCookieSecure || isHttpsRequest(req), path: '/', maxAge: 8 * 3600000 });
   const clearOptions = req => ({ httpOnly: true, sameSite: 'lax', secure: config.authCookieSecure || isHttpsRequest(req), path: '/' });
   const guestCookie='balicall_guest';
@@ -75,12 +78,31 @@ export function attachAuth(app,config,injectedStore,guestAccess) {
   const router=Router();
   router.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
   router.get('/session',wrap(async(req,res)=>{
-    if(!enabled) return res.json({enabled:false,user:null});
+    if(!enabled) return res.json({enabled:false,user:null,portalLoginEnabled:false});
     const token=cookieToken(req),user=token?await store.session(hashToken(token)):null;
     if(token&&!user) res.clearCookie(COOKIE,clearOptions(req));
     const guestToken=cookieToken(req,guestCookie), guest=!user?guestAccess?.session(guestToken):null;
-    res.json({enabled:true,user:user||guest||null,csrfToken:user?csrfFor(token):guest?csrfFor(guestToken):null});
+    res.json({
+      enabled:true,
+      user:user||guest||null,
+      csrfToken:user?csrfFor(token):guest?csrfFor(guestToken):null,
+      portalLoginEnabled,
+      ...(portalLoginEnabled?{portalLoginLabel}:{}),
+    });
   }));
+  attachPortalOAuthRoutes({
+    router,
+    config,
+    store,
+    guestAccess,
+    fetchImpl,
+    cookieName: COOKIE,
+    guestCookieName: guestCookie,
+    cookieToken,
+    hashToken,
+    cookieOptions,
+    clearOptions,
+  });
   router.use((req,res,next)=>{
     if(!enabled)return res.status(503).json({error:'Login belum dikonfigurasi.'});
     if(!originAllowed(req))return res.status(403).json({error:'Asal permintaan tidak diizinkan.'});

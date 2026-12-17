@@ -191,8 +191,37 @@ export function loadConfig(env = process.env) {
     itprojectProjectCreationTestEnabled:
       env.ITPROJECT_PROJECT_CREATION_TEST_ENABLED === 'true' &&
       env.NODE_ENV !== 'production',
+    // Optional Portal BaliTower OAuth 2.0 / OIDC SSO (hidden on UI until PORTAL_OAUTH_ENABLED=true)
+    portalOAuthEnabled: env.PORTAL_OAUTH_ENABLED === 'true',
+    portalOAuthLabel: (env.PORTAL_OAUTH_LABEL || 'Masuk dengan Portal BaliTower').trim(),
+    portalOAuthClientId: (env.PORTAL_OAUTH_CLIENT_ID || '').trim(),
+    portalOAuthClientSecret: (env.PORTAL_OAUTH_CLIENT_SECRET || '').trim(),
+    portalOAuthAuthorizeUrl: (env.PORTAL_OAUTH_AUTHORIZE_URL || 'https://portal.balitower.co.id/oauth/authorize').trim(),
+    portalOAuthTokenUrl: (env.PORTAL_OAUTH_TOKEN_URL || 'https://portal.balitower.co.id/oauth/token').trim(),
+    portalOAuthUserInfoUrl: (env.PORTAL_OAUTH_USERINFO_URL !== undefined ? env.PORTAL_OAUTH_USERINFO_URL : 'https://portal.balitower.co.id/api/user').trim(),
+    portalOAuthRedirectUri: (env.PORTAL_OAUTH_REDIRECT_URI || '').trim(),
+    portalOAuthScopes: (env.PORTAL_OAUTH_SCOPES !== undefined ? env.PORTAL_OAUTH_SCOPES : 'openid profile email').trim(),
+    portalAllowedRoles: (env.PORTAL_ALLOWED_ROLES || '').split(',').map(value => value.trim()).filter(Boolean),
+    portalAllowedDepartments: (env.PORTAL_ALLOWED_DEPARTMENTS || '').split(',').map(value => value.trim()).filter(Boolean),
+    portalSuperAdminRoles: (env.PORTAL_SUPER_ADMIN_ROLES || '').split(',').map(value => value.trim()).filter(Boolean),
+    portalOperationsAdminRoles: (env.PORTAL_OPERATIONS_ADMIN_ROLES || '').split(',').map(value => value.trim()).filter(Boolean),
     verifyEmployeeId: env.VERIFY_EMPLOYEE_ID === 'true',
   };
+  if (config.portalOAuthEnabled) {
+    if (!config.portalOAuthClientId) {
+      throw new Error('PORTAL_OAUTH_ENABLED requires PORTAL_OAUTH_CLIENT_ID');
+    }
+    for (const [field, value] of [
+      ['PORTAL_OAUTH_AUTHORIZE_URL', config.portalOAuthAuthorizeUrl],
+      ['PORTAL_OAUTH_TOKEN_URL', config.portalOAuthTokenUrl],
+      ...(config.portalOAuthUserInfoUrl ? [['PORTAL_OAUTH_USERINFO_URL', config.portalOAuthUserInfoUrl]] : []),
+      ...(config.portalOAuthRedirectUri ? [['PORTAL_OAUTH_REDIRECT_URI', config.portalOAuthRedirectUri]] : []),
+    ]) {
+      let parsed;
+      try { parsed = new URL(value); } catch { throw new Error(`${field} must be a valid HTTP(S) URL`); }
+      if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error(`${field} must use http or https protocol`);
+    }
+  }
   if (env.NODE_ENV === 'production' && config.authEnabled && !config.authCookieSecure) throw new Error('Production login requires secure cookies over HTTPS.');
   if ([config.vapidPublicKey, config.vapidPrivateKey, config.vapidSubject].some(Boolean) &&
     (!/^[\w-]{87}$/.test(config.vapidPublicKey) || !/^[\w-]{43}$/.test(config.vapidPrivateKey) || !(/^(mailto:[^\s@]+@[^\s@]+|https:\/\/[^\s]+)$/.test(config.vapidSubject)))) throw new Error('Configure all VAPID keys and a valid mailto/HTTPS subject, or leave all empty.');

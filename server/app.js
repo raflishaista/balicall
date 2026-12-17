@@ -817,7 +817,7 @@ async function syncActionItemsToItProject(
     },
   }));
 
-  attachAuth(app, config, authStore, createGuestAccess(store, { getSchedules: getUpcomingSchedules }));
+  attachAuth(app, config, authStore, createGuestAccess(store, { getSchedules: getUpcomingSchedules }), { fetchImpl });
   attachWorkspaceApi(app,config,workspace);
   const { recordingCapabilities, retryUpload, deleteRecording } = attachRecordingUploads(app, config, {
     fetchImpl, notify: config.authEnabled ? workspace.notify.bind(workspace) : undefined, storage,

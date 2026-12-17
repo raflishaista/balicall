@@ -115,6 +115,11 @@ export async function initAuthDb(pool = getPool()) {
         last_login_at TIMESTAMPTZ
       );
       ALTER TABLE balicall_auth_accounts ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
+      ALTER TABLE balicall_auth_accounts ADD COLUMN IF NOT EXISTS portal_id VARCHAR(128);
+      ALTER TABLE balicall_auth_accounts ADD COLUMN IF NOT EXISTS auth_source VARCHAR(32) NOT NULL DEFAULT 'local';
+      ALTER TABLE balicall_auth_accounts ADD COLUMN IF NOT EXISTS portal_roles JSONB;
+      CREATE UNIQUE INDEX IF NOT EXISTS balicall_auth_accounts_portal_id_idx
+        ON balicall_auth_accounts(portal_id) WHERE portal_id IS NOT NULL;
       CREATE TABLE IF NOT EXISTS balicall_auth_sessions (
         token_hash CHAR(64) PRIMARY KEY,
         employee_id VARCHAR(32) NOT NULL REFERENCES balicall_auth_accounts(employee_id) ON DELETE CASCADE,
@@ -157,7 +162,7 @@ export class PgAuthStore {
     return rows[0];
   }
   async session(tokenHash) {
-    const {rows} = await this.query(`SELECT a.*,e.name,e.department,e.position,p.display_name,p.photo_version,${superAdminColumn} FROM balicall_auth_sessions s JOIN balicall_auth_accounts a USING(employee_id) JOIN balicall_employees e USING(employee_id) LEFT JOIN balicall_profiles p USING(employee_id) WHERE s.token_hash=$1 AND s.expires_at>NOW() AND e.status='active' AND a.password_hash IS NOT NULL`,[tokenHash]);
+    const {rows} = await this.query(`SELECT a.*,e.name,e.department,e.position,p.display_name,p.photo_version,${superAdminColumn} FROM balicall_auth_sessions s JOIN balicall_auth_accounts a USING(employee_id) JOIN balicall_employees e USING(employee_id) LEFT JOIN balicall_profiles p USING(employee_id) WHERE s.token_hash=$1 AND s.expires_at>NOW() AND e.status='active' AND (a.password_hash IS NOT NULL OR a.portal_id IS NOT NULL)`,[tokenHash]);
     return rows[0] ? publicUser(rows[0]) : null;
   }
   async createSession(tokenHash, employeeId, hours) {
@@ -172,7 +177,7 @@ export class PgAuthStore {
         INSERT INTO balicall_auth_sessions(token_hash,employee_id,expires_at)
         SELECT $1,e.employee_id,NOW()+$3*interval '1 hour'
         FROM balicall_employees e JOIN balicall_auth_accounts a USING (employee_id)
-        WHERE e.employee_id=$2 AND e.status='active' AND a.password_hash IS NOT NULL
+        WHERE e.employee_id=$2 AND e.status='active' AND (a.password_hash IS NOT NULL OR a.portal_id IS NOT NULL)
         FOR UPDATE OF e
         RETURNING employee_id
       `, [tokenHash, employeeId, hours]);
@@ -256,5 +261,115 @@ export class PgAuthStore {
       RETURNING id::text AS id, name, email, status, created_at AS "createdAt"
     `, [name, email, passwordHash]);
     return rows[0];
+  }
+  async upsertPortalAccount(profile, accessDecision = {}) {
+    if (!this.pool) throw Object.assign(new Error('Layanan login belum tersambung ke database.'), { status: 503 });
+    const client = typeof this.pool.connect === 'function'
+      ? await this.pool.connect()
+      : { query: (sql, params) => this.pool.query(sql, params), release() {} };
+    try {
+      await client.query('BEGIN');
+      // 1. Check existing account by portal_id or email first so existing employees preserve their employee_id
+      const { rows: matchedAccounts } = await client.query(`
+        SELECT a.employee_id, a.portal_id, a.password_hash, e.status
+        FROM balicall_auth_accounts a
+        JOIN balicall_employees e USING (employee_id)
+        WHERE a.portal_id = $1 OR a.login_email = $2
+        ORDER BY (a.portal_id = $1) DESC
+        LIMIT 1
+        FOR UPDATE OF a, e
+      `, [profile.portalId, profile.email]);
+
+      let targetEmployeeId = matchedAccounts[0]?.employee_id || '';
+      if (matchedAccounts[0] && matchedAccounts[0].status !== 'active') {
+        await client.query('ROLLBACK');
+        return { employee_id: targetEmployeeId, status: matchedAccounts[0].status };
+      }
+
+      if (!targetEmployeeId) {
+        // Check balicall_employees by email or candidate employeeId
+        const { rows: matchedEmp } = await client.query(`
+          SELECT e.employee_id, e.status, a.portal_id
+          FROM balicall_employees e
+          LEFT JOIN balicall_auth_accounts a USING (employee_id)
+          WHERE lower(e.email) = $1 OR e.employee_id = $2
+          ORDER BY (lower(e.email) = $1) DESC
+          LIMIT 1
+          FOR UPDATE OF e
+        `, [profile.email, profile.employeeId]);
+
+        if (matchedEmp[0]) {
+          if (matchedEmp[0].status !== 'active') {
+            await client.query('ROLLBACK');
+            return { employee_id: matchedEmp[0].employee_id, status: matchedEmp[0].status };
+          }
+          if (!matchedEmp[0].portal_id || matchedEmp[0].portal_id === profile.portalId) {
+            targetEmployeeId = matchedEmp[0].employee_id;
+          }
+        }
+      }
+
+      if (!targetEmployeeId) {
+        // Avoid PK collision if candidate employeeId already belongs to another Portal user
+        const { rows: taken } = await client.query(
+          'SELECT 1 FROM balicall_employees WHERE employee_id = $1',
+          [profile.employeeId],
+        );
+        targetEmployeeId = taken[0]
+          ? `PTL-${hashToken(profile.portalId).slice(0, 12).toUpperCase()}`
+          : profile.employeeId;
+      }
+
+      await client.query(`
+        INSERT INTO balicall_employees (employee_id, name, email, department, position, status)
+        VALUES ($1, $2, $3, $4, $5, 'active')
+        ON CONFLICT (employee_id) DO UPDATE SET
+          name = EXCLUDED.name,
+          email = EXCLUDED.email,
+          department = COALESCE(NULLIF(EXCLUDED.department, 'General'), balicall_employees.department),
+          position = COALESCE(NULLIF(EXCLUDED.position, 'Employee'), balicall_employees.position)
+      `, [targetEmployeeId, profile.name, profile.email, profile.department, profile.position]);
+
+      await client.query(`
+        INSERT INTO balicall_auth_accounts (employee_id, login_email, portal_id, auth_source, portal_roles)
+        VALUES ($1, $2, $3, 'portal', $4::jsonb)
+        ON CONFLICT (employee_id) DO UPDATE SET
+          login_email = EXCLUDED.login_email,
+          portal_id = EXCLUDED.portal_id,
+          auth_source = CASE WHEN balicall_auth_accounts.password_hash IS NOT NULL THEN 'hybrid' ELSE 'portal' END,
+          portal_roles = EXCLUDED.portal_roles
+      `, [targetEmployeeId, profile.email, profile.portalId, JSON.stringify(profile.roles || [])]);
+
+      if (accessDecision?.grantSuperAdmin) {
+        await client.query(`
+          INSERT INTO balicall_admin_roles (employee_id, role)
+          VALUES ($1, 'super_admin')
+          ON CONFLICT (employee_id) DO NOTHING
+        `, [targetEmployeeId]);
+      }
+      if (accessDecision?.grantOperationsAdmin) {
+        await client.query(`
+          INSERT INTO balicall_operations_admins (employee_id)
+          VALUES ($1)
+          ON CONFLICT (employee_id) DO NOTHING
+        `, [targetEmployeeId]);
+      }
+
+      const { rows } = await client.query(`
+        SELECT a.*, e.name, e.department, e.position, e.status, p.display_name, p.photo_version, ${superAdminColumn}
+        FROM balicall_auth_accounts a
+        JOIN balicall_employees e USING (employee_id)
+        LEFT JOIN balicall_profiles p USING (employee_id)
+        WHERE a.employee_id = $1
+      `, [targetEmployeeId]);
+
+      await client.query('COMMIT');
+      return rows[0];
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }

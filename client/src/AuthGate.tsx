@@ -18,7 +18,7 @@ function WorkspaceLoading() {
 }
 
 export interface AuthUser { employeeId: string; name: string; email: string; department: string; position: string; isGuest?: boolean; isSuperAdmin?: boolean; isOperationsAdmin?: boolean; guestMeetingId?: string; guestRoomName?: string; guestRoomCode?: string; legalName?: string; photoVersion?: string|null }
-interface Session { enabled: boolean; user: AuthUser | null; csrfToken?: string | null }
+interface Session { enabled: boolean; user: AuthUser | null; csrfToken?: string | null; portalLoginEnabled?: boolean; portalLoginLabel?: string }
 export function AuthGate() {
   const [session, setSession] = useState<Session | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export function AuthGate() {
       if (typeof window !== 'undefined' && window.location) {
         window.location.hash = '#/home';
       }
-      setSession({ enabled: true, user: null });
+      setSession(prev => ({ enabled: true, user: null, portalLoginEnabled: prev?.portalLoginEnabled, portalLoginLabel: prev?.portalLoginLabel }));
       setChecking(false);
       setError('Sesi sudah berakhir. Silakan masuk kembali.');
     };
@@ -89,7 +89,7 @@ export function AuthGate() {
       if (typeof window !== 'undefined' && window.location) {
         window.location.hash = '#/home';
       }
-      accept({enabled:true,user:null});
+      accept({enabled:true,user:null,portalLoginEnabled:session?.portalLoginEnabled,portalLoginLabel:session?.portalLoginLabel});
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal keluar. Coba lagi.');
     } finally {
@@ -111,7 +111,7 @@ export function AuthGate() {
             if (session?.user?.isGuest) {
               setAuthCsrfToken(null);
               setAccountScope(null);
-              setSession({ enabled: true, user: null });
+              setSession(prev => ({ enabled: true, user: null, portalLoginEnabled: prev?.portalLoginEnabled, portalLoginLabel: prev?.portalLoginLabel }));
               setError(null);
             }
           }}
@@ -131,6 +131,7 @@ export function AuthGate() {
       {kickedModal}</>;
   }
   return <><LoginPage checking={checking} serviceError={error} unavailable={!session && !checking}
+    portalLoginEnabled={Boolean(session?.portalLoginEnabled)} portalLoginLabel={session?.portalLoginLabel}
     onRetry={async()=>{setChecking(true);await check();}} onAuthenticated={accept} />{kickedModal}</>;
 
 }
@@ -157,18 +158,60 @@ function readPendingInviteCode(): string {
   }
 }
 
-export function LoginPage({checking,serviceError,unavailable,onRetry,onAuthenticated}:{
-  checking:boolean;serviceError:string|null;unavailable:boolean;onRetry:()=>Promise<void>;onAuthenticated:(session:Session)=>void;
+function readPortalCallbackState(): { error: string | null; conflictEmail: string | null } {
+  if (typeof window === 'undefined' || !window.location) return { error: null, conflictEmail: null };
+  try {
+    const searchParams = new URLSearchParams(window.location.search || '');
+    const portalError = (searchParams.get('portalError') || '').trim() || null;
+    const portalConflict = searchParams.get('portalConflict') === '1';
+    const portalEmail = (searchParams.get('portalEmail') || '').trim() || null;
+    if (portalError || portalConflict) {
+      searchParams.delete('portalError');
+      searchParams.delete('portalConflict');
+      searchParams.delete('portalEmail');
+      const nextSearch = searchParams.toString();
+      const nextUrl = `${window.location.pathname || '/'}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash || ''}`;
+      window.history?.replaceState?.(null, '', nextUrl);
+    }
+    return {
+      error: portalError,
+      conflictEmail: portalConflict ? (portalEmail || 'Akun Portal BaliTower') : null,
+    };
+  } catch {
+    return { error: null, conflictEmail: null };
+  }
+}
+
+export function LoginPage({checking,serviceError,unavailable,portalLoginEnabled=false,portalLoginLabel='Masuk dengan Portal BaliTower',onRetry,onAuthenticated}:{
+  checking:boolean;serviceError:string|null;unavailable:boolean;portalLoginEnabled?:boolean;portalLoginLabel?:string;onRetry:()=>Promise<void>;onAuthenticated:(session:Session)=>void;
 }) {
   const [pendingInviteCode] = useState(() => readPendingInviteCode());
-  const [mode,setMode]=useState<'login'|'activate'|'request'|'guest'>(() => pendingInviteCode ? 'guest' : 'login');
+  const [portalInitial] = useState(() => readPortalCallbackState());
+  const [mode,setMode]=useState<'login'|'activate'|'request'|'guest'>(() => portalInitial.conflictEmail || portalInitial.error ? 'login' : pendingInviteCode ? 'guest' : 'login');
   const [guestName,setGuestName]=useState(''),[inviteCode,setInviteCode]=useState(() => pendingInviteCode),[requestName,setRequestName]=useState('');
   const [email,setEmail]=useState(''), [password,setPassword]=useState(''), [code,setCode]=useState('');
   const [show,setShow]=useState(false), [pending,setPending]=useState(false);
-  const [error,setError]=useState<string|null>(null), [notice,setNotice]=useState<string|null>(null);
-  const [conflictModal,setConflictModal]=useState<{email:string;name?:string;message:string}|null>(null);
+  const [error,setError]=useState<string|null>(() => portalInitial.error), [notice,setNotice]=useState<string|null>(null);
+  const [conflictModal,setConflictModal]=useState<{email:string;name?:string;message:string;viaPortal?:boolean}|null>(() =>
+    portalInitial.conflictEmail
+      ? { email: portalInitial.conflictEmail, message: 'Akun ini sedang aktif di sesi atau perangkat lain.', viaPortal: true }
+      : null
+  );
   const lock=useRef(false);
   const switchMode=(next:'login'|'activate'|'request'|'guest')=>{setMode(next);setError(null);setNotice(null);setConflictModal(null);setRequestName('');setPassword('');setCode('');setShow(false);};
+  const startPortalLogin=(force=false)=>{
+    if(lock.current||checking||unavailable||!portalLoginEnabled)return;
+    const effectiveInvite=(mode==='guest'?inviteCode.trim():pendingInviteCode).trim();
+    const params=new URLSearchParams();
+    if(effectiveInvite)params.set('inviteCode',effectiveInvite);
+    if(force)params.set('force','1');
+    const qs=params.toString();
+    const target=`/api/auth/portal/start${qs?`?${qs}`:''}`;
+    if(typeof window!=='undefined'&&window.location){
+      if(typeof window.location.assign==='function')window.location.assign(target);
+      else window.location.href=target;
+    }
+  };
   const submit=async(event:React.SyntheticEvent|{preventDefault?:()=>void},force=false)=>{
     if('preventDefault' in event && typeof event.preventDefault==='function')event.preventDefault();
     if(lock.current||checking||unavailable)return;
@@ -237,6 +280,23 @@ export function LoginPage({checking,serviceError,unavailable,onRetry,onAuthentic
         </>}
         <button type="submit" className="login-submit" disabled={disabled}>{pending?<><Loader2 size={20} className="ui-spinner"/>Memproses…</>:mode==='guest'?'Lanjut ke pemeriksaan perangkat':mode==='login'?'Masuk':mode==='request'?'Kirim Permintaan':'Simpan kata sandi'}</button>
       </form>
+      {portalLoginEnabled && (mode==='login' || mode==='guest') && (
+        <>
+          <div className="login-divider" aria-hidden="true"><span>atau</span></div>
+          <button
+            type="button"
+            className="login-portal-button"
+            disabled={disabled}
+            onClick={() => startPortalLogin(false)}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <span>{portalLoginLabel}</span>
+          </button>
+        </>
+      )}
       {mode!=='activate' && mode!=='request' && <button className="login-guest-button" type="button" disabled={disabled} onClick={()=>switchMode(mode==='guest'?'login':'guest')}>{mode==='guest'?'Masuk dengan akun perusahaan (jika punya akun)':pendingInviteCode?`Gabung sebagai tamu (${pendingInviteCode})`:'Gabung sebagai tamu'}</button>}
       <div className="login-assistance"><span>{mode==='login'?'Pertama kali masuk?':'Sudah punya kata sandi?'}</span> {mode==='login'?<><button className="login-text-button" type="button" disabled={checking||pending} onClick={()=>switchMode('activate')}>Aktivasi akun</button><span>·</span><button className="login-text-button" type="button" disabled={checking||pending} onClick={()=>switchMode('request')}>Request Aktivasi</button></>:<button className="login-text-button" type="button" disabled={checking||pending} onClick={()=>switchMode('login')}>Kembali masuk</button>}</div>
       <p className="login-admin-help">Butuh bantuan? Hubungi admin IT perusahaan untuk aktivasi akun.</p></div>
@@ -269,7 +329,7 @@ export function LoginPage({checking,serviceError,unavailable,onRetry,onAuthentic
             <button
               type="button"
               className="login-conflict-force"
-              onClick={() => void submit({ preventDefault: () => {} }, true)}
+              onClick={() => conflictModal.viaPortal ? startPortalLogin(true) : void submit({ preventDefault: () => {} }, true)}
               disabled={pending}
             >
               {pending ? <><Loader2 size={16} className="ui-spinner" /> Memproses…</> : 'Keluarkan Sesi Lain & Masuk'}
