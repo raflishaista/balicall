@@ -31,3 +31,12 @@ test('former host panel disappears when refreshed access is revoked',async()=>{
  await act(async()=>root.root.findAllByType('button').at(-1).props.onClick());assert.equal(root.toJSON(),null);
  }finally{await act(async()=>root?.unmount());}
 });
+
+test('host panel stays hidden when meeting summary has zero MCP operations',async()=>{
+ let root;
+ const emptyReady={revision:'rev-0',planDigest:'digest-0',status:'ready',canDecide:true,isHost:true,operations:[],results:[],error:null,note:null};
+ try{
+  await act(async()=>{root=create(React.createElement(exports.McpReviewPanel,{meetingId:'m-empty',token:'t',request:async()=>emptyReady}));});
+  assert.equal(root.toJSON(),null,'Empty MCP review should not display an approval prompt');
+ }finally{await act(async()=>root?.unmount());}
+});

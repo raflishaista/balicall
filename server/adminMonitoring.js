@@ -1,4 +1,4 @@
-import { PYANNOTE_JSWOOK, QWEN_GGUF_MODEL, QWEN_STT_MODEL } from './config.js';
+import { PYANNOTE_JSWOOK, QWEN_17B_BATCH_MODEL, QWEN_GGUF_MODEL, QWEN_STT_MODEL, SEA_KENLM_BATCH_MODEL } from './config.js';
 import { effectiveLlm, fetchJson } from './providers.js';
 import { mingLiveCapabilities } from './mingLiveConfig.js';
 import { qwenGgufLiveCapabilities } from './qwenGgufLiveConfig.js';
@@ -184,18 +184,19 @@ function whisperLiveHealthUrl(config) {
 }
 
 export async function readAdminSystem({ config, fetchImpl, probe, databaseReady, databaseVersion, recordingCapabilities, postMeetingBatch }) {
+  const qwen17Only = Boolean(config.qwen17Only);
   const qwenConfigured = Boolean(config.qwenLiveSttUrl && config.qwenLiveSttSecret);
-  const seaConfigured = Boolean(config.seaLivePilotEnabled && config.seaLiveSttUrl && config.seaLiveSttSecret);
-  const q8LiveConfigured = Boolean(config.qwenGgufLiveUrl && config.qwenGgufLiveSecret);
-  const mingConfigured = Boolean(config.mingLiveSttUrl && config.mingLiveSttSecret);
+  const seaConfigured = !qwen17Only && Boolean(config.seaLivePilotEnabled && config.seaLiveSttUrl && config.seaLiveSttSecret);
+  const q8LiveConfigured = !qwen17Only && Boolean(config.qwenGgufLiveUrl && config.qwenGgufLiveSecret);
+  const mingConfigured = !qwen17Only && Boolean(config.mingLiveSttUrl && config.mingLiveSttSecret);
   const llmProvider = effectiveLlm(config);
   const llmModel = llmProvider === 'office' ? config.llmModel : llmProvider === 'gemini' ? 'gemini-2.5-flash' : null;
   const llmConfigured = llmProvider !== 'demo';
-  const whisperLiveConfigured = Boolean(config.liveSttUrl && config.liveSttSecret);
-  const whisperHealthUrl = whisperLiveHealthUrl(config);
+  const whisperLiveConfigured = !qwen17Only && Boolean(config.liveSttUrl && config.liveSttSecret);
+  const whisperHealthUrl = qwen17Only ? '' : whisperLiveHealthUrl(config);
   const selectedQwen = config.sttModel === QWEN_STT_MODEL;
   const selectedQ8 = config.sttModel === QWEN_GGUF_MODEL;
-  const sttUrl = !selectedQ8 && config.sttModel && (selectedQwen ? config.qwenSttBaseUrl : config.sttBaseUrl);
+  const sttUrl = !qwen17Only && !selectedQ8 && config.sttModel && (selectedQwen ? config.qwenSttBaseUrl : config.sttBaseUrl);
 
   const dbStart = Date.now();
   const databasePromise = Promise.resolve(databaseReady()).then(
@@ -220,10 +221,12 @@ export async function readAdminSystem({ config, fetchImpl, probe, databaseReady,
     roomsPromise, databasePromise, dbVersionPromise, recordingCapabilities(),
     qwenLiveCapabilities(config, fetchImpl),
     seaConfigured ? seaLiveCapabilities(config, fetchImpl) : null,
-    qwenGgufLiveCapabilities(config, fetchImpl), mingLiveCapabilities(config, fetchImpl),
+    qwen17Only ? { ready: false, diarization: false } : qwenGgufLiveCapabilities(config, fetchImpl),
+    qwen17Only ? { ready: false, diarization: false } : mingLiveCapabilities(config, fetchImpl),
     workerHealth(whisperHealthUrl, '', fetchImpl),
     workerHealth(sttUrl && new URL('/health', sttUrl).href, selectedQwen ? config.qwenSttKey : config.sttKey, fetchImpl),
-    qwenGgufReady(config, fetchImpl), postMeetingBatch.configured && postMeetingBatch.workerReady(),
+    qwen17Only ? false : qwenGgufReady(config, fetchImpl),
+    postMeetingBatch.configured && postMeetingBatch.workerReady(),
   ]);
 
   const checkedAtIso = new Date().toISOString();
@@ -235,7 +238,18 @@ export async function readAdminSystem({ config, fetchImpl, probe, databaseReady,
     ...extra,
   });
   const recordingDiarizers = [...recordingModels.values()].flat();
-  const normalUploadModels = config.recordingSttModels.filter(model => !['sea', QWEN_STT_MODEL, QWEN_GGUF_MODEL].includes(model));
+  const normalUploadModels = config.recordingSttModels.filter(
+    model => !['sea', SEA_KENLM_BATCH_MODEL, QWEN_STT_MODEL, QWEN_17B_BATCH_MODEL, QWEN_GGUF_MODEL].includes(model),
+  );
+  const qwenUploadConfigured = qwen17Only
+    ? Boolean(config.recordingQwen17Url)
+    : Boolean(config.qwenSttBaseUrl || config.recordingQwen17Url);
+  const qwenUploadReady = qwen17Only
+    ? recordingModels.has(QWEN_17B_BATCH_MODEL)
+    : (recordingModels.has(QWEN_STT_MODEL) || recordingModels.has(QWEN_17B_BATCH_MODEL));
+  const qwenUploadLabel = qwen17Only || (!config.qwenSttBaseUrl && config.recordingQwen17Url)
+    ? 'Qwen 1.7B untuk unggahan'
+    : 'Qwen untuk unggahan';
   const sttReady = stt?.ready !== false && (stt?.model === config.sttModel || (Array.isArray(stt?.models) && stt.models.includes(config.sttModel)));
   const services = [
     row('api', 'API BaliCall', 'core', true, true, {
@@ -274,7 +288,7 @@ export async function readAdminSystem({ config, fetchImpl, probe, databaseReady,
       subgroup: 'live', processingMode: 'streaming',
       diagnostic: whisper?.status === 'ok' ? 'Streaming transkripsi live aktif.' : !whisperLiveConfigured ? 'Kredensial WhisperLiveKit belum diatur.' : 'Worker WhisperLiveKit offline.',
     }),
-    row('qwen-live', 'Qwen Live', 'transcription', qwenConfigured, qwen.ready, {
+    row('qwen-live', qwen17Only ? 'Qwen 1.7B Live' : 'Qwen Live', 'transcription', qwenConfigured, qwen.ready, {
       subgroup: 'live', processingMode: 'streaming',
       diagnostic: qwen.ready ? 'Qwen Live ASR siap.' : !qwenConfigured ? 'URL/kunci Qwen Live belum diatur.' : 'Worker Qwen Live offline.',
     }),
@@ -282,9 +296,9 @@ export async function readAdminSystem({ config, fetchImpl, probe, databaseReady,
       subgroup: 'live', processingMode: 'streaming',
       diagnostic: sea?.ready ? 'SEA-ASR-ID Live siap.' : !seaConfigured ? 'Pilot SEA-ASR-ID belum diaktifkan.' : 'Worker SEA-ASR-ID offline.',
     }),
-    row('qwen-q8-chunk', 'Qwen Q8 untuk potongan rapat', 'transcription', Boolean(config.qwenGgufSttBaseUrl), q8Chunk, {
+    row('qwen-q8-chunk', 'Qwen Q8 untuk potongan rapat', 'transcription', Boolean(!qwen17Only && config.qwenGgufSttBaseUrl), q8Chunk, {
       subgroup: 'post_meeting', processingMode: 'chunk',
-      diagnostic: q8Chunk ? 'Qwen GGUF Chunk siap.' : !config.qwenGgufSttBaseUrl ? 'Endpoint Qwen GGUF belum diatur.' : 'Worker Qwen GGUF offline.',
+      diagnostic: q8Chunk ? 'Qwen GGUF Chunk siap.' : (!config.qwenGgufSttBaseUrl || qwen17Only) ? 'Endpoint Qwen GGUF belum diatur.' : 'Worker Qwen GGUF offline.',
     }),
     row('qwen-q8-live', 'Qwen Q8 Live', 'transcription', q8LiveConfigured, q8Live.ready, {
       subgroup: 'live', processingMode: 'streaming',
@@ -294,21 +308,21 @@ export async function readAdminSystem({ config, fetchImpl, probe, databaseReady,
       subgroup: 'live', processingMode: 'streaming',
       diagnostic: ming.ready ? 'Ming Live STT siap.' : !mingConfigured ? 'Konfigurasi Ming Live belum diatur.' : 'Worker Ming Live offline.',
     }),
-    row('recording-stt', 'Whisper untuk unggahan', 'transcription', Boolean(config.recordingSttUrl && normalUploadModels.length),
+    row('recording-stt', 'Whisper untuk unggahan', 'transcription', Boolean(!qwen17Only && config.recordingSttUrl && normalUploadModels.length),
       normalUploadModels.some(model => recordingModels.has(model)), {
       subgroup: 'upload', processingMode: 'batch',
       diagnostic: normalUploadModels.some(model => recordingModels.has(model)) ? 'Mesin Whisper unggahan siap.' : 'Worker STT unggahan belum siap.',
     }),
-    row('recording-sea', 'SEA-ASR-ID untuk unggahan', 'transcription', Boolean(config.seaBatchSttUrl),
+    row('recording-sea', 'SEA-ASR-ID untuk unggahan', 'transcription', Boolean(!qwen17Only && config.seaBatchSttUrl),
       recordingModels.has('sea'), {
       subgroup: 'upload', processingMode: 'batch',
       diagnostic: recordingModels.has('sea') ? 'Model SEA unggahan tersedia.' : 'Model SEA tidak ditemukan di worker.',
     }),
-    row('recording-qwen', 'Qwen untuk unggahan', 'transcription', Boolean(config.qwenSttBaseUrl), recordingModels.has(QWEN_STT_MODEL), {
+    row('recording-qwen', qwenUploadLabel, 'transcription', qwenUploadConfigured, qwenUploadReady, {
       subgroup: 'upload', processingMode: 'batch',
-      diagnostic: recordingModels.has(QWEN_STT_MODEL) ? 'Model Qwen unggahan tersedia.' : 'Model Qwen tidak ditemukan di worker.',
+      diagnostic: qwenUploadReady ? 'Model Qwen unggahan tersedia.' : !qwenUploadConfigured ? 'URL Qwen unggahan belum diatur.' : 'Model Qwen tidak ditemukan di worker.',
     }),
-    row('recording-q8', 'Qwen Q8 untuk unggahan', 'transcription', Boolean(config.qwenQ8BatchUrl), recordingModels.has(QWEN_GGUF_MODEL), {
+    row('recording-q8', 'Qwen Q8 untuk unggahan', 'transcription', Boolean(!qwen17Only && config.qwenQ8BatchUrl), recordingModels.has(QWEN_GGUF_MODEL), {
       subgroup: 'upload', processingMode: 'batch',
       diagnostic: recordingModels.has(QWEN_GGUF_MODEL) ? 'Model Qwen Q8 batch tersedia.' : 'Worker batch Q8 belum siap.',
     }),
@@ -316,24 +330,24 @@ export async function readAdminSystem({ config, fetchImpl, probe, databaseReady,
       subgroup: 'post_meeting', processingMode: 'batch',
       diagnostic: qwenBatch ? 'Batch pipeline pasca-rapat siap.' : !postMeetingBatch.configured ? 'Pipeline pasca-rapat belum dikonfigurasi.' : 'Worker batch pasca-rapat offline.',
     }),
-    row('live-diarization', 'Pemisah pembicara live', 'diarization', qwenConfigured || seaConfigured || q8LiveConfigured,
+    row('live-diarization', 'Pemisah pembicara live', 'diarization', !qwen17Only && (qwenConfigured || seaConfigured || q8LiveConfigured),
       qwen.diarization || sea?.diarization || q8Live.diarization, {
       subgroup: 'live', processingMode: 'streaming',
       diagnostic: (qwen.diarization || sea?.diarization || q8Live.diarization) ? 'Diarisasi live aktif pada streaming.' : 'Diarisasi live belum siap pada model aktif.',
     }),
     row('recording-nemotron', 'Nemotron-3 untuk unggahan', 'diarization',
-      Boolean(config.qwenQ8BatchUrl || config.recordingDiarizers.includes('nemotron') && (config.recordingSttUrl || config.qwenSttBaseUrl)),
+      Boolean((!qwen17Only && config.qwenQ8BatchUrl) || config.recordingDiarizers.includes('nemotron') && (config.recordingQwen17Url || (!qwen17Only && (config.recordingSttUrl || config.qwenSttBaseUrl)))),
       recordingDiarizers.includes('nemotron'), {
       subgroup: 'upload', processingMode: 'batch',
       diagnostic: recordingDiarizers.includes('nemotron') ? 'Nemotron-3 diarizer tersedia.' : 'Diarizer Nemotron-3 belum terhubung.',
     }),
-    row('recording-pyannote', 'Pyannote JSWOOK untuk unggahan', 'diarization', Boolean(config.recordingPyannoteUrl),
+    row('recording-pyannote', 'Pyannote JSWOOK untuk unggahan', 'diarization', Boolean(!qwen17Only && config.recordingPyannoteUrl),
       recordingDiarizers.includes(PYANNOTE_JSWOOK), {
       subgroup: 'upload', processingMode: 'batch',
-      diagnostic: recordingDiarizers.includes(PYANNOTE_JSWOOK) ? 'Pyannote JSWOOK siap.' : !config.recordingPyannoteUrl ? 'URL Pyannote belum diatur.' : 'Worker Pyannote offline.',
+      diagnostic: recordingDiarizers.includes(PYANNOTE_JSWOOK) ? 'Pyannote JSWOOK siap.' : (!config.recordingPyannoteUrl || qwen17Only) ? 'URL Pyannote belum diatur.' : 'Worker Pyannote offline.',
     }),
     row('recording-pyannote-community', 'Pyannote untuk unggahan', 'diarization',
-      Boolean(config.recordingSttUrl && config.recordingDiarizers.includes('pyannote')), recordingDiarizers.includes('pyannote'), {
+      Boolean(!qwen17Only && config.recordingSttUrl && config.recordingDiarizers.includes('pyannote')), recordingDiarizers.includes('pyannote'), {
       subgroup: 'upload', processingMode: 'batch',
       diagnostic: recordingDiarizers.includes('pyannote') ? 'Pyannote Community siap.' : 'Pyannote belum tersedia di worker STT.',
     }),

@@ -31,8 +31,7 @@ port: 7880
 
 rtc:
   tcp_port: 7881
-  port_range_start: 7882
-  port_range_end: 7882
+  udp_port: 7882
   use_external_ip: false
   node_ip: "${LIVEKIT_NODE_IP}"
 

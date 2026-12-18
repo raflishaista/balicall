@@ -10,11 +10,39 @@ const KDF = { N: 131072, r: 8, p: 1, maxmem: 192*1024*1024 };
 const COOKIE='balicall_session';
 const invalidLogin='Email atau kata sandi tidak sesuai.';
 const invalidActivation='Kode aktivasi tidak valid atau sudah kedaluwarsa.';
+const MAX_ACTIVE_PASSWORD_JOBS=3;
+const MAX_QUEUED_PASSWORD_JOBS=32;
+const PASSWORD_QUEUE_TIMEOUT_MS=10000;
 let passwordJobs=0;
+const passwordQueue=[];
+function acquirePasswordSlot() {
+  if(passwordJobs<MAX_ACTIVE_PASSWORD_JOBS){
+    passwordJobs++;
+    return Promise.resolve();
+  }
+  if(passwordQueue.length>=MAX_QUEUED_PASSWORD_JOBS){
+    return Promise.reject(Object.assign(new Error('Layanan login sedang sibuk. Coba lagi sebentar.'),{status:503}));
+  }
+  return new Promise((resolve,reject)=>{
+    const entry={
+      resolve:()=>{clearTimeout(entry.timer);resolve();},
+      timer:setTimeout(()=>{
+        const idx=passwordQueue.indexOf(entry);
+        if(idx!==-1)passwordQueue.splice(idx,1);
+        reject(Object.assign(new Error('Layanan login sedang sibuk. Coba lagi sebentar.'),{status:503}));
+      },PASSWORD_QUEUE_TIMEOUT_MS),
+    };
+    passwordQueue.push(entry);
+  });
+}
+function releasePasswordSlot() {
+  const next=passwordQueue.shift();
+  if(next)next.resolve();
+  else passwordJobs--;
+}
 async function passwordWork(fn) {
-  if(passwordJobs>=2) throw Object.assign(new Error('Layanan login sedang sibuk. Coba lagi sebentar.'),{status:503});
-  passwordJobs++;
-  try{return await fn();}finally{passwordJobs--;}
+  await acquirePasswordSlot();
+  try{return await fn();}finally{releasePasswordSlot();}
 }
 export function validatePassword(password) {
   if(typeof password!=='string' || [...password].length<8 || [...password].length>128) throw Object.assign(new Error('Kata sandi harus terdiri dari 8–128 karakter.'),{status:400});

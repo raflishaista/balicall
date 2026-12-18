@@ -32,8 +32,16 @@ export function AuthGate() {
     setSession(next); setError(null);
     if (typeof window !== 'undefined' && window.localStorage) {
       try {
-        if (next.user) localStorage.setItem('balicall_active_session', JSON.stringify({ id: next.user.employeeId, t: Date.now() }));
-        else localStorage.removeItem('balicall_active_session');
+        const storage = window.localStorage;
+        const key = 'balicall_active_session';
+        if (next.user) {
+          const marker = `${next.user.employeeId}:${next.user.isGuest ? 'guest' : 'user'}`;
+          if (typeof storage.getItem !== 'function' || storage.getItem(key) !== marker) {
+            storage.setItem(key, marker);
+          }
+        } else if (typeof storage.getItem !== 'function' || storage.getItem(key) !== null) {
+          storage.removeItem(key);
+        }
       } catch {}
     }
   }, []);
@@ -59,7 +67,7 @@ export function AuthGate() {
       setError('Sesi sudah berakhir. Silakan masuk kembali.');
     };
     const onStorage = (e: StorageEvent) => {
-      if (e.key === 'balicall_active_session') void check();
+      if (e.key === 'balicall_active_session' && e.oldValue !== e.newValue) void check();
     };
     const onKicked = () => {
       setKickedOpen(true);

@@ -1,0 +1,167 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import express from 'express';
+import { attachAuth, hashPassword } from '../auth.js';
+import { loadConfig } from '../config.js';
+import { readAdminSystem } from '../adminMonitoring.js';
+import { createMcpReview } from '../mcpReview.js';
+import { MeetingStore } from '../meetingStore.js';
+
+test('P2 Login 503 fix: concurrent logins queue cleanly instead of rejecting with HTTP 503', async () => {
+  const passwordHash = await hashPassword('CorrectHorseBattery9');
+  let sessionCounter = 0;
+  const fakeStore = {
+    async account(email) {
+      if (email === 'emp@balitower.co.id') {
+        return {
+          employee_id: 'BT-10001',
+          display_name: 'Karyawan Uji',
+          email: 'emp@balitower.co.id',
+          department: 'IT',
+          role: 'employee',
+          status: 'active',
+          password_hash: passwordHash,
+        };
+      }
+      return null;
+    },
+    async hasActiveSession() {
+      return false;
+    },
+    async createSession() {
+      sessionCounter++;
+      return true;
+    },
+  };
+
+  const config = loadConfig({ AUTH_ENABLED: 'true' });
+  const app = express();
+  app.use(express.json());
+  attachAuth(app, config, fakeStore);
+  app.use((err, _req, res, _next) => {
+    res.status(err.status || 500).json({ error: err.message });
+  });
+
+  const server = await new Promise(resolve => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const { port } = server.address();
+
+  try {
+    // Fire 6 simultaneous login requests (exceeds MAX_ACTIVE_PASSWORD_JOBS=3)
+    const responses = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: 'emp@balitower.co.id',
+            password: 'CorrectHorseBattery9',
+          }),
+        }),
+      ),
+    );
+    const statuses = responses.map(r => r.status);
+    assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200], `Expected all 200s, got ${statuses.join(',')}`);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('P2 Model status consistency: Admin monitoring reports Qwen 1.7B upload as ready when RECORDING_QWEN_17B_URL is active', async () => {
+  const config = loadConfig({
+    QWEN_17B_ONLY: 'true',
+    QWEN_LIVE_STT_URL: '/qwen-live-stt/asr',
+    QWEN_LIVE_STT_SECRET: 's'.repeat(40),
+    RECORDING_QWEN_17B_URL: 'http://10.0.11.59:8022/v1',
+    RECORDING_STT_DIARIZERS: 'none,nemotron',
+    // Simulate missing/unused legacy 0.6B URL so only 1.7B upload is active
+    QWEN_STT_BASE_URL: '',
+  });
+
+  const fetchImpl = async (url) => {
+    const href = String(url);
+    if (href.includes('/health')) {
+      return {
+        ok: true,
+        headers: new Headers({ date: new Date().toUTCString() }),
+        async json() {
+          return {
+            status: 'ok',
+            ready: true,
+            streaming: true,
+            native: true,
+            model: 'qwen3-asr-0.6b-live',
+            loadedModel: 'qwen3-asr-1.7b',
+            diarization: false,
+          };
+        },
+      };
+    }
+    throw new Error('Unexpected fetch ' + href);
+  };
+
+  const report = await readAdminSystem({
+    config,
+    fetchImpl,
+    probe: async () => [],
+    databaseReady: async () => true,
+    databaseVersion: async () => 'PostgreSQL 16',
+    recordingCapabilities: async () => new Map([['qwen3-asr-1.7b', ['none', 'nemotron']]]),
+    postMeetingBatch: { configured: false, async workerReady() { return false; } },
+  });
+
+  const byId = Object.fromEntries(report.services.map(s => [s.id, s]));
+  assert.equal(byId['recording-qwen'].label, 'Qwen 1.7B untuk unggahan');
+  assert.equal(byId['recording-qwen'].status, 'ready');
+  assert.equal(byId['recording-nemotron'].status, 'ready');
+  assert.equal(byId['qwen-live'].label, 'Qwen 1.7B Live');
+  assert.equal(byId['qwen-live'].status, 'ready');
+  // Retired non-1.7B services must be not_configured rather than falsely unavailable
+  assert.equal(byId['recording-stt'].status, 'not_configured');
+  assert.equal(byId['recording-sea'].status, 'not_configured');
+  assert.equal(byId['recording-q8'].status, 'not_configured');
+});
+
+test('P2 Empty MCP review: unauthenticated MCP client with zero tasks resolves ready with empty operations instead of blocked error', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'qa-mcp-empty-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const store = new MeetingStore(join(dir, 'meetings.json'));
+  const meeting = store.join('Rapat Tanpa Tugas', {
+    employeeId: 'BT-10001',
+    employeeName: 'Host',
+    department: 'IT',
+  });
+  store.transact(() => {
+    store.get(meeting.id).status = 'ended';
+    store.get(meeting.id).summary = {
+      title: 'Rapat Tanpa Tugas',
+      generatedAt: '2026-12-18T08:00:00Z',
+      overview: 'Diskusi umum tanpa action item.',
+      keyPoints: ['Status berjalan normal'],
+      decisions: [],
+      actionItems: [],
+      followUps: [],
+    };
+  });
+
+  const unauthenticatedClient = {
+    authenticated: false,
+    configured: false,
+  };
+
+  const reviewService = createMcpReview({
+    store,
+    client: unauthenticatedClient,
+    plan: async () => {},
+    destination: 'mock',
+  });
+
+  const result = await reviewService.review(meeting.id, 'BT-10001');
+  assert.equal(result.status, 'ready');
+  assert.deepEqual(result.operations, []);
+  assert.equal(result.error, null);
+});

@@ -297,3 +297,85 @@ test('Portal BaliTower SSO button is hidden by default and preserves invite code
     await act(async () => root?.unmount());
   }
 });
+
+test('multi-tab storage sync writes deterministic session marker once and never ping-pongs /auth/session', async () => {
+  const listeners = new Map();
+  const storageMap = new Map();
+  let setItemWrites = 0;
+  let sessionRequests = 0;
+
+  const localStorage = {
+    getItem(key) { return storageMap.has(key) ? storageMap.get(key) : null; },
+    setItem(key, value) {
+      setItemWrites++;
+      const oldValue = localStorage.getItem(key);
+      storageMap.set(key, String(value));
+      // Simulate sibling tab reacting to StorageEvent and calling /auth/session -> accept()
+      if (oldValue !== String(value)) {
+        const handler = listeners.get('storage');
+        if (handler) handler({ key, oldValue, newValue: String(value) });
+      }
+    },
+    removeItem(key) {
+      storageMap.delete(key);
+    },
+  };
+
+  globalThis.window = {
+    addEventListener(type, fn) { listeners.set(type, fn); },
+    removeEventListener(type) { listeners.delete(type); },
+    localStorage,
+  };
+
+  const dependencies = {
+    react: React,
+    'react/jsx-runtime': require('react/jsx-runtime'),
+    './App': { __esModule: true, default: () => null },
+    './api': {
+      AUTH_EXPIRED_EVENT: 'expired',
+      setAuthCsrfToken() {},
+      apiRequest: async (path) => {
+        if (path === '/auth/session') {
+          sessionRequests++;
+          return { enabled: true, user: { employeeId: 'BT-10001', name: 'Multi Tab User', isGuest: false } };
+        }
+        throw new Error('Unexpected path ' + path);
+      },
+    },
+    './accountScope': { setAccountScope() {} },
+    './summaryHistory': { clearSummarySession() {} },
+    './usePreferences': { usePreferences: () => ({ preferences: {} }) },
+    './BalitowerLoading': { BalitowerLoading: () => null },
+    './pushNotifications': { disablePush: async () => {} },
+    'lucide-react': { AlertCircle: () => null, Eye: () => null, EyeOff: () => null, Loader2: () => null, LockKeyhole: () => null, Mail: () => null },
+  };
+
+  const source = readFileSync(new URL('../src/AuthGate.tsx', import.meta.url), 'utf8');
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const exports = {};
+  new Function('exports', 'require', code)(exports, name => dependencies[name] || {});
+
+  let root;
+  try {
+    await act(async () => {
+      root = create(React.createElement(exports.AuthGate));
+    });
+    // Initial check writes marker once; sibling reaction runs check() once and sees identical marker -> stops (no loop!)
+    assert.equal(storageMap.get('balicall_active_session'), 'BT-10001:user');
+    assert.equal(setItemWrites, 1, 'localStorage.setItem must not rewrite identical session marker');
+    assert.ok(sessionRequests <= 2, `Expected at most 2 session checks, got ${sessionRequests}`);
+
+    // Identical oldValue/newValue storage event must be ignored completely
+    const before = sessionRequests;
+    await act(async () => {
+      listeners.get('storage')?.({
+        key: 'balicall_active_session',
+        oldValue: 'BT-10001:user',
+        newValue: 'BT-10001:user',
+      });
+    });
+    assert.equal(sessionRequests, before);
+  } finally {
+    await act(async () => root?.unmount());
+  }
+});

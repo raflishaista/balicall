@@ -17,7 +17,8 @@ export function ParticipantVideoTile({ trackRef, spotlight = false, mirrorLocalV
   const mediaTrack = isTrackReference(trackRef) ? trackRef.publication.track?.mediaStreamTrack : undefined;
   const [failedTrack, setFailedTrack] = useState<MediaStreamTrack | undefined>();
   const unavailable = useTrackUnavailable(mediaTrack);
-  const showVideo = !cameraMuted && !unavailable && failedTrack !== mediaTrack;
+  const keepVideoMounted = !cameraMuted && isTrackReference(trackRef) && Boolean(mediaTrack && mediaTrack.readyState !== 'ended') && failedTrack !== mediaTrack;
+  const showVideo = keepVideoMounted && !unavailable;
   const displayName = participant.name || participant.identity;
 
   return <ParticipantTile
@@ -27,14 +28,18 @@ export function ParticipantVideoTile({ trackRef, spotlight = false, mirrorLocalV
     data-spotlight={spotlight ? 'true' : 'false'}
     aria-label={`${displayName}${participant.isLocal ? ' (Kamu)' : ''}`}
   >
-    {showVideo && isTrackReference(trackRef) ? <VideoTrack
+    {keepVideoMounted && isTrackReference(trackRef) && <VideoTrack
       trackRef={trackRef}
       className={`participant-video ${participant.isLocal && mirrorLocalVideo ? 'is-local-video' : ''}`}
-      style={{ transform: participant.isLocal && mirrorLocalVideo ? 'scaleX(-1)' : 'none' }}
+      style={{
+        transform: participant.isLocal && mirrorLocalVideo ? 'scaleX(-1)' : 'none',
+        ...(showVideo ? {} : { opacity: 0, pointerEvents: 'none' }),
+      }}
       autoPlay playsInline muted
       aria-label={`Video kamera ${displayName}`}
       onError={() => setFailedTrack(mediaTrack)}
-    /> : <>
+    />}
+    {!showVideo && <>
       <span className={`participant-avatar ${participant.isLocal ? 'is-local' : ''}`}>{initials(displayName)}</span>
       <span className="camera-placeholder"><VideoOff size={13} />{cameraMuted ? 'Kamera mati' : 'Video tidak tersedia'}</span>
     </>}

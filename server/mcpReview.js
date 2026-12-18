@@ -61,7 +61,6 @@ export function createMcpReview({store,client,plan,destination=''}) {
     return {isHost:true,revision:record.revision,planDigest:record.planDigest || '',status:record.status,
       canDecide:host && ['pending','ready','rejected','blocked'].includes(record.status),
       operations:host?record.operations:[],
-      operations:host?record.operations:[],
       evidence:host?(summaryOf(meeting)?.sourceEvidence?.items || []):[],
       options:host?record.options || {}:{},
       error:record.error || null,
@@ -79,7 +78,17 @@ export function createMcpReview({store,client,plan,destination=''}) {
       return publicRecord(record, actor, meeting);
     }
     if(locks.has(id))return publicRecord(record,actor,meeting);
-    if(!client.authenticated) {save(id,record.revision,{status:'blocked',error:'Koneksi akun IT Project belum tersedia.'});return publicRecord(record,actor,meeting);}
+    const summaryClaims=['actionItems','taskUpdates','taskEdits','projectCreations','projectUpdates','sprintOperations'].flatMap(field=>summary?.[field] || []);
+    if(!client.authenticated) {
+      if(!summaryClaims.length) {
+        const markers=Object.fromEntries(fields.map(field=>[field,meeting[field] || {}]));
+        const planDigest=hash({operations:[],conditions:[],markers});
+        save(id,record.revision,{status:'ready',operations:[],reads:[],markers,options:{},planDigest,note:null,error:null});
+        return publicRecord(record,actor,meeting);
+      }
+      save(id,record.revision,{status:'blocked',error:'Koneksi akun IT Project belum tersedia.'});
+      return publicRecord(record,actor,meeting);
+    }
     locks.add(id);
     try {
       const shadow={meetings:structuredClone(store.meetings),get(key){return this.meetings.get(key)},transact(fn){return fn()}};

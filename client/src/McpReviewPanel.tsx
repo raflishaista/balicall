@@ -297,6 +297,7 @@ export function McpReviewPanel({
       );
 
       if (!signal?.aborted) setReview(result);
+      return result;
     } catch (e) {
       if (!signal?.aborted) {
         setReview(null);
@@ -304,6 +305,7 @@ export function McpReviewPanel({
           ? e.message
           : 'Status persetujuan belum dapat dimuat.');
       }
+      return null;
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
@@ -314,8 +316,19 @@ export function McpReviewPanel({
     let timer: ReturnType<typeof setTimeout>;
 
     const refresh = async () => {
-      await load(controller.signal);
-      if (!controller.signal.aborted) timer = setTimeout(refresh, 5000);
+      const latest = await load(controller.signal);
+      const settledEmpty = Boolean(
+        latest &&
+        !latest.operations.length &&
+        !latest.error &&
+        !latest.note &&
+        !latest.results?.length &&
+        !['pending', 'sending', 'needs_check'].includes(latest.status)
+      );
+      const settledFinal = Boolean(latest && ['sent', 'rejected'].includes(latest.status));
+      if (!controller.signal.aborted && !settledEmpty && !settledFinal) {
+        timer = setTimeout(refresh, 5000);
+      }
     };
 
     void refresh();
@@ -519,6 +532,15 @@ export function McpReviewPanel({
   };
 
   if (!cleanMeetingId || !review?.isHost) return null;
+  const hasNothingToReview =
+    !loading &&
+    !error &&
+    !review.error &&
+    !review.note &&
+    !review.results?.length &&
+    !review.operations.length &&
+    !['pending', 'sending', 'needs_check'].includes(review.status);
+  if (hasNothingToReview) return null;
 
   const groups = ['Project', 'Task dan subtask', 'Sprint', 'Lainnya'];
 
