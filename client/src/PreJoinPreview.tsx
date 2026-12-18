@@ -75,10 +75,10 @@ export function PreJoinPreview({ media, employeeName, blocked, mirror = true, on
           disabled={blocked}
           onChange={event => onChangeTranscriptionProvider?.(event.target.value as 'auto' | 'browser' | 'server')}
         >
-          {transcriptionModel !== 'qwen3-asr-1.7b-live' && <><option value="auto">
+          <option value="auto">
             Otomatis ({isChromiumBrowser() ? 'Browser · Chromium' : 'Server · Non-Chromium'})
           </option>
-          <option value="browser">Browser (Web Speech API)</option></>}
+          <option value="browser">Browser (Web Speech API)</option>
           <option value="server" disabled={!sttConfigured}>
             Server{!sttConfigured ? ' · belum tersedia' : ''}
           </option>

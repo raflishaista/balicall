@@ -346,8 +346,8 @@ export function loadConfig(env = process.env) {
   }
   if (config.qwen17Only) {
     if (!config.qwenLiveSttUrl || !config.recordingQwen17Url) throw Error('Missing Qwen 1.7B endpoint');
-    config.sttProvider='server';
-    config.sttModel='qwen3-asr-1.7b-live';
+    config.sttProvider = env.STT_PROVIDER === 'browser' ? 'browser' : 'server';
+    config.sttModel = 'qwen3-asr-1.7b-live';
     config.sttModels=[config.sttModel];
     config.recordingSttModel = QWEN_17B_BATCH_MODEL;
     config.recordingSttModels = config.recordingQwen17Url ? [QWEN_17B_BATCH_MODEL] : [];

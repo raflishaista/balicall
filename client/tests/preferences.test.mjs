@@ -55,6 +55,13 @@ test('AI defaults respect explicit Browser, automatic provider, and advertised m
   assert.equal(resolveTranscriptionPreferences({ ...preferences, transcriptionProvider: 'browser' }, true, models, 'small', 'server').provider, 'browser');
   assert.equal(resolveTranscriptionPreferences({ ...DEFAULT_PREFERENCES, transcriptionProvider: 'auto' }, true, models, 'small', 'server').provider, 'server');
   assert.equal(resolveTranscriptionPreferences(DEFAULT_PREFERENCES, true, models, 'small', 'browser').provider, 'browser');
+  // Even when Qwen 1.7B Live is the sole server model, Browser and Auto choices remain selectable
+  assert.equal(resolveTranscriptionPreferences({ ...DEFAULT_PREFERENCES, transcriptionProvider: 'browser' }, true, ['qwen3-asr-1.7b-live'], 'qwen3-asr-1.7b-live', 'server').provider, 'browser');
+  assert.deepEqual(resolveTranscriptionPreferences({ ...DEFAULT_PREFERENCES, transcriptionProvider: 'server' }, true, ['qwen3-asr-1.7b-live'], 'qwen3-asr-1.7b-live', 'server'), {
+    provider: 'server',
+    model: 'qwen3-asr-1.7b-live',
+    notice: null,
+  });
 });
 
 test('unavailable services and models fall back with a notice instead of requesting unsupported models', () => {

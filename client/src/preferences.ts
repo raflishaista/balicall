@@ -155,9 +155,6 @@ export const QWEN_GGUF_NOTICE = 'Qwen Q8 memproses audio per potongan di PC. Dia
 export const QWEN_DIARIZATION_NOTICE = 'Qwen + Nemotron eksperimental: label pembicara berlaku per potongan audio, bukan nama orang atau identitas tetap sepanjang rapat. Suara bertumpuk belum dipisahkan. Batch pasca-rapat belum tersedia untuk Qwen.';
 
 export function resolveTranscriptionPreferences(preferences: MeetingPreferences, configured: boolean, models: string[], defaultModel: string, defaultProvider: 'browser' | 'server') {
-  if (defaultModel === 'qwen3-asr-1.7b-live') {
-    return {provider:'server' as const, model:defaultModel, notice:configured ? null : 'Qwen 1.7B belum siap. Subtitle live belum tersedia.'};
-  }
   const requested = preferences.transcriptionProvider === 'auto' ? defaultProvider : preferences.transcriptionProvider;
   const provider: 'browser' | 'server' = requested === 'server' && configured ? 'server' : 'browser';
   const model = models.includes(preferences.transcriptionModel) ? preferences.transcriptionModel

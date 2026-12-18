@@ -2625,8 +2625,11 @@ async function syncActionItemsToItProject(
   }));
 
   app.post('/api/meetings/:id/transcript', (req, res) => {
-    if (config.qwen17Only && req.body?.sttModel !== config.sttModel) return res.status(400).json({error:'Hanya transkrip Qwen 1.7B yang diterima.'});
-    if (config.qwen17Only || [QWEN_LIVE_MODEL,QWEN_GGUF_LIVE_MODEL,MING_LIVE_MODEL,SEA_LIVE_MODEL].includes(req.body?.sttModel)) {
+    const isStreamingFinal = Boolean(req.body?.sttModel || req.body?.final !== undefined);
+    if (isStreamingFinal && config.qwen17Only && req.body?.sttModel !== config.sttModel) {
+      return res.status(400).json({ error: 'Model transkripsi server tidak sesuai konfigurasi.' });
+    }
+    if (['qwen3-asr-1.7b-live', QWEN_LIVE_MODEL, QWEN_GGUF_LIVE_MODEL, MING_LIVE_MODEL, SEA_LIVE_MODEL].includes(req.body?.sttModel)) {
       let final;
       try {
         final = validateLiveFinal(req.body.final,req.speakerId);
