@@ -242,7 +242,9 @@ test('syncBrowserHistory updates pushState and replaceState appropriately', () =
 });
 
 
-test('documentation participates in browser history', () => {
+test('documentation participates in browser history and preserves route on #docs-* anchors', () => {
   assert.equal(routeToHash({view:'documentation'}), '#/documentation');
   assert.deepEqual(hashToRoute('#/documentation'), {view:'documentation'});
+  assert.deepEqual(hashToRoute('#docs-models'), {view:'documentation'});
+  assert.deepEqual(hashToRoute('#docs-start', {view:'home'}), {view:'documentation'});
 });

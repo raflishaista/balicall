@@ -14,7 +14,7 @@ export function AIServicesPanel({ health, checking, error, checkedAt, onRefresh 
         <div><dt>Transkripsi Server</dt><dd>{health.sttConfigured ? 'Terkonfigurasi' : 'Belum dikonfigurasi'}</dd></div>
       </dl>
       {provider === 'demo' && <p className="settings-notice">Mode demo hanya menampilkan transkrip dan tidak membuat ringkasan AI, keputusan, atau tugas otomatis. Admin perlu mengonfigurasi penyedia AI untuk ringkasan sebenarnya.</p>}
-      <p className="settings-field-help">Pemeriksaan ini membaca konfigurasi API, bukan menguji inferensi model. Ketersediaan dan waktu respons AI, Whisper, serta model diarization baru dapat dipastikan saat memproses permintaan.</p>
+      <p className="settings-field-help">Pemeriksaan ini membaca konfigurasi API, bukan menguji inferensi model. Ketersediaan dan waktu respons layanan AI, transkripsi server, serta model diarization baru dapat dipastikan saat memproses permintaan.</p>
     </>}
     <div className="ai-services-actions"><button type="button" className="button-secondary" disabled={checking} onClick={onRefresh}>{checking ? 'Memeriksa…' : error ? 'Coba lagi' : 'Periksa ulang layanan'}</button>{checkedAt && <small>Pemeriksaan terakhir: {new Date(checkedAt).toLocaleTimeString('id-ID')}</small>}</div>
   </section>;

@@ -30,6 +30,7 @@
 .login-guest-button{width:100%;margin-top:14px;padding:14px;border:1px solid #bdd6f4;border-radius:8px;background:#f1f7ff;color:#004b91;font:inherit;cursor:pointer}
 .login-page button:disabled,.login-page input:disabled{opacity:.6;cursor:not-allowed}
 .login-assistance{text-align:center;margin-top:26px;color:#61769d;font-size:14px}
+.login-assistance-sep{display:inline-block;margin:0 8px;color:#94a8c9;text-decoration:none}
 .login-admin-help,.login-help{font-size:12px;line-height:1.6;color:#61769d}
 .login-admin-help{text-align:center;margin-top:20px}
 .login-form-footer{text-align:center;color:#61769d;font-size:12px;margin-top:40px}
@@ -39,7 +40,7 @@
 .login-page button:focus-visible{outline:3px solid #59aaff;outline-offset:4px}
 @media(min-width:1100px) and (max-height:820px){.login-story-copy{margin-top:36px}.login-story h1{font-size:48px}.login-devices{max-height:340px}.login-description{margin-bottom:24px}.login-form-panel{padding:40px 60px}}
 @media(max-width:900px){.login-page{grid-template-columns:42% 58%}.login-story{padding:28px}.login-story h1{font-size:37px}.login-devices{width:160%;margin:40px -30%}.login-form-panel{padding:36px}}
-@media(max-width:650px){.login-page{display:block}.login-story{min-height:auto;padding:24px}.login-logo{width:150px}.login-story-copy{margin-top:28px}.login-story h1{font-size:33px}.login-story-copy p{font-size:13px;max-width:360px}.login-devices{display:none}.login-story-footer{display:none}.login-form-panel{padding:32px 24px;min-height:calc(100dvh - 270px)}.login-form-panel h2{font-size:30px}.login-description{font-size:14px;margin-bottom:26px}.login-field input{padding:15px 0}.login-form-footer{margin-top:32px}}
+@media(max-width:650px){.login-page{display:block}.login-story{min-height:auto;padding:24px}.login-logo{width:150px}.login-story-copy{margin-top:28px}.login-story h1{font-size:33px}.login-story-copy p{font-size:13px;max-width:360px}.login-devices{display:none}.login-story-footer{display:none}.login-form-panel{padding:32px 24px;min-height:calc(100dvh - 270px);justify-content:flex-start}.login-form-content{margin:0 auto}.login-form-panel h2{font-size:30px}.login-description{font-size:14px;margin-bottom:26px}.login-field input{padding:15px 0}.login-form-footer{margin-top:32px}}
 @media(prefers-reduced-motion:reduce){.login-page .ui-spinner{animation:none}}
 
 .login-conflict-backdrop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,21,36,.7);backdrop-filter:blur(4px);z-index:999}

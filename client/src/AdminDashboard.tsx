@@ -2969,6 +2969,7 @@ function AdminSystem({ readOnly = false }: { readOnly?: boolean }) {
   const operationalCount = data?.services.filter(s => s.status === 'ready' || s.status === 'operational').length ?? 0;
   const degradedCount = data?.services.filter(s => s.status === 'degraded').length ?? 0;
   const unavailableCount = data?.services.filter(s => s.status === 'unavailable').length ?? 0;
+  const unverifiedCount = data?.services.filter(s => s.status === 'unverified').length ?? 0;
   const notConfiguredCount = data?.services.filter(s => s.status === 'not_configured').length ?? 0;
 
   return (
@@ -3070,6 +3071,16 @@ function AdminSystem({ readOnly = false }: { readOnly?: boolean }) {
                   <small className="admin-check-time">Worker atau endpoint offline</small>
                 </div>
               </div>
+              {unverifiedCount > 0 && (
+                <div className="admin-kpi">
+                  <Info size={22} className="admin-kpi-icon is-primary" aria-hidden="true" />
+                  <div>
+                    <dt>Terkonfigurasi</dt>
+                    <dd>{numberFormat.format(unverifiedCount)}</dd>
+                    <small className="admin-check-time">Aktif tanpa probe otomatis</small>
+                  </div>
+                </div>
+              )}
               <div className="admin-kpi">
                 <MinusCircle size={22} className="admin-kpi-icon is-muted" aria-hidden="true" />
                 <div>

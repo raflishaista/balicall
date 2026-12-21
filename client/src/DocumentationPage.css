@@ -34,7 +34,8 @@
 .documentation-toc > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .documentation-toc a { display: inline-flex; padding: 7px 11px; border: 1px solid #c9dff5; border-radius: 7px; background: #fff; color: #1b5f9c; font-size: 12px; text-decoration: none; }
 .documentation-toc a:hover,.documentation-toc a:focus-visible { background: #eaf4ff; text-decoration: underline; }
-.documentation-section h2 { scroll-margin-top: 22px; }
+.documentation-section h2 { scroll-margin-top: 88px; }
+.documentation-section h2:focus { outline: none; }
 .documentation-section > p + .documentation-steps,.documentation-section > p + .documentation-figure { margin-top: 16px; }
 .documentation-steps { gap: 11px; padding-left: 27px; font-size: 14px; }
 .documentation-steps li { padding-left: 5px; }

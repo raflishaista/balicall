@@ -35,7 +35,7 @@
 }
 
 * { box-sizing: border-box; }
-html { zoom: var(--ui-scale, 0.8); }
+html { zoom: var(--ui-scale, 0.8); scroll-padding-top: 76px; }
 html, body, #root { min-height: 100%; margin: 0; }
 body { min-width: 320px; min-height: var(--ui-vh, 100vh); min-height: var(--ui-dvh, 100dvh); background: var(--canvas); color: var(--ink); }
 button, input, select { font: inherit; }

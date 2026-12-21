@@ -1,4 +1,4 @@
-.app-header-call { position: relative; }
+.app-header-call { position: relative; z-index: 35; }
 .app-header-call .call-brand { min-width: 0; }
 
 .meeting-info { position: relative; min-width: 0; }

@@ -228,7 +228,7 @@ function AISettings({ draft, update, transcription, aiStatus }: {
           />
         </div>
       )}
-      <p className="settings-field-help">Browser dan WhisperLiveKit belum mendukung diarization pada alur ini. Pilihan Otomatis mengikuti layanan yang dipakai saat bergabung. Pada Qwen Live, label pembicara berlaku selama satu sesi mikrofon. Pada model berbasis potongan audio, label berlaku per potongan. Label ini tidak mengenali nama atau NIK karyawan.</p>
+      <p className="settings-field-help">Transkripsi Browser dan model live tanpa diarizer aktif merekam ucapan per perangkat peserta tanpa memisahkan beberapa suara pada satu mikrofon. Pilihan Otomatis mengikuti layanan yang dipakai saat bergabung. Label pembicara diarization (bila aktif) tidak mengenali nama atau NIK karyawan secara otomatis.</p>
       <p className="settings-field-help" role="status">{!transcription ? 'Konfigurasi layanan belum dapat diperiksa. Pilihan Otomatis dan Browser tetap tersedia.' : !transcription.configured ? 'Layanan Server belum dikonfigurasi. Jika dipilih sebelumnya, rapat memakai Browser.' : 'Pilihan model mengikuti konfigurasi server. Kesiapan pemrosesan suara diperiksa saat digunakan dalam rapat.'}</p>
       {missingModel && <p className="settings-notice" role="status">Model tersimpan belum tersedia. Rapat berikutnya memakai model default yang tersedia.</p>}
       <p className="settings-field-help">Model berlaku saat layanan Server digunakan. Kamu tetap dapat mengganti bahasa, layanan, dan model di ruang rapat. Perubahan di ruang rapat tidak mengubah default ini.</p>

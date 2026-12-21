@@ -379,3 +379,72 @@ test('multi-tab storage sync writes deterministic session marker once and never 
     await act(async () => root?.unmount());
   }
 });
+
+test('same-tab hashchange to invite link updates guest room code and clears stale guest error', async () => {
+  const listeners = new Map();
+  globalThis.window = {
+    location: { hash: '#/home', search: '' },
+    addEventListener(type, fn) { listeners.set(type, fn); },
+    removeEventListener(type) { listeners.delete(type); },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  };
+  const dependencies = {
+    react: React,
+    'react/jsx-runtime': require('react/jsx-runtime'),
+    './App': { __esModule: true, default: () => null },
+    './api': {
+      AUTH_EXPIRED_EVENT: 'expired',
+      setAuthCsrfToken() {},
+      apiRequest: async (path) => {
+        if (path === '/auth/guest') throw new Error('Undangan tidak tersedia atau rapat sudah selesai.');
+        return { enabled: true, user: null };
+      },
+    },
+    './accountScope': { setAccountScope() {} },
+    './summaryHistory': { clearSummarySession() {} },
+    './usePreferences': { usePreferences: () => ({ preferences: {} }) },
+    './BalitowerLoading': { BalitowerLoading: () => null },
+    './pushNotifications': { disablePush: async () => {} },
+    'lucide-react': { AlertCircle: () => null, Eye: () => null, EyeOff: () => null, Loader2: () => null, LockKeyhole: () => null, Mail: () => null, User: () => null },
+  };
+  const source = readFileSync(new URL('../src/AuthGate.tsx', import.meta.url), 'utf8');
+  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const exports = {};
+  new Function('exports', 'require', code)(exports, name => dependencies[name] || {});
+
+  let root;
+  try {
+    await act(async () => {
+      root = create(React.createElement(exports.LoginPage, {
+        checking: false,
+        serviceError: null,
+        unavailable: false,
+        onRetry: async () => {},
+        onAuthenticated: () => {},
+      }));
+    });
+    // Switch to guest mode and trigger 404 error with ZZZZZ
+    await act(async () => {
+      root.root.findByProps({ className: 'login-guest-button' }).props.onClick();
+    });
+    const guestInputs = root.root.findAllByType('input');
+    await act(async () => {
+      guestInputs[0].props.onChange({ target: { value: 'Tamu' } });
+      guestInputs[1].props.onChange({ target: { value: 'ZZZZZ' } });
+    });
+    await act(async () => {
+      await root.root.findByType('form').props.onSubmit({ preventDefault() {} });
+    });
+    assert.equal(root.root.findAllByProps({ role: 'alert' }).length, 1);
+
+    // Now navigate in-place via hashchange to #/lobby?intent=join&code=AB12C
+    globalThis.window.location.hash = '#/lobby?intent=join&code=ab12c';
+    await act(async () => {
+      listeners.get('hashchange')?.();
+    });
+    assert.equal(root.root.findAllByProps({ role: 'alert' }).length, 0, 'Stale guest error should be cleared');
+    assert.equal(root.root.findAllByType('input').some(i => i.props.value === 'AB12C'), true, 'Invite code should update to AB12C');
+  } finally {
+    await act(async () => root?.unmount());
+  }
+});

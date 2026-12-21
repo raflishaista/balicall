@@ -193,7 +193,7 @@ function readPortalCallbackState(): { error: string | null; conflictEmail: strin
 export function LoginPage({checking,serviceError,unavailable,portalLoginEnabled=false,portalLoginLabel='Masuk dengan Portal BaliTower',onRetry,onAuthenticated}:{
   checking:boolean;serviceError:string|null;unavailable:boolean;portalLoginEnabled?:boolean;portalLoginLabel?:string;onRetry:()=>Promise<void>;onAuthenticated:(session:Session)=>void;
 }) {
-  const [pendingInviteCode] = useState(() => readPendingInviteCode());
+  const [pendingInviteCode, setPendingInviteCode] = useState(() => readPendingInviteCode());
   const [portalInitial] = useState(() => readPortalCallbackState());
   const [mode,setMode]=useState<'login'|'activate'|'request'|'guest'>(() => portalInitial.conflictEmail || portalInitial.error ? 'login' : pendingInviteCode ? 'guest' : 'login');
   const [guestName,setGuestName]=useState(''),[inviteCode,setInviteCode]=useState(() => pendingInviteCode),[requestName,setRequestName]=useState('');
@@ -206,7 +206,29 @@ export function LoginPage({checking,serviceError,unavailable,portalLoginEnabled=
       : null
   );
   const lock=useRef(false);
-  const switchMode=(next:'login'|'activate'|'request'|'guest')=>{setMode(next);setError(null);setNotice(null);setConflictModal(null);setRequestName('');setPassword('');setCode('');setShow(false);};
+  const formPanelRef=useRef<HTMLElement>(null);
+  const switchMode=(next:'login'|'activate'|'request'|'guest')=>{
+    setMode(next);setError(null);setNotice(null);setConflictModal(null);setRequestName('');setPassword('');setCode('');setShow(false);
+    if(typeof window!=='undefined' && typeof formPanelRef.current?.scrollIntoView==='function') {
+      const rect = formPanelRef.current.getBoundingClientRect?.();
+      if (rect && rect.top < 0) formPanelRef.current.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
+  };
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    const onHashChange = () => {
+      const nextCode = readPendingInviteCode();
+      setPendingInviteCode(nextCode);
+      if (nextCode) {
+        setInviteCode(nextCode);
+        setMode('guest');
+        setError(null);
+        setNotice(null);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
   const startPortalLogin=(force=false)=>{
     if(lock.current||checking||unavailable||!portalLoginEnabled)return;
     const effectiveInvite=(mode==='guest'?inviteCode.trim():pendingInviteCode).trim();
@@ -265,7 +287,7 @@ export function LoginPage({checking,serviceError,unavailable,portalLoginEnabled=
       <img className="login-devices" src={devices} width={1536} height={1024} decoding="async" alt="" />
       <span className="login-story-footer">Bali Tower Sentra</span>
     </section>
-    <section className="login-form-panel">
+    <section ref={formPanelRef} className="login-form-panel">
       <div className="login-form-content"><span className="login-kicker">BaliCall</span><h2>{mode==='guest'?'Gabung sebagai tamu':mode==='login'?'Masuk ke BaliCall':mode==='request'?'Request aktivasi akun':'Aktivasi akun BaliCall'}</h2>
       <p className="login-description">{mode==='guest'?(pendingInviteCode?`Anda diundang ke ruang rapat (${pendingInviteCode}). Masukkan nama Anda untuk masuk sebagai tamu, atau masuk dengan akun perusahaan di bawah.`:'Gunakan kode undangan tamu dari peserta rapat. Tidak perlu akun perusahaan.'):mode==='login'?(pendingInviteCode?`Masuk dengan akun perusahaan untuk langsung bergabung ke ruang ${pendingInviteCode}.`:'Gunakan akun perusahaan untuk melanjutkan.'):mode==='request'?'Isi nama, email, dan kata sandi yang diinginkan. Permintaan akan ditinjau oleh admin sebelum akun diaktifkan untuk masuk.':'Masukkan kode dari admin dan tentukan kata sandi Anda.'}</p>
       {checking && <p role="status" className="login-notice"><Loader2 className="ui-spinner" size={17} />Memeriksa sesi…</p>}
@@ -306,7 +328,7 @@ export function LoginPage({checking,serviceError,unavailable,portalLoginEnabled=
         </>
       )}
       {mode!=='activate' && mode!=='request' && <button className="login-guest-button" type="button" disabled={disabled} onClick={()=>switchMode(mode==='guest'?'login':'guest')}>{mode==='guest'?'Masuk dengan akun perusahaan (jika punya akun)':pendingInviteCode?`Gabung sebagai tamu (${pendingInviteCode})`:'Gabung sebagai tamu'}</button>}
-      <div className="login-assistance"><span>{mode==='login'?'Pertama kali masuk?':'Sudah punya kata sandi?'}</span> {mode==='login'?<><button className="login-text-button" type="button" disabled={checking||pending} onClick={()=>switchMode('activate')}>Aktivasi akun</button><span>·</span><button className="login-text-button" type="button" disabled={checking||pending} onClick={()=>switchMode('request')}>Request Aktivasi</button></>:<button className="login-text-button" type="button" disabled={checking||pending} onClick={()=>switchMode('login')}>Kembali masuk</button>}</div>
+      {mode!=='guest' && <div className="login-assistance"><span>{mode==='login'?'Pertama kali masuk?':'Sudah punya kata sandi?'}</span> {mode==='login'?<><button className="login-text-button" type="button" disabled={checking||pending} onClick={()=>switchMode('activate')}>Aktivasi akun</button><span className="login-assistance-sep" aria-hidden="true">·</span><button className="login-text-button" type="button" disabled={checking||pending} onClick={()=>switchMode('request')}>Request Aktivasi</button></>:<button className="login-text-button" type="button" disabled={checking||pending} onClick={()=>switchMode('login')}>Kembali masuk</button>}</div>}
       <p className="login-admin-help">Butuh bantuan? Hubungi admin IT perusahaan untuk aktivasi akun.</p></div>
       <footer className="login-form-footer">BaliCall · Bali Tower Sentra</footer>
     </section>

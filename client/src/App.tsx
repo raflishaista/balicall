@@ -63,6 +63,9 @@ const PRESET_PERSONAS = [
 export default function App({ authUser = null, onLogout, logoutPending = false, onProfileUpdated }: { onProfileUpdated?: (user:AuthUser)=>void; authUser?: AuthUser | null; onLogout?: () => Promise<void>; logoutPending?: boolean }) {
   const isGuest = Boolean(authUser?.isGuest);
   const [guestInviteCode, setGuestInviteCode] = useState('');
+  const [guestCodeCopied, setGuestCodeCopied] = useState(false);
+  const guestCodeInputRef = useRef<HTMLInputElement>(null);
+  const guestCodeCopyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [summaryStorage] = useState(() => scopedSummaryStorage(authUser?.employeeId || null));
   const { readSummaryHistory, readSummarySession, saveSummaryHistory, saveSummarySession, summaryTokenFor,
     readInProgressSummaries, saveInProgressSummary, removeInProgressSummary, readActiveView, saveActiveView,
@@ -1925,7 +1928,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
           {authUser&&!isGuest&&view==='in-call'&&meetingId&&token&&<EmployeeInvites meetingId={meetingId} token={token}/>}
           {view === 'in-call' && authUser && !isGuest && <button className="button-secondary" type="button" onClick={() => {
             void apiRequest<{inviteCode:string; roomCode?: string}>(meetingPath(meetingId!, 'guest-invite'), {method:'POST',headers:{Authorization:'Bearer '+token}})
-              .then(data => setGuestInviteCode(data.roomCode || data.inviteCode)).catch(error => setCallError(featureError('Membuat undangan tamu',error)));
+              .then(data => { setGuestCodeCopied(false); setGuestInviteCode(data.roomCode || data.inviteCode); }).catch(error => setCallError(featureError('Membuat undangan tamu',error)));
           }}>Undang tamu</button>}
           {isGuest && <span className="service-status">Akses tamu</span>}
           {view === 'in-call' ? <div className="call-clock"><Clock size={15} />{callDuration}</div> : (
@@ -1948,7 +1951,49 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
           <span className="user-avatar" title={employeeName || 'Bali Tower Sentra'}>{authUser&&!isGuest?<UserAvatar user={authUser}/>:initials(employeeName)}</span>
         </div>
       </header>
-      {view === 'in-call' && guestInviteCode && <div className="guest-invite-strip" role="status"><label>Kode undangan tamu <input readOnly value={guestInviteCode} onFocus={event=>event.currentTarget.select()} /></label><button className="button-secondary" type="button" onClick={()=>void navigator.clipboard.writeText(guestInviteCode).catch(()=>setCallError('Salin kode undangan dari kolom di atas.'))}>Salin kode</button><button className="text-button" type="button" onClick={()=>setGuestInviteCode('')}>Tutup</button></div>}
+      {view === 'in-call' && guestInviteCode && (
+        <div className="guest-invite-strip" role="status">
+          <label>
+            Kode undangan tamu{' '}
+            <input
+              ref={guestCodeInputRef}
+              readOnly
+              value={guestInviteCode}
+              onFocus={event => event.currentTarget.select()}
+            />
+          </label>
+          <button
+            className="button-secondary"
+            type="button"
+            onClick={() => {
+              void navigator.clipboard
+                .writeText(guestInviteCode)
+                .then(() => {
+                  setGuestCodeCopied(true);
+                  if (guestCodeCopyTimerRef.current) clearTimeout(guestCodeCopyTimerRef.current);
+                  guestCodeCopyTimerRef.current = setTimeout(() => setGuestCodeCopied(false), 2500);
+                })
+                .catch(() => {
+                  guestCodeInputRef.current?.focus();
+                  guestCodeInputRef.current?.select();
+                  setCallError('Salin kode undangan dari kolom di atas.');
+                });
+            }}
+          >
+            {guestCodeCopied ? <><Check size={15} aria-hidden="true" /> Tersalin</> : <><Copy size={15} aria-hidden="true" /> Salin kode</>}
+          </button>
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => {
+              setGuestCodeCopied(false);
+              setGuestInviteCode('');
+            }}
+          >
+            Tutup
+          </button>
+        </div>
+      )}
 
       <ScheduleReminders schedules={schedules} enabled={userPreferences.preferences.scheduleReminders}
         available={scheduleFeed.available} failed={scheduleFeed.error} suppressed={view === 'in-call'}

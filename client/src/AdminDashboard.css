@@ -3040,6 +3040,10 @@
   animation-delay: 160ms;
 }
 
+.admin-health-kpis .admin-kpi:nth-child(6) {
+  animation-delay: 200ms;
+}
+
 .admin-overview-kpis .admin-kpi:hover,
 .admin-live-monitor .admin-kpi-card:hover,
 .admin-health-kpis .admin-kpi:hover,

@@ -110,6 +110,9 @@ export function hashToRoute(hash: string, fallback?: RouteState): RouteState {
   if (hash.startsWith('#main-content') || hash.startsWith('#skip')) {
     return fallback || { view: 'home' };
   }
+  if (hash.startsWith('#docs-')) {
+    return { view: 'documentation' };
+  }
 
   // Remove leading '#' and optional leading '/'
   const clean = hash.replace(/^#\/?/, '');
