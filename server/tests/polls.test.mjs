@@ -152,4 +152,21 @@ test('host can create/close polls, non-hosts are blocked from creating, and part
   assert.equal(historyBody.polls[0].title, 'Lunch choice?');
   assert.deepEqual(historyBody.polls[0].winners, ['Nasi Goreng', 'Mie Ayam']);
   assert.deepEqual(historyBody.polls[0].counts, [1, 1]);
+
+  const read = headers => fetch(`${base}/meetings/${meetingId}/polls`, { headers });
+  assert.equal((await read(headersFor(p1Token))).status, 403);
+  assert.equal((await read(headersFor(p1Token, 'invalid'))).status, 403);
+  context.store.presence(meetingId, 'PL-50002', true);
+  context.store.get(meetingId).status = 'ended';
+  const archive = await read(headersFor(p1Token));
+  assert.equal(archive.status, 200);
+  assert.deepEqual((await archive.json()).polls[0].counts, [1, 1]);
+  const other = 'b'.repeat(43);
+  users[hashToken(other)] = { employeeId: 'PL-50003', name: 'Other' };
+  assert.equal((await read(headersFor(other))).status, 403);
+  assert.notEqual((await read(guestHeaders())).status, 200);
+  assert.equal((await read({})).status, 401);
+  assert.equal((await fetch(`${base}/meetings/${meetingId}/polls/vote`, {
+    method: 'POST', headers: headersFor(p1Token), body: JSON.stringify({ optionIndex: 0 }),
+  })).status, 401);
 });

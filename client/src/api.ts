@@ -43,7 +43,10 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, tim
 }
 
 function readApiResponse<T>(path: string, status: number, data: { error?: string; requestId?: string; code?: string } | null, requestReference: string | null): T {
-  if (status === 401 && csrfToken && !path.startsWith('/auth/') && typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+  // Older servers also send 401 for missing or expired room tokens.
+  const pollAccessError = /^\/meetings\/[^/]+\/polls$/.test(path) && data?.code !== 'AUTH_REQUIRED'
+    && (data?.error === 'A meeting token is required' || data?.error === 'Meeting token is invalid or expired');
+  if (status === 401 && !pollAccessError && csrfToken && !path.startsWith('/auth/') && typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
   if (status < 200 || status >= 300) {
     const reference=requestReference||data?.requestId;
     const requestId=typeof reference==='string'&&/^[a-f0-9-]{36}$/i.test(reference)?reference:undefined;

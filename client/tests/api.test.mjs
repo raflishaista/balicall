@@ -31,3 +31,30 @@ test('API applies its timeout even when the caller supplies a cancellation signa
   });
   await assert.rejects(apiRequest('/test', { signal: new AbortController().signal }, 20), error => error instanceof ApiError && error.retryable);
 });
+
+test('room token failures do not expire account sessions on archive reads', async t => {
+  const { AUTH_EXPIRED_EVENT, setAuthCsrfToken } = await import('../src/api.ts');
+  const savedWindow = globalThis.window;
+  const savedFetch = globalThis.fetch;
+  t.after(() => {
+    setAuthCsrfToken(null);
+    globalThis.fetch = savedFetch;
+    if (savedWindow === undefined) delete globalThis.window;
+    else globalThis.window = savedWindow;
+  });
+  globalThis.window = new EventTarget();
+  let expired = 0;
+  window.addEventListener(AUTH_EXPIRED_EVENT, () => expired++);
+  setAuthCsrfToken('test');
+  const path = meetingPath('test', 'polls');
+  for (const error of ['A meeting token is required', 'Meeting token is invalid or expired']) {
+    globalThis.fetch = async () => Response.json({error}, {status:401});
+    await assert.rejects(apiRequest(path), e => e.status === 401);
+    assert.equal(expired, 0);
+  }
+  globalThis.fetch = async () => Response.json({code:'AUTH_REQUIRED'}, {status:401});
+  await assert.rejects(apiRequest(path), e => e.status === 401);
+  assert.equal(expired, 1);
+  await assert.rejects(apiRequest('/other'), e => e.status === 401);
+  assert.equal(expired, 2);
+});

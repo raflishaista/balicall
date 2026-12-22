@@ -1681,9 +1681,24 @@ async function syncActionItemsToItProject(
     const meeting = store.get(req.params.id);
     if (!meeting) return res.status(404).json({ error: 'Meeting session not found' });
     const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
-    if (!token) return res.status(401).json({ error: 'A meeting token is required' });
+    // Archive readers may no longer have a LiveKit token. Only actual attendees
+    // can read closed-room polls by account. All writes still require a room token.
+    const pollRead = req.method === 'GET' && req.path === '/polls' && req.auth?.user;
+    if (pollRead && !token && !req.headers.authorization && !pollRead.isGuest && meeting.status === 'ended') {
+      const attendee = meeting.participants.get(pollRead.employeeId);
+      if (attendee?.joinedAt && !attendee.isGuest) {
+        req.meetingId = meeting.id;
+        req.speakerId = pollRead.employeeId;
+        return next();
+      }
+    }
+    // An authenticated account without room access has not lost its login session.
+    const tokenError = message => pollRead
+      ? res.status(403).json({ error: 'Akses hasil polling tidak tersedia.', code: 'POLL_ACCESS_DENIED' })
+      : res.status(401).json({ error: message });
+    if (!token) return tokenError('A meeting token is required');
     let claims;
-    try { claims = await verifier.verify(token); } catch { return res.status(401).json({ error: 'Meeting token is invalid or expired' }); }
+    try { claims = await verifier.verify(token); } catch { return tokenError('Meeting token is invalid or expired'); }
     if (claims.sub?.startsWith('observer-') || claims.metadata?.includes('"isObserver":true') || claims.video?.hidden) {
       new PgAdminStore().recordAudit({
         actorId: claims.sub,

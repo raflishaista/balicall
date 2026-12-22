@@ -2416,6 +2416,7 @@ function SummaryView({
   const [downloadingRecording, setDownloadingRecording] = useState(false);
   const [recordingDownloadError, setRecordingDownloadError] = useState<string | null>(null);
   const [meetingFiles, setMeetingFiles] = useState<MeetingFile[]>([]);
+  const [pollsState, setPollsState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [meetingPolls, setMeetingPolls] = useState<Array<{
     id: string;
     active: boolean;
@@ -2433,9 +2434,10 @@ function SummaryView({
   const [fileDownloadError, setFileDownloadError] = useState<string | null>(null);
 
   useEffect(() => {
+    setMeetingFiles([]);
+    setMeetingPolls([]);
+    setPollsState(meetingId ? 'loading' : 'unavailable');
     if (!meetingId) {
-      setMeetingFiles([]);
-      setMeetingPolls([]);
       return;
     }
     let active = true;
@@ -2448,9 +2450,13 @@ function SummaryView({
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     })
       .then(res => {
-        if (active && Array.isArray(res?.polls)) setMeetingPolls(res.polls);
+        if (!active) return;
+        if (Array.isArray(res?.polls)) {
+          setMeetingPolls(res.polls);
+          setPollsState('ready');
+        } else setPollsState('unavailable');
       })
-      .catch(() => {});
+      .catch(() => { if (active) setPollsState('unavailable'); });
     return () => {
       active = false;
     };
@@ -2780,7 +2786,7 @@ function SummaryView({
     { id: 'actions', label: `Tindak lanjut (${summary.actionItems?.length || 0})` },
     { id: 'transcript', label: `Transkrip (${transcripts.length})` },
     { id: 'files', label: `Files (${meetingFiles.length})` },
-    { id: 'polls', label: `Polling (${meetingPolls.length})` },
+    { id: 'polls', label: pollsState === 'ready' ? `Polling (${meetingPolls.length})` : 'Polling' },
   ] as const;
 
   return (
@@ -2974,8 +2980,10 @@ function SummaryView({
         </section></div>}
 
         {tab === 'polls' && <div className="summary-panel"><section className="summary-section">
-          <div className="transcript-heading"><div><h2>Hasil polling</h2><p>{meetingPolls.length} polling dijalankan selama rapat</p></div></div>
-          {meetingPolls.length ? (
+          <div className="transcript-heading"><div><h2>Hasil polling</h2>{pollsState === 'ready' && <p>{meetingPolls.length} polling dijalankan selama rapat</p>}</div></div>
+          {pollsState !== 'ready' ? (
+            <p className="empty-transcript" role="status">{pollsState === 'loading' ? 'Memuat hasil polling.' : 'Hasil polling tidak tersedia untuk arsip ini.'}</p>
+          ) : meetingPolls.length ? (
             <div className="summary-polls-list">
               {meetingPolls.map(item => {
                 const maxVotes = item.counts.length ? Math.max(...item.counts) : 0;
