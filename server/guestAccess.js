@@ -36,6 +36,7 @@ export function createGuestAccess(store, { getSchedules } = {}) {
           const now = Date.now();
           const scheduled = (schedules || []).find(item =>
             item.status !== 'cancelled' &&
+            item.status !== 'ended' &&
             Date.parse(item.scheduledEnd) > now &&
             item.roomCode &&
             item.roomCode.toUpperCase() === upperCode
@@ -59,8 +60,13 @@ export function createGuestAccess(store, { getSchedules } = {}) {
     session(token) {
       if (!token) return null;
       const hash = hashToken(token);
-      for (const meeting of store.meetings.values()) for (const person of meeting.participants.values()) {
-        if (person.isGuest && person.guestSessionHash === hash && person.guestSessionExpiresAt > Date.now()) return user(meeting, person);
+      for (const meeting of store.meetings.values()) {
+        if (meeting.status !== 'active' || meeting.attendanceFinalization || meeting.closingForUploads) continue;
+        for (const person of meeting.participants.values()) {
+          if (person.isGuest && !person.leftAt && person.guestSessionHash === hash && person.guestSessionExpiresAt > Date.now()) {
+            return user(meeting, person);
+          }
+        }
       }
       return null;
     },

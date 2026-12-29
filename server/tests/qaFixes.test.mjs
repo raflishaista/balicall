@@ -9,6 +9,7 @@ import { loadConfig } from '../config.js';
 import { readAdminSystem } from '../adminMonitoring.js';
 import { createMcpReview } from '../mcpReview.js';
 import { MeetingStore } from '../meetingStore.js';
+import { createGuestAccess } from '../guestAccess.js';
 
 test('P2 Login 503 fix: concurrent logins queue cleanly instead of rejecting with HTTP 503', async () => {
   const passwordHash = await hashPassword('CorrectHorseBattery9');
@@ -192,4 +193,45 @@ test('RRP-049/065: host ending meeting disconnects all remaining participants wi
     assert.equal(person.connected, false, `${person.employeeId} should be marked disconnected`);
     assert.ok(person.leftAt, `${person.employeeId} should have leftAt timestamp`);
   }
+});
+
+test('RRP-050: guest cannot join or reuse session after host ends a regular or scheduled meeting', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'qa-guest-ended-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const store = new MeetingStore(join(dir, 'meetings.json'));
+  const schedules = [{
+    id: 'sched-1',
+    roomName: 'qatest',
+    roomCode: 'DJ062',
+    hostId: 'BT-10001',
+    status: 'scheduled',
+    scheduledStart: new Date(Date.now() - 60000).toISOString(),
+    scheduledEnd: new Date(Date.now() + 3600000).toISOString(),
+  }];
+  const guestAccess = createGuestAccess(store, { getSchedules: async () => schedules });
+
+  const room = store.ensureScheduledRoom({
+    roomName: 'qatest',
+    roomCode: 'DJ062',
+    hostId: 'BT-10001',
+    scheduleId: 'sched-1',
+  });
+  store.join('qatest', { employeeId: 'BT-10001', employeeName: 'Host 01', department: 'IT' }, { roomCode: 'DJ062' });
+
+  // Guest joins while meeting is active
+  const guest = await guestAccess.join({ name: 'Tamu 1', inviteCode: 'DJ062' });
+  assert.ok(guestAccess.session(guest.token), 'Guest session should be valid while meeting is active');
+
+  // Host ends meeting and schedule is marked ended
+  store.leave(room.id, 'BT-10001', true);
+  schedules[0].status = 'ended';
+
+  // Existing guest session must immediately become invalid
+  assert.equal(guestAccess.session(guest.token), null, 'Guest session must be invalidated after meeting ends');
+
+  // New guest join attempt with the same room code must be rejected with 404
+  await assert.rejects(
+    async () => guestAccess.join({ name: 'Tamu 2', inviteCode: 'DJ062' }),
+    err => err?.status === 404
+  );
 });
