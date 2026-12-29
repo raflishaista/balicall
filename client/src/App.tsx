@@ -135,11 +135,12 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     status: 'waiting' | 'denied' | 'ended';
   } | null>(null);
   const [lobbyInviteCode, setLobbyInviteCode] = useState(initialRoute.roomCode);
+  const otherLobbyDraft = useRef<{ name: string; code: string } | null>(null);
   const [observerSession, setObserverSession] = useState<ObserverSessionData | null>(null);
   const [view, setView] = useState<AppView>(initialRoute.view);
   const contentRef = useRef<HTMLElement>(null);
   usePageFocus(view, contentRef);
-  const [lastMeeting, setLastMeeting] = useState<{ title: string; roomName: string; endedAt: string; transcriptCount: number } | null>(null);
+  const [lastMeeting, setLastMeeting] = useState<SummaryRecord | null>(null);
   const scheduleFeed = useScheduleFeed(!isGuest);
   const schedules = scheduleFeed.schedules;
   const setSchedules = scheduleFeed.update;
@@ -182,7 +183,10 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const preJoinMedia = usePreJoinMedia(view === 'lobby', mediaChoices(userPreferences.preferences));
   const [callPreferences, setCallPreferences] = useState<MeetingPreferences>(userPreferences.preferences);
   const summaryGeneration = useRef(0);
-  const [joinMedia, setJoinMedia] = useState<JoinMediaChoices>(preJoinMedia.choices);
+  // Restoring a session must never start capture without a fresh user action.
+  const [joinMedia, setJoinMedia] = useState<JoinMediaChoices>(() => shouldRestoreCall
+    ? { ...preJoinMedia.choices, microphoneEnabled: false, cameraEnabled: false }
+    : preJoinMedia.choices);
   const joinGeneration = useRef(0);
   const joinPending = useRef(false);
   const endingMeeting = useRef(false);
@@ -290,6 +294,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const [recordingPending, setRecordingPending] = useState(false);
   const [recordingError, setRecordingError] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
+  const recordingRevision = useRef(0);
   const [transcriptDelivery] = useState(() => createTranscriptDelivery(entry => setTranscripts(previous => mergeTranscripts(previous, [entry]))));
   const receiveTranscripts = useCallback((entries: TranscriptEntry[]) => setTranscripts(previous => mergeTranscripts(previous, entries)), []);
   const [saveQueue] = useState(() => createSaveQueue<{ entry: TranscriptEntry | null; meetingId: string }>({
@@ -305,10 +310,12 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     const controller = new AbortController();
 
     const syncMeetingRole = async () => {
+      const revision = recordingRevision.current;
       try {
         const data = await apiRequest<{
           status?: string;
           currentRole?: MeetingRole;
+          recording?: { status: string } | null;
           hostId?: string;
           roomCode?: string;
           participants?: Array<{ employeeId: string; employeeName: string }>;
@@ -374,6 +381,10 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
           return;
         }
 
+        // Role polling continues even when no one speaks. Ignore pre-toggle responses.
+        if (revision === recordingRevision.current && data.recording !== undefined) {
+          setIsRecording(data.recording?.status === 'active');
+        }
         setMeetingRole(data.currentRole || 'participant');
         setMeetingHostId(data.hostId || null);
         if (Array.isArray(data.participants)) {
@@ -397,7 +408,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         if (Array.isArray(data.pollHistory)) setPollHistory(data.pollHistory);
         if (!nextBreakout?.active) {
           if (activeBreakoutRoomIdRef.current !== null) {
-            setBreakoutNotice('Host menutup semua breakout room. Anda telah kembali ke ruang utama.');
+            setBreakoutNotice('Penyelenggara menutup semua ruang kelompok. Anda telah kembali ke ruang utama.');
           }
           breakoutOptOutSessionRef.current = null;
           breakoutAutoAssignInFlightRef.current = null;
@@ -422,7 +433,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
               activeBreakoutRoomIdRef.current = assignedId;
               setActiveBreakoutRoomId(assignedId);
               setBreakoutToken(res.token);
-              setBreakoutNotice(`Anda dipindahkan ke Breakout Room ${assignedId} oleh host. Klik "Kembali ke Ruang Utama" jika ingin kembali.`);
+              setBreakoutNotice(`Penyelenggara memindahkan Anda ke Ruang ${assignedId}. Klik "Kembali ke Ruang Utama" jika ingin kembali.`);
             }
           }).catch(() => {}).finally(() => {
             if (breakoutAutoAssignInFlightRef.current === assignedId) {
@@ -643,9 +654,15 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         setRecordingId(nextRoute.recordingId || null);
       }
       if (nextRoute.view === 'lobby') {
-        setMeetingIntent(nextRoute.intent || (isGuest ? 'join' : 'create'));
-        setLobbyInviteCode(nextRoute.roomCode);
-        if (nextRoute.roomCode) setRoomCode(nextRoute.roomCode);
+        // A history entry starts a new lobby, not a tab switch in the current draft.
+        const intent = isGuest ? 'join' : nextRoute.intent || 'create';
+        const invite = intent === 'join' ? nextRoute.roomCode : undefined;
+        otherLobbyDraft.current = null;
+        setMeetingIntent(intent);
+        setLobbyInviteCode(invite);
+        setRoomCode(intent === 'create' ? generateRoomCode() : invite || authUser?.guestRoomCode || '');
+        setRoomName(isGuest ? authUser?.guestRoomName || '' : '');
+        setJoinError(null);
       }
     };
 
@@ -1290,12 +1307,6 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       if (data.transcripts?.length) {
         setTranscripts(data.transcripts);
       }
-      setLastMeeting({
-        title: data.summary.title,
-        roomName: targetRoomName,
-        endedAt: data.summary.generatedAt || new Date().toISOString(),
-        transcriptCount: data.summary.transcriptCount || resultTranscripts.length,
-      });
       const isOtherActive = left && typeof left === 'object' && 'status' in left && left.status === 'active';
       const completedSummary =
         isOtherActive
@@ -1326,6 +1337,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         hasRecording: hadRecording,
         ...((data as any).recordingSize ? { recordingSize: (data as any).recordingSize } : {}),
       };
+      setLastMeeting(record);
       if (callPreferences.saveSummaryOffline !== false) {
         const next = upsertSummary(readSummaryHistory(), record);
         setSummaryHistory(next);
@@ -1615,14 +1627,20 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     for (const entry of data.updatedEntries) transcriptDelivery.saved({meetingId:targetMeeting,entry});
   };
 
-  const handleAddSpeechLine = (value: LiveFinal, model = 'qwen3-asr-0.6b-live') => {
+  const handleAddSpeechLine = (value: LiveFinal, model = 'qwen3-asr-0.6b-live', onChatSaved?: () => void) => {
     const text = typeof value === 'string' ? value : value.text;
     if (!text.trim() || !meetingId || !token) return;
     const path = meetingPath(meetingId, 'transcript');
     saveQueue.enqueue(requestId => apiRequest<{ entry: TranscriptEntry | null }>(path, {
       method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: JSON.stringify(liveTranscriptBody(value, model, requestId)),
-    }).then(result => ({ ...result, meetingId })));
+    }).then(result => {
+      if (onChatSaved) {
+        if (!result.entry) throw new Error('Server belum mengonfirmasi pesan chat.');
+        onChatSaved();
+      }
+      return { ...result, meetingId };
+    }));
   };
 
   const updateMeetingPermissions = useCallback(async (patch: { screenSharePolicy?: 'all' | 'co-hosts' | 'host'; chatDisabled?: boolean }) => {
@@ -1675,7 +1693,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       activeBreakoutRoomIdRef.current = roomId;
       setActiveBreakoutRoomId(roomId);
       setBreakoutToken(res.token);
-      setBreakoutNotice(`Anda telah bergabung ke Breakout Room ${roomId}.`);
+      setBreakoutNotice(`Anda telah bergabung ke Ruang ${roomId}.`);
     }
   }, [meetingId, token]);
 
@@ -1722,7 +1740,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     setBreakoutState(null);
     setActiveBreakoutRoomId(null);
     setBreakoutToken(null);
-    setBreakoutNotice('Semua breakout room telah ditutup. Seluruh peserta kembali ke ruang utama.');
+    setBreakoutNotice('Semua ruang kelompok telah ditutup. Seluruh peserta kembali ke ruang utama.');
   }, [meetingId, token]);
 
   const createPoll = useCallback(async (title: string, options: string[], durationMinutes: number) => {
@@ -1970,6 +1988,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         body: JSON.stringify({ postMeetingBatch, language: callPreferences.speechLanguage === 'en-US' ? 'en' : 'id' }),
       }, 15000);
       if (generation === joinGeneration.current) {
+        recordingRevision.current++;
         setIsRecording(data?.recording?.status === 'active');
       }
     } catch (error) {
@@ -2030,8 +2049,6 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
     }).catch(() => setCallError('Tidak dapat menyalin ringkasan. Periksa izin clipboard browser.'));
   };
 
-  // Keep the other form's fields separate while switching modes in this lobby.
-  const otherLobbyDraft = useRef<{ name: string; code: string } | null>(null);
   useEffect(() => {
     if (view !== 'lobby') otherLobbyDraft.current = null;
   }, [view]);
@@ -2055,6 +2072,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
     }
     setMeetingIntent(targetIntent);
     if (targetIntent === 'create') {
+      setRoomName('');
       setRoomCode(presetRoomCode || generateRoomCode());
     } else if (presetRoomCode !== undefined) {
       setRoomCode(presetRoomCode);
@@ -2247,7 +2265,15 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
         )}
         {view === 'home' && <HomeDashboard
           backendHealth={backendHealth}
-          lastMeeting={lastMeeting}
+          lastMeeting={lastMeeting && {
+            title: lastMeeting.summary.title,
+            roomName: lastMeeting.roomName,
+            endedAt: lastMeeting.savedAt,
+            transcriptCount: lastMeeting.summary.transcriptCount ?? lastMeeting.transcripts.length,
+          }}
+          onOpenRecent={() => {
+            if (lastMeeting) openSavedSummary(lastMeeting);
+          }}
           employeeName={employeeName}
           onCreate={() => openLobby('create')}
           onJoin={(code?: string) => {
@@ -2263,6 +2289,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
         />}
         {view === 'schedule' && (
           <ScheduleView
+            profileDepartment={authUser?.department}
             schedules={schedules}
             employeeId={employeeId}
             employeeName={employeeName}
@@ -2360,6 +2387,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             employeeName={employeeName}
             setEmployeeName={setEmployeeName}
             department={department}
+            profileDepartment={authUser?.department}
             setDepartment={setDepartment}
             roomName={roomName}
             setRoomName={setRoomName}
@@ -2438,10 +2466,6 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             recordingError={recordingError}
             isRecording={isRecording}
             onToggleRecording={handleToggleRecording}
-            onRecordingSync={(rec: { status: string } | null) => {
-              if (rec?.status === 'active') setIsRecording(true);
-              else if (rec?.status === 'stopped') setIsRecording(false);
-            }}
             callPreferences={callPreferences}
             onSttModelChanged={(model: string) => setCallPreferences(prev => ({ ...prev, ...modelPreferencePatch(model) }))}
             qwenDiarizationReady={qwenDiarizationForModel(callPreferences.transcriptionModel, backendHealth)}

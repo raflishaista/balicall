@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Activity, ArrowLeft, ArrowRight, AudioLines, BookOpen, Calendar, Check, ChevronRight, ClipboardList, FileText, Home, LayoutDashboard, Loader2, LogIn, Menu, Mic, Plus, Radio, RefreshCw, Search, Settings, ShieldCheck, UserPlus, Users, Video, X } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, AudioLines, BookOpen, Calendar, ChevronRight, ClipboardList, FileText, Home, LayoutDashboard, Loader2, LogIn, Menu, Mic, Plus, Radio, RefreshCw, Search, Settings, ShieldCheck, UserPlus, Users, Video, X } from 'lucide-react';
 import { initials } from './presentation';
 import { UserAvatar } from './ProfileEditor';
 import type { AuthUser } from './AuthGate';
@@ -128,8 +128,8 @@ function MeetingGuide({ onClose, onStart }: { onClose: () => void; onStart: () =
   </div>;
 }
 
-export function HomeDashboard({ backendHealth, lastMeeting, employeeName, onCreate, onJoin, onSchedule, upcomingSchedules }: {
-  backendHealth: WorkspaceHealth | null; lastMeeting: RecentMeeting | null; employeeName: string;
+export function HomeDashboard({ backendHealth, lastMeeting, onOpenRecent, employeeName, onCreate, onJoin, onSchedule, upcomingSchedules }: {
+  backendHealth: WorkspaceHealth | null; lastMeeting: RecentMeeting | null; onOpenRecent: () => void; employeeName: string;
   onCreate: () => void; onJoin: (code?: string) => void; onSchedule?: () => void; upcomingSchedules?: any[];
 }) {
   const [query, setQuery] = useState('');
@@ -161,7 +161,16 @@ export function HomeDashboard({ backendHealth, lastMeeting, employeeName, onCrea
 
     <div className="dashboard-columns">
       <section className="surface-card recent-card"><header className="card-heading"><div><span className="section-kicker">AKTIVITAS TIM</span><h2>Rapat terakhir</h2></div><span className="subtle-tag">Sesi ini</span></header>
-        {recentMatches ? <article className="recent-meeting"><span className="recent-meeting-icon"><FileText size={23} /></span><div><strong>{lastMeeting.title}</strong><span>#{lastMeeting.roomName}</span><small>{new Date(lastMeeting.endedAt).toLocaleString('id-ID')} · {lastMeeting.transcriptCount} ucapan</small></div><Check size={18} /></article> : <div className="empty-meetings"><span className="empty-meetings-icon"><Users size={29} /></span><h3>{query ? 'Rapat tidak ditemukan' : 'Percakapan berikutnya dimulai di sini'}</h3><p>{query ? 'Coba nama ruang atau judul yang berbeda.' : 'Belum ada rapat selesai di sesi ini. Mulai rapat untuk membuat transkrip dan notulen.'}</p>{!query && <button className="text-action" onClick={onCreate}>Mulai rapat pertama <ArrowRight size={15} /></button>}</div>}
+        {recentMatches ? <button type="button" className="recent-meeting" onClick={onOpenRecent}>
+          <span className="recent-meeting-icon"><FileText size={23} /></span>
+          <span className="recent-details">
+            <strong>{lastMeeting.title}</strong>
+            <span>#{lastMeeting.roomName}</span>
+            <small>{new Date(lastMeeting.endedAt).toLocaleString('id-ID')} · {lastMeeting.transcriptCount} ucapan</small>
+            <span className="recent-action">Buka notulen</span>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button> : <div className="empty-meetings"><span className="empty-meetings-icon"><Users size={29} /></span><h3>{query ? 'Rapat tidak ditemukan' : 'Percakapan berikutnya dimulai di sini'}</h3><p>{query ? 'Coba nama ruang atau judul yang berbeda.' : 'Belum ada rapat selesai di sesi ini. Mulai rapat untuk membuat transkrip dan notulen.'}</p>{!query && <button className="text-action" onClick={onCreate}>Mulai rapat pertama <ArrowRight size={15} /></button>}</div>}
         
         {upcomingSchedules && upcomingSchedules.length > 0 && (
           <div className="dashboard-upcoming-widget">
@@ -215,11 +224,29 @@ export function HomeDashboard({ backendHealth, lastMeeting, employeeName, onCrea
   </div>;
 }
 
+const meetingDepartments = [
+  'General', 'NOC & Core Network', 'Field Transmission', 'Fiber Infrastructure',
+  'Project Management', 'IT Operations', 'Tower Maintenance', 'Radio Frequency',
+];
+
+export function MeetingDepartmentOptions({ profile, current, required = false }: {
+  profile?: string; current: string; required?: boolean;
+}) {
+  // Keep the account's department available even after selecting a different one.
+  const options = new Set(meetingDepartments);
+  if (profile?.trim()) options.add(profile);
+  if (current.trim()) options.add(current);
+  return <>
+    <option value="" disabled={required}>Pilih departemen</option>
+    {Array.from(options, name => <option key={name} value={name}>{name}</option>)}
+  </>;
+}
+
 export function LobbyView({
   intent, onIntentChange,
   employeeId, setEmployeeId,
   employeeName, setEmployeeName,
-  department, setDepartment,
+  department, setDepartment, profileDepartment,
   roomName, setRoomName,
   roomCode, setRoomCode, onRegenerateCode,
   isJoining, joinError, onJoin,
@@ -229,7 +256,7 @@ export function LobbyView({
 }: {
   intent: 'create' | 'join'; onIntentChange: (intent: 'create' | 'join') => void;
   employeeId: string; setEmployeeId: (value: string) => void; employeeName: string; setEmployeeName: (value: string) => void;
-  department: string; setDepartment: (value: string) => void; roomName: string; setRoomName: (value: string) => void;
+  department: string; profileDepartment?: string; setDepartment: (value: string) => void; roomName: string; setRoomName: (value: string) => void;
   roomCode?: string; setRoomCode?: (value: string) => void; onRegenerateCode?: () => void;
   isJoining: boolean; joinError: string | null; onJoin: () => void; mediaPreview: ReactNode;
   identityLocked?: boolean; isGuest?: boolean;
@@ -253,7 +280,11 @@ export function LobbyView({
         <p className="lobby-intro">{intent === 'create' ? 'Peserta dapat bergabung menggunakan 5 digit kode ruang yang dihasilkan di bawah.' : 'Masukkan 5 digit kode ruang yang dibagikan oleh penyelenggara.'}</p>
         <form onSubmit={event => { event.preventDefault(); onJoin(); }}>
           <div className="form-grid">{!isGuest && <label>NIK / ID pengguna<input autoComplete="username" readOnly={identityLocked} value={employeeId} onChange={event => setEmployeeId(event.target.value)} placeholder="Contoh: BT-10492 atau ID apa saja" required /></label>}<label>Nama lengkap<input autoComplete="name" readOnly={identityLocked} value={employeeName} onChange={event => setEmployeeName(event.target.value)} placeholder="Masukkan nama kamu" required /></label></div>
-          {!isGuest && <label className="form-field">Departemen<select disabled={identityLocked} value={department} onChange={event => setDepartment(event.target.value)}><option value="">Pilih departemen (opsional)</option>{identityLocked && <option value={department}>{department}</option>}<option value="General">General</option><option>NOC & Core Network</option><option>Field Transmission</option><option>Fiber Infrastructure</option><option>Project Management</option><option>IT Operations</option></select></label>}
+          {!isGuest && <label className="form-field">Departemen (opsional)
+            <select disabled={identityLocked} value={department} onChange={event => setDepartment(event.target.value)}>
+              <MeetingDepartmentOptions profile={profileDepartment} current={department} />
+            </select>
+          </label>}
           {intent === 'create' ? (
             <>
               <label className="form-field">Nama ruang rapat<input readOnly={isGuest} value={roomName} onChange={event => setRoomName(event.target.value)} placeholder="Contoh: koordinasi-jaringan" required /></label>

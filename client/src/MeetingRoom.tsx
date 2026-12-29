@@ -48,6 +48,7 @@ import { shouldMirrorCamera } from './backgroundEffects';
 import type { BackgroundBlurControl } from './useBackgroundBlur';
 import { MeetingControls } from './MeetingControls';
 import { initials } from './presentation';
+import { CHAT_LIMIT, chatLength, meetingName } from './meetingChat';
 import { ParticipantLayout } from './ParticipantLayout';
 import { MeetingPanel } from './MeetingPanel';
 import { useMeasuredBox, useCompactMeeting } from './useMeetingGeometry';
@@ -189,7 +190,7 @@ interface MeetingRoomProps {
   onToggleMute: () => Promise<void>;
   onToggleTranscription: () => void;
   onFinish: (generate: boolean) => Promise<void>;
-  onAddSpeechLine: (text: string) => void;
+  onAddSpeechLine: (text: string, model: undefined, onSaved: () => void) => void;
   onRenameSpeaker?: (change: SpeakerNameChange) => Promise<void>;
 
   cameraTracks: TrackReferenceOrPlaceholder[];
@@ -247,6 +248,21 @@ interface MeetingRoomProps {
     participantId: string,
     action: ParticipantAction
   ) => Promise<void>;
+}
+
+const groupModes = {
+  auto: 'Bagi peserta secara otomatis',
+  choice: 'Peserta memilih ruang sendiri',
+  manual: 'Bagi peserta secara manual',
+} as const;
+
+function groupRoomError(error: unknown, fallback: string) {
+  if (!(error instanceof Error) || !error.message) return fallback;
+  return error.message
+    .replace(/Breakout rooms?/g, 'Ruang kelompok')
+    .replace(/breakout rooms?/g, 'ruang kelompok')
+    .replace('Mode pembagian harus auto, choice, atau manual.', 'Pilih salah satu metode pembagian peserta.')
+    .replace('Peserta tidak aktif dalam meeting.', 'Peserta tidak aktif dalam rapat.');
 }
 
 function MeetingDialog({ titleId, onClose, children }: {
@@ -656,15 +672,19 @@ export function MeetingRoom({
     const wasRestricted = prevMicRestrictedRef.current;
     prevMicRestrictedRef.current = microphoneRestricted;
     if (wasRestricted && !microphoneRestricted) {
-      setPolicyNotice('Host telah mengizinkan Anda berbicara. Anda sekarang dapat menyalakan mikrofon.');
+      setPolicyNotice('Izin bicara diberikan. Anda dapat menyalakan mikrofon sekarang.');
     } else if (!wasRestricted && microphoneRestricted) {
-      setPolicyNotice('Host menonaktifkan mikrofon Anda. Klik "Minta Izin Bicara" untuk meminta izin menyalakan mikrofon.');
+      setPolicyNotice('Mikrofon Anda dibatasi. Pilih “Minta izin bicara” untuk meminta akses.');
     }
   }, [microphoneRestricted]);
 
   const [dismissedSpeakKeys, setDismissedSpeakKeys] = useState<string[]>([]);
   const [approvingSpeakId, setApprovingSpeakId] = useState<string | null>(null);
-  const visibleSpeakPopups = pendingSpeakRequests.filter(
+  const actionableSpeakRequests = pendingSpeakRequests.filter(req =>
+    req.identity !== employeeId && (meetingRole === 'host' ||
+      (meetingRole === 'co-host' && req.identity !== meetingHostId && !meetingCoHostIds.includes(req.identity)))
+  );
+  const visibleSpeakPopups = actionableSpeakRequests.filter(
     req => !dismissedSpeakKeys.includes(`${req.identity}:${req.speakRequestAt}`)
   );
 
@@ -715,6 +735,9 @@ export function MeetingRoom({
   }, [employeeId, room]);
 
   const isManager = meetingRole === 'host' || meetingRole === 'co-host';
+  const isGuest = employeeId.startsWith('GUEST-');
+  const canRecord = !isGuest && isManager;
+  const canEndMeeting = !isGuest && meetingRole === 'host';
 
   useEffect(() => {
     if (!isManager || !meetingId || !token) return;
@@ -904,7 +927,7 @@ export function MeetingRoom({
   const recording = livekitRecording || isRecording === true;
 
   const handleToggleRecording = async () => {
-    if (stoppingRecording) return;
+    if (!canRecord || stoppingRecording || recordingPending || !connected) return;
     if (callPreferences?.recordingConsentPrompt && !recording) {
       if (!window.confirm('Mulai merekam rapat ini? Seluruh peserta akan menerima pemberitahuan visual bahwa sesi ini sedang direkam.')) {
         return;
@@ -919,11 +942,11 @@ export function MeetingRoom({
 
   const autoRecordDone = useRef(false);
   useEffect(() => {
-    if (callPreferences?.autoRecordMeeting && connected && meetingRole === 'host' && !recording && !recordingPending && !autoRecordDone.current) {
+    if (callPreferences?.autoRecordMeeting && connected && canEndMeeting && !recording && !recordingPending && !autoRecordDone.current) {
       autoRecordDone.current = true;
       onToggleRecording(true);
     }
-  }, [callPreferences?.autoRecordMeeting, connected, meetingRole, recording, recordingPending, onToggleRecording]);
+  }, [callPreferences?.autoRecordMeeting, connected, canEndMeeting, recording, recordingPending, onToggleRecording]);
   const [backgroundsOpen, setBackgroundsOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'speaker'>('grid');
   const compact = useCompactMeeting();
@@ -957,11 +980,15 @@ export function MeetingRoom({
     changePanel(false);
 
     if (!compact) {
-      document.getElementById('toggle-meeting-transcript')?.focus();
+      document.getElementById(activeTab === 'attendance' ? 'toggle-meeting-participants' : 'toggle-meeting-transcript')?.focus();
     }
   };
 
   const [manualText, setManualText] = useState('');
+  const [chatSending, setChatSending] = useState(false);
+  const chatHintId = useId();
+  const length = chatLength(manualText);
+  const tooLong = length > CHAT_LIMIT;
   const tabId = useId();
 
   const transcriptTab = useRef<HTMLButtonElement>(null);
@@ -1028,6 +1055,7 @@ export function MeetingRoom({
   const [finishMode, setFinishMode] = useState<'summary' | 'leave' | null>(null);
 
   const busy = finishing || isSummarizing || modelPending;
+  const canSubmitChat = canSendChatByPolicy && !busy && !saveBlocked && !chatSending && !tooLong && !!manualText.trim();
   const reconnecting =
     connectionState === ConnectionState.Reconnecting ||
     connectionState === ConnectionState.SignalReconnecting;
@@ -1087,19 +1115,24 @@ export function MeetingRoom({
         ? 'Menyiapkan notulen…'
         : 'Menyimpan rapat…';
 
-  const isGuest = employeeId.startsWith('GUEST-');
   const isLastUser = participants.length <= 1 || participants.filter(p => !p.isLocal).length === 0;
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const [leaveIntent, setLeaveIntent] = useState<'leave' | 'summary'>('leave');
 
+  useEffect(() => {
+    if (leaveIntent === 'summary' && !canEndMeeting) setConfirmLeaveOpen(false);
+  }, [leaveIntent, canEndMeeting]);
+
   const requestFinish = (generate: boolean) => {
+    if (generate && !canEndMeeting) return;
     setLeaveIntent(generate ? 'summary' : 'leave');
     setConfirmLeaveOpen(true);
   };
 
   const handleConfirmLeave = () => {
     setConfirmLeaveOpen(false);
-    const shouldGenerate = (leaveIntent === 'summary' || isLastUser) && !isGuest;
+    if (leaveIntent === 'summary' && !canEndMeeting) return;
+    const shouldGenerate = canEndMeeting && (leaveIntent === 'summary' || isLastUser);
     setFinishMode(shouldGenerate ? 'summary' : 'leave');
     void onFinish(shouldGenerate).finally(() => setFinishMode(null));
   };
@@ -1187,15 +1220,17 @@ export function MeetingRoom({
             ))}
             {visibleSpeakPopups.map(req => {
               const reqKey = `${req.identity}:${req.speakRequestAt}`;
+              const requester = meetingName(req.identity,
+                participants.find(person => person.identity === req.identity)?.name || req.name);
               return (
                 <div className="waiting-room-popup speak-request-popup" key={`speak-${reqKey}`} role="alert">
-                  <span><strong>{req.name}</strong> meminta izin bicara.</span>
+                  <span><strong>{requester}</strong> meminta izin bicara.</span>
                   <div className="waiting-room-popup-actions">
                     <button
                       type="button"
                       className="waiting-btn admit speak-approve-btn"
-                      disabled={busy || !connected || approvingSpeakId === req.identity}
-                      aria-label={`Izinkan ${req.name} bicara`}
+                      disabled={busy || !connected || approvingSpeakId !== null}
+                      aria-label={`Izinkan ${requester} bicara`}
                       title="Izinkan Bicara"
                       onClick={async () => {
                         setApprovingSpeakId(req.identity);
@@ -1212,7 +1247,7 @@ export function MeetingRoom({
                     <button
                       type="button"
                       className="waiting-btn deny"
-                      aria-label={`Tutup notifikasi ${req.name}`}
+                      aria-label={`Tutup notifikasi ${requester}`}
                       title="Tutup"
                       onClick={() => setDismissedSpeakKeys(prev => (prev.includes(reqKey) ? prev : [...prev, reqKey]))}
                     >
@@ -1228,7 +1263,7 @@ export function MeetingRoom({
           <div>
             <span className="room-label">
               #{roomName}
-              {activeBreakoutRoomId ? ` · Breakout Room ${activeBreakoutRoomId}` : ''}
+              {activeBreakoutRoomId ? ` · Ruang kelompok ${activeBreakoutRoomId}` : ''}
             </span>
             {activeBreakoutRoomId && onLeaveBreakoutRoom && (
               <button
@@ -1329,7 +1364,7 @@ export function MeetingRoom({
         {finishError && <div className="call-error" role="alert">{finishError}</div>}
         {deviceError && <div className="call-error" role="alert">{deviceError}</div>}
 
-        {recordingError && (
+        {canRecord && recordingError && (
           <div className="call-error" role="alert">
             <span>{recordingError}</span>
             <button
@@ -1586,7 +1621,7 @@ export function MeetingRoom({
               </summary>
 
               <div className="transcription-dropdown-panel">
-                {meetingRole === 'host' && qwenBatchConfigured && (
+                {canEndMeeting && qwenBatchConfigured && (
                   <div className="transcription-dropdown-card">
                     <div className="transcription-card-header">
                       <Sparkles size={13} className="transcription-card-icon" aria-hidden="true" />
@@ -1774,12 +1809,12 @@ export function MeetingRoom({
                     return [
                       <article className={`live-transcript-entry chat-message-item chat-file-item ${isLocal ? 'is-local' : ''}`} key={`file-${file.id}`}>
                         <span className={isLocal ? 'transcript-avatar local' : 'transcript-avatar'}>
-                          {initials(file.uploaderName)}
+                          {initials(meetingName(file.uploaderId || '', file.uploaderName))}
                         </span>
                         <div className="chat-message-bubble">
                           <div className="chat-message-meta">
                             <strong className="transcript-username">
-                              {file.uploaderName}
+                              {meetingName(file.uploaderId || '', file.uploaderName)}
                               {isLocal && <em className="chat-self-tag">Anda</em>}
                             </strong>
                             <div className="chat-meta-right">
@@ -1810,6 +1845,7 @@ export function MeetingRoom({
                     ];
                   }
                   const entry = timelineItem.entry;
+                const speakerLabel = meetingName(entry.speakerId, entry.speakerName);
                 const isLocal = entry.speakerId === employeeId;
                 const timeLabel = new Date(entry.timestamp).toLocaleTimeString('id-ID', {
                   hour: '2-digit',
@@ -1825,14 +1861,14 @@ export function MeetingRoom({
                       <span
                         className={`transcript-avatar diarized ${isLocal ? 'local' : ''}`}
                         data-speaker={segment.speaker}
-                        title={`${entry.speakerName} · ${segment.speaker}`}
+                        title={`${speakerLabel} · ${segment.speaker}`}
                       >
-                        {segment.attribution === 'participant' ? initials(entry.speakerName) : segment.speaker ? segment.speaker.replace('Pembicara ', 'P') : initials(entry.speakerName)}
+                        {segment.attribution === 'participant' ? initials(speakerLabel) : segment.speaker ? segment.speaker.replace('Pembicara ', 'P') : initials(speakerLabel)}
                       </span>
                       <div className="chat-message-bubble">
                         <div className="chat-message-meta">
                           <strong className="transcript-username">
-                            {entry.speakerName}
+                            {speakerLabel}
                             {isLocal && <em className="chat-self-tag">Anda</em>}
                           </strong>
                           <time>{timeLabel}</time>
@@ -1842,7 +1878,7 @@ export function MeetingRoom({
                             className="transcript-diarized-speaker"
                             data-speaker={segment.speaker}
                           >
-                            {speakerDisplayLabel(segment, entry.speakerName)}
+                            {speakerDisplayLabel(segment, speakerLabel)}
                           </span>
                           {onRenameSpeaker && segment.attribution==='assigned' && segment.sourceId && segment.sessionId && (segment.sourceId===employeeId || meetingRole==='host' || meetingRole==='co-host') &&
                             <SpeakerNameEditor sourceId={segment.sourceId} sessionId={segment.sessionId} speaker={segment.speaker} speakerName={segment.speakerName} onSave={onRenameSpeaker} disabled={busy} />}
@@ -1866,12 +1902,12 @@ export function MeetingRoom({
                           : 'transcript-avatar'
                       }
                     >
-                      {initials(entry.speakerName)}
+                      {initials(speakerLabel)}
                     </span>
                     <div className="chat-message-bubble">
                       <div className="chat-message-meta">
                         <strong className="transcript-username">
-                          {entry.speakerName}
+                          {speakerLabel}
                           {isLocal && <em className="chat-self-tag">Anda</em>}
                         </strong>
                         <div className="chat-meta-right">
@@ -1934,14 +1970,20 @@ export function MeetingRoom({
             {fileError && (
               <p className="meeting-chat-file-error" role="alert">{fileError}</p>
             )}
+            <p id={chatHintId} className={tooLong || (chatSending && saveBlocked) ? 'meeting-chat-file-error' : 'meeting-chat-hint'} role={tooLong || saveBlocked ? 'alert' : 'status'}>
+              {tooLong ? `Maksimal 1.000 karakter. Kurangi ${length - CHAT_LIMIT} karakter.`
+                : chatSending ? (saveBlocked ? 'Pesan belum terkirim. Pilih “Coba simpan lagi” untuk mengirim ulang.' : 'Mengirim pesan…')
+                : `Shift+Enter untuk baris baru · ${length}/1.000`}
+            </p>
             <form
               className="meeting-chat-form"
               onSubmit={event => {
                 event.preventDefault();
-                if (!canSendChatByPolicy) return;
-                if (manualText.trim()) {
-                  onAddSpeechLine(manualText.trim());
+                if (!canSubmitChat) return;
+                setChatSending(true);
+                onAddSpeechLine(manualText.trim(), undefined, () => {
                   setManualText('');
+                  setChatSending(false);
                   isScrolledToBottomRef.current = true;
                   requestAnimationFrame(() => {
                     if (transcriptListRef.current) {
@@ -1951,7 +1993,7 @@ export function MeetingRoom({
                       });
                     }
                   });
-                }
+                });
               }}
             >
               <input
@@ -1962,8 +2004,17 @@ export function MeetingRoom({
               />
               <div className="meeting-chat-input-wrap">
                 <MessageSquare size={15} className="meeting-chat-input-icon" aria-hidden="true" />
-                <input
+                <textarea
                   aria-label="Pesan chat"
+                  aria-describedby={chatHintId}
+                  aria-invalid={tooLong}
+                  readOnly={chatSending}
+                  rows={Math.min(4, manualText.split('\n').length)}
+                  onKeyDown={event => {
+                    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                    event.preventDefault();
+                    if (!event.repeat && canSubmitChat) event.currentTarget.form?.requestSubmit();
+                  }}
                   value={manualText}
                   disabled={busy || saveBlocked || !canSendChatByPolicy}
                   onChange={event => setManualText(event.target.value)}
@@ -1984,7 +2035,7 @@ export function MeetingRoom({
                 type="submit"
                 aria-label="Kirim pesan"
                 title="Kirim pesan"
-                disabled={busy || saveBlocked || !manualText.trim() || !canSendChatByPolicy}
+                disabled={!canSubmitChat}
               >
                 <Send size={15} />
                 <span>Kirim</span>
@@ -2023,12 +2074,12 @@ export function MeetingRoom({
             return (
               <div className={`attendance-entry ${hasRaisedHand ? 'is-hand-raised' : ''}`} key={participant.identity}>
                 <span className="transcript-avatar">
-                  {initials(participant.name || participant.identity)}
+                  {initials(meetingName(participant.identity, participant.name))}
                 </span>
                 <div className="attendance-entry-main">
                   <strong className="attendance-name-row">
                     <span className="attendance-name-text">
-                      {participant.name || participant.identity}
+                      {meetingName(participant.identity, participant.name)}
                       {isHost && ' (Host)'}
                       {!isHost && isCoHost && ' (Co-host)'}
                       {isSelf && ' (Anda)'}
@@ -2038,20 +2089,20 @@ export function MeetingRoom({
                         <Hand size={12} />
                       </span>
                     )}
-                    {isManager && pendingSpeakRequests.some(request => request.identity === participant.identity) && (
+                    {canManage && actionableSpeakRequests.some(request => request.identity === participant.identity) && (
                       <span className="attendance-speak-badge" title="Meminta izin bicara">
                         Minta bicara
                       </span>
                     )}
                   </strong>
-                  <small title={participant.identity}>{participant.identity}</small>
+                  {!participant.identity.startsWith('GUEST-') && <small title={participant.identity}>{participant.identity}</small>}
                 </div>
                 {canManage || canKick ? (
                   <div className="attendance-more-wrap">
                     <button
                       type="button"
                       className="attendance-more-btn"
-                      aria-label={`Opsi untuk ${participant.name || participant.identity}`}
+                      aria-label={`Opsi untuk ${meetingName(participant.identity, participant.name)}`}
                       aria-expanded={menuOpen}
                       aria-haspopup="menu"
                       disabled={busy || !connected}
@@ -2084,7 +2135,7 @@ export function MeetingRoom({
                             disabled={busy || !connected}
                             onClick={() => {
                               setOpenParticipantMenuId(null);
-                              if (window.confirm(`Pindahkan peran host kepada ${participant.name || participant.identity}? Anda akan menjadi peserta.`)) {
+                              if (window.confirm(`Pindahkan peran host kepada ${meetingName(participant.identity, participant.name)}? Anda akan menjadi peserta.`)) {
                                 void handleParticipantAction(participant.identity, 'transfer-host');
                               }
                             }}
@@ -2105,11 +2156,11 @@ export function MeetingRoom({
                             Mute
                           </button>
                         )}
-                        {canManage && pendingSpeakRequests.some(request => request.identity === participant.identity) && (
+                        {canManage && actionableSpeakRequests.some(request => request.identity === participant.identity) && (
                           <button
                             type="button"
                             role="menuitem"
-                            disabled={busy || !connected}
+                            disabled={busy || !connected || approvingSpeakId !== null}
                             onClick={() => {
                               setOpenParticipantMenuId(null);
                               void handleParticipantAction(participant.identity, 'approve-speak');
@@ -2126,7 +2177,7 @@ export function MeetingRoom({
                             disabled={busy || !connected}
                             onClick={() => {
                               setOpenParticipantMenuId(null);
-                              if (window.confirm(`Keluarkan ${participant.name || participant.identity} dari meeting?`)) {
+                              if (window.confirm(`Keluarkan ${meetingName(participant.identity, participant.name)} dari meeting?`)) {
                                 if (room?.localParticipant?.publishData) {
                                   const encoded = new TextEncoder().encode(JSON.stringify({ targetId: participant.identity }));
                                   room.localParticipant.publishData(encoded, { reliable: true, topic: 'balicall.kicked.v1' }).catch(() => {});
@@ -2204,7 +2255,8 @@ export function MeetingRoom({
       <MeetingControls
         handRaised={Boolean(raisedHands[employeeId])}
         onToggleRaiseHand={toggleRaiseHand}
-        canManageMeeting={!employeeId.startsWith('GUEST-')}
+        canRecord={canRecord}
+        canEndMeeting={canEndMeeting}
         busy={busy}
         connected={connected}
         devicePending={devicePending}
@@ -2618,7 +2670,7 @@ export function MeetingRoom({
         <MeetingDialog titleId="breakout-modal-title" onClose={() => setBreakoutOpen(false)}>
           <div className={`breakout-modal ${!breakoutState?.active && breakoutMode === 'manual' ? 'breakout-modal--wide' : ''}`}>
             <div className="breakout-modal-header">
-              <h2 id="breakout-modal-title">Breakout Rooms</h2>
+              <h2 id="breakout-modal-title">Ruang kelompok</h2>
               <button
                 type="button"
                 className="breakout-modal-close"
@@ -2648,7 +2700,7 @@ export function MeetingRoom({
                     await onCreateBreakoutRooms(breakoutCount, breakoutMode, filteredAssignments);
                     setBreakoutOpen(false);
                   } catch (error) {
-                    setBreakoutError(error instanceof Error ? error.message : 'Gagal membuat breakout room.');
+                    setBreakoutError(groupRoomError(error, 'Gagal membuat ruang kelompok.'));
                   } finally {
                     setBreakoutBusy(false);
                   }
@@ -2698,7 +2750,7 @@ export function MeetingRoom({
                       disabled={breakoutBusy}
                       onChange={() => setBreakoutMode('auto')}
                     />
-                    <span>Assign automatically</span>
+                    <span>{groupModes.auto}</span>
                   </label>
                   <label className={`breakout-mode-option ${breakoutMode === 'choice' ? 'selected' : ''}`}>
                     <input
@@ -2709,7 +2761,7 @@ export function MeetingRoom({
                       disabled={breakoutBusy}
                       onChange={() => setBreakoutMode('choice')}
                     />
-                    <span>Let participants choose room</span>
+                    <span>{groupModes.choice}</span>
                   </label>
                   <label className={`breakout-mode-option ${breakoutMode === 'manual' ? 'selected' : ''}`}>
                   <input
@@ -2720,7 +2772,7 @@ export function MeetingRoom({
                     disabled={breakoutBusy}
                     onChange={() => setBreakoutMode('manual')}
                   />
-                  <span>Assign manually</span>
+                  <span>{groupModes.manual}</span>
                 </label>
                 </div>
                 {breakoutMode === 'manual' && (
@@ -2752,7 +2804,7 @@ export function MeetingRoom({
                             }}
                           >
                             <div className="breakout-manual-room-header">
-                              <strong>Room {roomId}</strong>
+                              <strong>Ruang {roomId}</strong>
                               <span className="breakout-manual-count">{assignedParticipants.length}</span>
                             </div>
                             <div className="breakout-manual-room-list">
@@ -2777,7 +2829,7 @@ export function MeetingRoom({
                                     <button
                                       type="button"
                                       className="breakout-manual-unassign"
-                                      aria-label={`Keluarkan ${p.name || p.identity} dari Room ${roomId}`}
+                                      aria-label={`Keluarkan ${p.name || p.identity} dari Ruang ${roomId}`}
                                       disabled={breakoutBusy}
                                       onClick={() => {
                                         setManualAssignments(prev => {
@@ -2861,14 +2913,14 @@ export function MeetingRoom({
                     Batal
                   </button>
                   <button type="submit" className="button-primary" disabled={breakoutBusy}>
-                    {breakoutBusy ? 'Membuat…' : 'Create Breakout Rooms'}
+                    {breakoutBusy ? 'Membuat…' : 'Buat ruang kelompok'}
                   </button>
                 </div>
               </form>
             ) : (
               <div className="breakout-active-list">
                 <p className="breakout-active-subtitle">
-                  Mode: <strong>{breakoutState.mode === 'auto' ? 'Assign automatically' : breakoutState.mode === 'manual' ? 'Assign manually' : 'Let participants choose room'}</strong>
+                  Metode pembagian: <strong>{groupModes[breakoutState.mode]}</strong>
                 </p>
                 <div className="breakout-rooms-grid">
                   {breakoutState.rooms.map(r => {
@@ -2879,7 +2931,7 @@ export function MeetingRoom({
                     return (
                       <div className={`breakout-room-row ${isCurrent ? 'current' : ''}`} key={r.id}>
                         <div className="breakout-room-info">
-                          <strong>{r.name}</strong>
+                          <strong>{r.name === `Room ${r.id}` ? `Ruang ${r.id}` : r.name}</strong>
                           <span className="breakout-room-participants">
                             {roomParticipantNames.length > 0 ? roomParticipantNames.join(', ') : 'Belum ada peserta'}
                           </span>
@@ -2899,7 +2951,7 @@ export function MeetingRoom({
                                 await onJoinBreakoutRoom(r.id);
                                 setBreakoutOpen(false);
                               } catch (error) {
-                                setBreakoutError(error instanceof Error ? error.message : 'Gagal masuk ke breakout room.');
+                                setBreakoutError(groupRoomError(error, 'Gagal masuk ke ruang kelompok.'));
                               } finally {
                                 setBreakoutBusy(false);
                               }
@@ -2947,7 +2999,7 @@ export function MeetingRoom({
                         }
                       }}
                     >
-                      Tutup Semua Breakout Room
+                      Tutup semua ruang kelompok
                     </button>
                   )}
                 </div>
@@ -2968,7 +3020,7 @@ export function MeetingRoom({
 
       <LeaveConfirmDialog
         isOpen={confirmLeaveOpen}
-        isLastUser={isLastUser}
+        isLastUser={isLastUser && (canEndMeeting || isGuest)}
         isGuest={isGuest}
         intent={leaveIntent}
         busy={busy}

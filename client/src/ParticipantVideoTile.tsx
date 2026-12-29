@@ -7,6 +7,7 @@ import { useTrackUnavailable } from './useTrackUnavailable';
 import { Track } from 'livekit-client';
 import { AudioLines, Hand, Mic, MicOff, VideoOff } from 'lucide-react';
 import { initials } from './presentation';
+import { meetingName } from './meetingChat';
 
 export function ParticipantVideoTile({ trackRef, spotlight = false, mirrorLocalVideo = true, handRaised = false }: { trackRef: TrackReferenceOrPlaceholder; spotlight?: boolean; mirrorLocalVideo?: boolean; handRaised?: boolean }) {
   const participant = trackRef.participant;
@@ -19,7 +20,7 @@ export function ParticipantVideoTile({ trackRef, spotlight = false, mirrorLocalV
   const unavailable = useTrackUnavailable(mediaTrack);
   const keepVideoMounted = !cameraMuted && isTrackReference(trackRef) && Boolean(mediaTrack && mediaTrack.readyState !== 'ended') && failedTrack !== mediaTrack;
   const showVideo = keepVideoMounted && !unavailable;
-  const displayName = participant.name || participant.identity;
+  const displayName = meetingName(participant.identity, participant.name);
 
   return <ParticipantTile
     role="group"

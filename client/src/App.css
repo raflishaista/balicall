@@ -111,12 +111,14 @@
 .connection-card strong { color: #4d7f6f; font-size: 10px; font-weight: 550; }
 .connection-card p { margin: 5px 0 0; color: #8ca69b; font-size: 9px; }
 .connection-card > svg { color: #7eb19e; }
-.recent-meeting { display: flex; flex: 1; gap: 12px; align-items: center; min-height: 108px; padding: 12px 4px; }
+.recent-meeting:hover { background: #f1f6fd; }
+.recent-meeting:focus-visible { outline: 3px solid #0865ed; outline-offset: 2px; }
+.recent-meeting { width: 100%; background: transparent; text-align: left; cursor: pointer; border: 0; border-radius: 8px; font: inherit; display: flex; flex: 1; gap: 12px; align-items: center; min-height: 108px; padding: 12px 4px; }
 .recent-meeting-icon { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: 11px; color: #1875e7; background: #eef6ff; }
-.recent-meeting > div { display: grid; gap: 8px; min-width: 0; flex: 1; }
+.recent-meeting > .recent-details { display: grid; gap: 8px; min-width: 0; flex: 1; }
 .recent-meeting strong { font-size: 12px; color: #365374; overflow-wrap: anywhere; }
-.recent-meeting div span,.recent-meeting small { font-size: 10px; color: #8ba0b7; overflow-wrap: anywhere; }
-.recent-meeting > svg { color: #3ba98a; }
+.recent-details > span,.recent-meeting small { font-size: 12px; color: #526d89; overflow-wrap: anywhere; }
+.recent-meeting > svg,.recent-details .recent-action { color: #075dc1; font-weight: 600; }
 .dashboard-footer { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; flex-shrink: 0; color: #a0afc1; font-size: 8px; }
 .dashboard-heading,.dashboard-hero,.quick-actions,.dashboard-columns { animation: surface-in .42s cubic-bezier(.2,.7,.25,1) both; }
 .dashboard-hero { animation-delay: .04s; }
@@ -1785,7 +1787,18 @@ input::placeholder { color: #a1b1c6; }
   flex-shrink: 0;
 }
 
-.meeting-chat-input-wrap input {
+.meeting-chat-hint {
+  margin: 0 0 6px;
+  color: #475569;
+  font-size: 12px;
+}
+
+.meeting-chat-input-wrap:has(textarea:not([rows="1"])) { border-radius: 14px; }
+.meeting-chat-input-wrap textarea {
+  font-family: inherit;
+  line-height: 1.5;
+  resize: none;
+  overflow-wrap: anywhere;
   flex: 1;
   min-width: 0;
   padding: 9px 0;
@@ -3214,6 +3227,13 @@ dialog.breakout-modal-backdrop::backdrop { background: transparent; }
   font-weight: 650;
   white-space: nowrap;
 }
+.waiting-room-popups:has(.speak-request-popup) {
+  max-height: calc(100% - 76px);
+  max-width: min(360px, calc(100% - 36px));
+  overflow-y: auto;
+}
+.speak-request-popup > span { min-width: 0; overflow-wrap: anywhere; }
+.speak-request-popup .waiting-room-popup-actions { flex-shrink: 0; }
 .prejoin-refresh-status:not(:empty) { display: block; margin-top: 6px; color: #375576; font-size: 13px; }
 #quick-code-error { color: #a02333; font-size: 13px; margin: 6px 0 0; }
 .quick-join input[aria-invalid="true"] { border-color: #b33240; }
