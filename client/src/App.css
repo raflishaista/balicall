@@ -3227,6 +3227,13 @@ dialog.breakout-modal-backdrop::backdrop { background: transparent; }
   font-weight: 650;
   white-space: nowrap;
 }
+.waiting-room-popups:has(.speak-request-popup) {
+  max-height: calc(100% - 76px);
+  max-width: min(360px, calc(100% - 36px));
+  overflow-y: auto;
+}
+.speak-request-popup > span { min-width: 0; overflow-wrap: anywhere; }
+.speak-request-popup .waiting-room-popup-actions { flex-shrink: 0; }
 .prejoin-refresh-status:not(:empty) { display: block; margin-top: 6px; color: #375576; font-size: 13px; }
 #quick-code-error { color: #a02333; font-size: 13px; margin: 6px 0 0; }
 .quick-join input[aria-invalid="true"] { border-color: #b33240; }

@@ -672,15 +672,19 @@ export function MeetingRoom({
     const wasRestricted = prevMicRestrictedRef.current;
     prevMicRestrictedRef.current = microphoneRestricted;
     if (wasRestricted && !microphoneRestricted) {
-      setPolicyNotice('Host telah mengizinkan Anda berbicara. Anda sekarang dapat menyalakan mikrofon.');
+      setPolicyNotice('Izin bicara diberikan. Anda dapat menyalakan mikrofon sekarang.');
     } else if (!wasRestricted && microphoneRestricted) {
-      setPolicyNotice('Host menonaktifkan mikrofon Anda. Klik "Minta Izin Bicara" untuk meminta izin menyalakan mikrofon.');
+      setPolicyNotice('Mikrofon Anda dibatasi. Pilih “Minta izin bicara” untuk meminta akses.');
     }
   }, [microphoneRestricted]);
 
   const [dismissedSpeakKeys, setDismissedSpeakKeys] = useState<string[]>([]);
   const [approvingSpeakId, setApprovingSpeakId] = useState<string | null>(null);
-  const visibleSpeakPopups = pendingSpeakRequests.filter(
+  const actionableSpeakRequests = pendingSpeakRequests.filter(req =>
+    req.identity !== employeeId && (meetingRole === 'host' ||
+      (meetingRole === 'co-host' && req.identity !== meetingHostId && !meetingCoHostIds.includes(req.identity)))
+  );
+  const visibleSpeakPopups = actionableSpeakRequests.filter(
     req => !dismissedSpeakKeys.includes(`${req.identity}:${req.speakRequestAt}`)
   );
 
@@ -1216,15 +1220,17 @@ export function MeetingRoom({
             ))}
             {visibleSpeakPopups.map(req => {
               const reqKey = `${req.identity}:${req.speakRequestAt}`;
+              const requester = meetingName(req.identity,
+                participants.find(person => person.identity === req.identity)?.name || req.name);
               return (
                 <div className="waiting-room-popup speak-request-popup" key={`speak-${reqKey}`} role="alert">
-                  <span><strong>{req.name}</strong> meminta izin bicara.</span>
+                  <span><strong>{requester}</strong> meminta izin bicara.</span>
                   <div className="waiting-room-popup-actions">
                     <button
                       type="button"
                       className="waiting-btn admit speak-approve-btn"
-                      disabled={busy || !connected || approvingSpeakId === req.identity}
-                      aria-label={`Izinkan ${req.name} bicara`}
+                      disabled={busy || !connected || approvingSpeakId !== null}
+                      aria-label={`Izinkan ${requester} bicara`}
                       title="Izinkan Bicara"
                       onClick={async () => {
                         setApprovingSpeakId(req.identity);
@@ -1241,7 +1247,7 @@ export function MeetingRoom({
                     <button
                       type="button"
                       className="waiting-btn deny"
-                      aria-label={`Tutup notifikasi ${req.name}`}
+                      aria-label={`Tutup notifikasi ${requester}`}
                       title="Tutup"
                       onClick={() => setDismissedSpeakKeys(prev => (prev.includes(reqKey) ? prev : [...prev, reqKey]))}
                     >
@@ -2083,7 +2089,7 @@ export function MeetingRoom({
                         <Hand size={12} />
                       </span>
                     )}
-                    {isManager && pendingSpeakRequests.some(request => request.identity === participant.identity) && (
+                    {canManage && actionableSpeakRequests.some(request => request.identity === participant.identity) && (
                       <span className="attendance-speak-badge" title="Meminta izin bicara">
                         Minta bicara
                       </span>
@@ -2150,11 +2156,11 @@ export function MeetingRoom({
                             Mute
                           </button>
                         )}
-                        {canManage && pendingSpeakRequests.some(request => request.identity === participant.identity) && (
+                        {canManage && actionableSpeakRequests.some(request => request.identity === participant.identity) && (
                           <button
                             type="button"
                             role="menuitem"
-                            disabled={busy || !connected}
+                            disabled={busy || !connected || approvingSpeakId !== null}
                             onClick={() => {
                               setOpenParticipantMenuId(null);
                               void handleParticipantAction(participant.identity, 'approve-speak');
