@@ -1436,13 +1436,26 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     setSummaryToken(currentToken);
     setSummaryRoomName(currentRoomName);
 
-    // 3. In background: process any queued audio transcripts from Whisper first, then notify leave, then summarize!
+    // 3. In background: flush queued audio transcripts (bounded), end the meeting immediately, then fetch finalized transcripts and summarize.
     void (async () => {
       try {
-        await saveQueue.flush();
+        await Promise.race([
+          saveQueue.flush(),
+          new Promise<void>(resolve => setTimeout(resolve, 3000)),
+        ]);
       } catch (flushErr) {
         console.warn('Background transcript flush warning:', flushErr);
       }
+
+      // Notify backend to end the meeting right away so remaining participants are disconnected immediately
+      const leavePromise = apiRequest<{ status: string }>(meetingPath(currentMeetingId, 'leave'), {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + currentToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endMeeting: true }),
+      }).catch(err => {
+        console.warn('Leave request note:', err);
+        return { status: 'ended' };
+      });
 
       // Fetch the latest finalized transcripts from server
       let finalTranscripts = capturedTranscripts;
@@ -1458,16 +1471,6 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       } catch {
         // Fallback to capturedTranscripts
       }
-
-      // Notify backend of leave in background
-      const leavePromise = apiRequest<{ status: string }>(meetingPath(currentMeetingId, 'leave'), {
-        method: 'POST',
-        headers: { Authorization: 'Bearer ' + currentToken, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ endMeeting: true }),
-      }).catch(err => {
-        console.warn('Leave request note:', err);
-        return { status: 'ended' };
-      });
 
       // Update in-progress record with all finalized transcripts
       const updatedRecord: InProgressRecord = {

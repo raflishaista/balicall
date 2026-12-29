@@ -379,6 +379,9 @@ export class MeetingStore {
           participant.connected = !participant.leftAt;
           participant.lastSeen = at;
           meeting.livekitLatestJoinMs = Math.max(meeting.livekitLatestJoinMs || 0, eventMs);
+          if (meeting.recentWebhookHostTransfer?.previousHostId === participant.employeeId) {
+            meeting.recentWebhookHostTransfer = null;
+          }
         } else {
           if (eventMs < latest || (participant.livekitParticipantSid && participant.livekitParticipantSid !== sid)) return { meetingId: meeting.id, ignored: 'stale-participant-event' };
           participant.livekitParticipantSid = sid;
@@ -389,6 +392,10 @@ export class MeetingStore {
           participant.lastSeen = at;
           // leftAt is the API authorization boundary; do not reject queued STT just because media disconnected.
           if (participant.employeeId === meeting.hostId && meeting.status === 'active') {
+            meeting.recentWebhookHostTransfer = {
+              previousHostId: participant.employeeId,
+              at: Date.now(),
+            };
             this.electSuccessorHost(meeting, participant.employeeId);
           }
         }
@@ -498,12 +505,22 @@ export class MeetingStore {
       participant.leftAt = new Date().toISOString();
       participant.lastSeen = participant.leftAt;
       // Pending/reconnecting participants keep their session for a short grace period.
-      const isManager = speakerId === meeting.hostId || (meeting.coHostIds || []).includes(speakerId);
+      const recentTransfer = meeting.recentWebhookHostTransfer;
+      const wasHostBeforeWebhookDisconnect = Boolean(
+        recentTransfer &&
+        recentTransfer.previousHostId === speakerId &&
+        Date.now() - recentTransfer.at < 60000
+      );
+      const isManager =
+        speakerId === meeting.hostId ||
+        (meeting.coHostIds || []).includes(speakerId) ||
+        (Boolean(endMeeting) && wasHostBeforeWebhookDisconnect);
       if (endMeeting && isManager) {
         const endedAt = participant?.leftAt || new Date().toISOString();
         meeting.status = 'ended';
         meeting.endedAt = endedAt;
         meeting.breakout = null;
+        meeting.recentWebhookHostTransfer = null;
         for (const person of meeting.participants.values()) {
           person.connected = false;
           if (!person.leftAt) person.leftAt = endedAt;

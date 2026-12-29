@@ -235,3 +235,43 @@ test('RRP-050: guest cannot join or reuse session after host ends a regular or s
     err => err?.status === 404
   );
 });
+
+test('RRP-049/050: host ending meeting still ends room even if LiveKit participant_left webhook arrives first', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'qa-webhook-race-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const store = new MeetingStore(join(dir, 'meetings.json'));
+  const meeting = store.join('Race Room', {
+    employeeId: 'BT-10001',
+    employeeName: 'Host 01',
+    department: 'IT',
+  });
+  store.join('Race Room', {
+    employeeId: 'BT-10002',
+    employeeName: 'Peserta 02',
+    department: 'IT',
+  });
+  const guestAccess = createGuestAccess(store);
+  const guest = await guestAccess.join({ name: 'Tamu Race', inviteCode: meeting.roomCode });
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  // LiveKit emits participant_left for the host immediately when client clears token before POST /leave
+  store.applyLivekitEvent({
+    id: 'evt-host-left-1',
+    event: 'participant_left',
+    createdAt: nowSec,
+    room: { name: meeting.livekitRoom, sid: 'RM_race1' },
+    participant: { identity: 'BT-10001', sid: 'PA_host1' },
+  }, 5000);
+
+  // Webhook promoted another participant temporarily while POST /leave { endMeeting: true } is in flight
+  assert.notEqual(store.get(meeting.id).hostId, 'BT-10001');
+
+  // Now POST /leave { endMeeting: true } from the departing host arrives
+  const ended = store.leave(meeting.id, 'BT-10001', true);
+  assert.equal(ended.status, 'ended', 'Meeting must still end when host POST /leave arrives after participant_left webhook');
+  for (const person of ended.participants.values()) {
+    assert.equal(person.connected, false, `${person.employeeId} should be disconnected`);
+    assert.ok(person.leftAt, `${person.employeeId} should have leftAt`);
+  }
+  assert.equal(guestAccess.session(guest.token), null, 'Guest session must be invalidated');
+});
