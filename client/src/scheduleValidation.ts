@@ -18,6 +18,30 @@ export function formatTimeToInput(d: Date): string {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
+type RoomBooking = {
+  id: string;
+  roomName: string;
+  roomCode?: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  status: string;
+};
+
+export function findRoomConflict(
+  bookings: RoomBooking[], room: string, start: Date, end: Date, current?: RoomBooking
+) {
+  const name = slugify(room);
+  const code = current?.roomCode?.trim().toUpperCase();
+  return bookings.find(item => {
+    if (item.id === current?.id || item.status === 'cancelled' || item.status === 'ended') return false;
+    const itemCode = item.roomCode?.trim().toUpperCase();
+    const sameRoom = (name && slugify(item.roomName) === name)
+      || (itemCode && (itemCode === code || itemCode === name.toUpperCase()));
+    return sameRoom && Date.parse(item.scheduledStart) < end.getTime()
+      && start.getTime() < Date.parse(item.scheduledEnd);
+  });
+}
+
 export function slugify(text: string): string {
   return text
     .toLowerCase()

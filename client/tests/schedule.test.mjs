@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { act, create } from 'react-test-renderer';
 import {
+  findRoomConflict,
   validateScheduleTime,
   slugify,
   generateRecommendedSlug,
@@ -385,4 +386,21 @@ test('rescheduling validates new date and time inputs correctly', () => {
   assert.equal(calculatedEnd, '15:15');
   const validPresetRes = validateScheduleTime('2026-10-15', '14:30', calculatedEnd, fixedNow);
   assert.equal(validPresetRes.valid, true);
+});
+
+test('JDW-029: shared room, midnight, boundaries, inactive bookings and rescheduling', () => {
+  const item = { id: '1', roomName: 'tim-qa', roomCode: '8LJR0', status: 'scheduled',
+    scheduledStart: '2099-12-31T23:30:00+07:00', scheduledEnd: '2100-01-01T00:30:00+07:00' };
+  const start = Date.parse(item.scheduledStart);
+  const conflict = (a,b,room='Tim QA',booking=item,current) => findRoomConflict(
+    [booking], room, new Date(start+a*60000), new Date(start+b*60000), current
+  );
+  for (const [a,b] of [[-5,5],[0,60],[5,15],[45,90],[-30,90]]) assert.equal(conflict(a,b),item);
+  assert.equal(conflict(5,15,'8ljr0'),item);
+  assert.equal(conflict(5,15,'other'),undefined);
+  assert.equal(conflict(-15,0),undefined);
+  assert.equal(conflict(60,80),undefined);
+  for (const status of ['ended','cancelled']) assert.equal(conflict(0,15,'tim-qa',{...item,status}),undefined);
+  assert.equal(conflict(0,15,'tim-qa',item,item),undefined);
+  assert.equal(conflict(0,15,'other',item,{...item,id:'2'}),item);
 });

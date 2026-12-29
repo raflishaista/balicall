@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { apiRequest } from './api.ts';
 import { MeetingDepartmentOptions } from './Workspace';
 import {
   Calendar,
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 
 import {
+  findRoomConflict,
   slugify,
   DURATION_PRESETS,
   formatDateToInput,
@@ -40,6 +42,22 @@ export interface ScheduledMeeting {
   scheduledEnd: string;
   status: 'scheduled' | 'cancelled' | 'started';
   createdAt?: string;
+}
+
+async function checkRoomAvailability(room: string, start: Date, end: Date, current?: ScheduledMeeting) {
+  // Refresh before saving because the background schedule feed may be stale.
+  const data = await apiRequest<{ schedules: ScheduledMeeting[] }>('/schedules', {}, 10000)
+    .catch(() => null);
+  if (!Array.isArray(data?.schedules)) {
+    throw new Error('Ketersediaan ruang belum dapat diperiksa. Coba simpan lagi.');
+  }
+  const conflict = findRoomConflict(data.schedules, room, start, end, current);
+  if (conflict) {
+    const format = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+    const from = format.format(new Date(conflict.scheduledStart));
+    const until = format.format(new Date(conflict.scheduledEnd));
+    throw new Error(`Jadwal bentrok. Ruang #${conflict.roomName} sudah dipesan dari ${from} hingga ${until}. Pilih waktu lain.`);
+  }
 }
 
 interface ScheduleViewProps {
@@ -146,6 +164,7 @@ export function ScheduleView({
     setIsRescheduling(true);
     try {
       if (onReschedule) {
+        await checkRoomAvailability(item.roomName, validation.startDateTime, validation.endDateTime, item);
         await onReschedule(item.id, {
           scheduledStart: validation.startDateTime.toISOString(),
           scheduledEnd: validation.endDateTime.toISOString(),
@@ -182,9 +201,11 @@ export function ScheduleView({
 
     setIsSubmitting(true);
     try {
+      const roomName = slugify(form.roomSlug.trim());
+      await checkRoomAvailability(roomName, form.validation.startDateTime, form.validation.endDateTime);
       const created = await onCreateSchedule({
         title: form.title.trim(),
-        roomName: slugify(form.roomSlug.trim()),
+        roomName,
         description: form.description.trim(),
         hostId: hostId.trim(),
         hostName: hostName.trim(),
@@ -259,13 +280,6 @@ export function ScheduleView({
           </header>
 
           <form onSubmit={handleSubmit} className="schedule-form">
-            {formError && (
-              <div className="form-error" role="alert">
-                <AlertCircle size={16} />
-                <span>{formError}</span>
-              </div>
-            )}
-
             {formSuccess && (
               <div className="form-success" role="status">
                 <Check size={16} />
@@ -414,6 +428,12 @@ export function ScheduleView({
               />
             </label>
 
+            {formError && (
+              <div className="form-error" role="alert">
+                <AlertCircle size={16} />
+                <span>{formError}</span>
+              </div>
+            )}
             <button
               type="submit"
               className="button-primary full-width schedule-submit"
@@ -606,6 +626,7 @@ export function ScheduleView({
                                     weekday: 'short',
                                     day: 'numeric',
                                     month: 'short',
+                                    year: 'numeric',
                                   })}
                               {', '}
                               {start.toLocaleTimeString('id-ID', {
