@@ -91,6 +91,13 @@ export const getOptions = () =>
   apiRequest<{ success: boolean; llm: { default: string; models: string[] }; stt: { default: string; models: string[] };
     diarizer: { default: string; byModel: Record<string, string[]> } }>('/recording-uploads/options');
 
+export function recordingModelOptions(options: Awaited<ReturnType<typeof getOptions>>) {
+  const byModel = options.diarizer.byModel ?? {};
+  const models = options.stt.models.filter(model => byModel[model]?.length);
+  const defaultModel = models.includes(options.stt.default) ? options.stt.default : models[0] ?? '';
+  return { byModel, models, defaultModel };
+}
+
 export const DiarizerLabels: Record<string, string> = {
   none: 'Tanpa pemisah pembicara',
   nemotron: 'Nemotron-3',

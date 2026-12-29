@@ -532,6 +532,9 @@ export function McpReviewPanel({
   };
 
   if (!cleanMeetingId || !review?.isHost) return null;
+  // Older servers marked an empty plan as blocked even when nothing could be sent.
+  if (!review.operations.length && !review.results?.length && review.status === 'blocked'
+    && review.error?.startsWith('Tidak ada perubahan yang dapat disiapkan.')) return null;
   const hasNothingToReview =
     !loading &&
     !error &&

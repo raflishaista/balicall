@@ -127,6 +127,13 @@ export function SummaryHistoryView({
     return Array.from(set);
   }, [summaryHistory]);
 
+  const query = searchQuery.trim().toLowerCase();
+  const visibleProgress = inProgressList.filter(item =>
+    (selectedDept === 'all' || item.department === selectedDept) &&
+    (!query || [item.roomName, '#' + item.roomName, item.hostName, item.department]
+      .some(value => value?.toLowerCase().includes(query)))
+  );
+
   const filteredHistory = useMemo(() => {
     return summaryHistory.filter(record => {
       // 1. Scope filter
@@ -157,7 +164,7 @@ export function SummaryHistoryView({
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         const matchTitle = record.summary.title?.toLowerCase().includes(q);
-        const matchRoom = record.roomName?.toLowerCase().includes(q);
+        const matchRoom = ('#' + record.roomName).toLowerCase().includes(q);
         const matchExec = record.summary.executiveSummary?.toLowerCase().includes(q);
         const matchPoints = record.summary.keyDiscussionPoints?.some(p => p.toLowerCase().includes(q));
         const matchDecisions = record.summary.decisions?.some(d => d.toLowerCase().includes(q));
@@ -245,7 +252,7 @@ export function SummaryHistoryView({
       {/* Toolbar Surface Card (Segmented Switch, Search, Callout, Dept Filter) */}
       <section className="surface-card history-toolbar-card" aria-label="Pengaturan cakupan dan pencarian">
         <div className="history-toolbar-main">
-          {/* Segmented Switch matching .schedule-filter-tabs and .lobby-switch */}
+          {/* Segmented Switch matching .schedule-filter-tabs */}
           <div className="history-scope-switch" role="group" aria-label="Pilih cakupan notulen">
             <button
               type="button"
@@ -332,13 +339,13 @@ export function SummaryHistoryView({
       </section>
 
       {/* In-Progress Section (when AI is compiling summaries) */}
-      {inProgressList.length > 0 && (
+      {visibleProgress.length > 0 && (
         <section className="surface-card history-in-progress-card" aria-label="Notulen yang sedang diproses">
           <header className="card-heading">
             <div>
               <div className="ai-processing-pill">
                 <Loader2 size={12} className="ui-spinner" />
-                <span>SEDANG DIPROSES AI ({inProgressList.length})</span>
+                <span>SEDANG DIPROSES AI ({visibleProgress.length})</span>
               </div>
               <h2 style={{ marginTop: '8px' }}>Notulen Dalam Proses Penyusunan</h2>
               <p className="card-subtext">Panggilan telah diakhiri. AI sedang menganalisis rekaman transkrip menjadi notulen eksekutif.</p>
@@ -346,7 +353,7 @@ export function SummaryHistoryView({
           </header>
 
           <div className="history-in-progress-grid">
-            {inProgressList.map(item => (
+            {visibleProgress.map(item => (
               <article
                 key={item.meetingId}
                 className="in-progress-card-item"

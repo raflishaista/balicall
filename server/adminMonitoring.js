@@ -38,11 +38,14 @@ export function compileAdminMeetings({ history, schedules, snapshots, rooms, now
       .filter(Boolean).reduce((first, value) => first && new Date(first) < new Date(value) ? first : value, null);
     const endedAt = snapshot?.endedAt ?? record?.endedAt ?? null;
     const ended = Boolean(endedAt || (snapshot?.status ?? record?.status) === 'ended');
+    const scheduledEnd = schedule?.scheduledEnd ?? snapshot?.scheduledEnd ?? record?.scheduledEnd ?? null;
     let status = 'waiting';
     if (ended) status = 'ended';
     else if (liveCount === null) status = 'unverified';
     else if (liveCount > 0) status = 'active';
     else if (startedAt) status = 'empty';
+    else if (schedule?.status === 'cancelled') status = 'cancelled';
+    else if (scheduledEnd && Date.parse(scheduledEnd) <= now.getTime()) status = 'expired';
     const knownAttendees = Math.max(record?.attendeeCount ?? 0, attendees.length);
     const hostName = snapshot?.participants.get(snapshot.hostId)?.employeeName
       ?? (snapshot?.hostId === schedule?.hostId ? schedule?.hostName : null) ?? null;
@@ -52,7 +55,7 @@ export function compileAdminMeetings({ history, schedules, snapshots, rooms, now
       hostName,
       status,
       scheduledStart: schedule?.scheduledStart ?? snapshot?.scheduledStart ?? null,
-      scheduledEnd: schedule?.scheduledEnd ?? snapshot?.scheduledEnd ?? null,
+      scheduledEnd,
       createdAt: record?.createdAt ?? snapshot?.createdAt ?? null,
       startedAt, endedAt,
       participantCount: ended ? knownAttendees || null : liveCount,
@@ -70,7 +73,7 @@ export function compileAdminMeetings({ history, schedules, snapshots, rooms, now
     meetings.push({
       id: schedule.id, title: schedule.title, hostName: schedule.hostName ?? null,
       status: schedule.status === 'cancelled' ? 'cancelled'
-        : new Date(schedule.scheduledEnd) < now ? 'expired' : 'scheduled',
+        : Date.parse(schedule.scheduledEnd) <= now.getTime() ? 'expired' : 'scheduled',
       scheduledStart: schedule.scheduledStart, scheduledEnd: schedule.scheduledEnd,
       createdAt: null, startedAt: null, endedAt: null, participantCount: null,
       durationSeconds: durationBetween(schedule.scheduledStart, schedule.scheduledEnd),

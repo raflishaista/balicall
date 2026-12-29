@@ -14,7 +14,7 @@ visit(tree);
 function fixture(confirmed) {
   const state={view:'in-call',cleanupCalls:0,pushes:0};
   let listener;
-  const scope={useEffect:fn=>fn(),currentRouteRef:{current:{view:'in-call'}},meetingIdRef:{current:'qc-room'},
+  const scope={authUser:null,preJoinMedia:{},observerSession:null,canLeaveSettings:()=>confirmed,useEffect:fn=>fn(),currentRouteRef:{current:{view:'in-call'}},meetingIdRef:{current:'qc-room'},
     handleEndMeetingRef:{current:undefined},handleEndMeeting:async()=>{state.cleanupCalls++;},isGuest:false,
     window:{confirm:()=>confirmed,location:{hash:'#/home'},history:{pushState:()=>{state.pushes++;}},
       addEventListener:(_type,fn)=>{listener=fn;},removeEventListener(){}},

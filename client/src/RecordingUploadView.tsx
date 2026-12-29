@@ -3,7 +3,7 @@ import { AlertCircle, Check, ChevronLeft, ChevronRight, Clock, FileVideo, Loader
 import { ApiError, featureError, type UploadProgress } from './api';
 import {
   MAX_UPLOAD_MB, deleteUpload, formatDuration, formatSize, getUpload, isActive, listUploads,
-  resummarizeUpload, retryUpload, statusLabel, SttLabels, getOptions,DiarizerLabels, uploadRecording, uploadMediaUrl, type RecordingUpload,
+  resummarizeUpload, retryUpload, statusLabel, SttLabels, getOptions, recordingModelOptions, DiarizerLabels, uploadRecording, uploadMediaUrl, type RecordingUpload,
 } from './recordingUploads';
 import { SyncedAudioPlayer, type SyncedAudioPlayerRef } from './SyncedAudioPlayer';
 import './SummaryHistory.css';
@@ -358,7 +358,8 @@ function RecordingDetail({ id, llmModels, onBack, onDeleted }: { id: string; llm
   );
 }
 
-export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRecordingChange }: {
+export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRecordingChange, preferredDiarizer }: {
+  preferredDiarizer?: string;
   onBack: () => void;
   recordingId?: string | null;
   onRecordingChange?: (id: string | null) => void;
@@ -389,7 +390,7 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
   const [sttModels, setSttModels] = useState<string[]>([]);
   const [sttModel, setSttModel] = useState('');
   const [diarizersByModel, setDiarizersByModel] = useState<Record<string, string[]>>({});
-  const [diarizer, setDiarizer] = useState('');
+  const [diarizer, setDiarizer] = useState(preferredDiarizer || '');
   const [optionsError, setOptionsError] = useState<string | null>(null);
   const [loadingOptions, setLoadingOptions] = useState(true);
   const isIndonesianOnly = ['sea', 'sea-kenlm', 'whisper-turbo-id'].includes(sttModel);
@@ -403,9 +404,9 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
     try {
       const o = await getOptions();
       setLlmModels(o.llm.models); setLlmModel(current => o.llm.models.includes(current) ? current : o.llm.default);
-      const byModel = o.diarizer.byModel ?? {};
-      const models = o.stt.models.filter(model => byModel[model]?.length);
-      setSttModels(models); setSttModel(current => models.includes(current) ? current : o.stt.default);
+      const { byModel, models, defaultModel } = recordingModelOptions(o);
+      setSttModels(models);
+      setSttModel(current => models.includes(current) ? current : defaultModel);
       setDiarizersByModel(byModel);
       setDiarizer(current => current || o.diarizer.default);
       if (!models.length) setOptionsError('Belum ada model transkripsi yang siap. Coba perbarui.');
@@ -417,7 +418,12 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
   useEffect(() => { void refreshOptions(); }, [refreshOptions]);
 
   const refresh = useCallback(async () => {
-    try { setItems((await listUploads()).uploads); setListError(null); }
+    try {
+      const { uploads } = await listUploads();
+      if (!Array.isArray(uploads)) throw new Error('Daftar rekaman tidak valid.');
+      setItems(uploads);
+      setListError(null);
+    }
     catch (e) { setListError(featureError('Memuat daftar rekaman', e)); }
     finally { setLoading(false); }
   }, []);
@@ -576,6 +582,9 @@ export function RecordingUploadView({ onBack, recordingId: propRecordingId, onRe
         </div>
         {formError && <div className="summary-note" role="alert"><AlertCircle size={16} />{formError}</div>}
         {optionsError && <div className="summary-note" role="alert"><AlertCircle size={16} />{optionsError}</div>}
+        {diarizer && uploadDiarizer && diarizer !== uploadDiarizer && (
+          <p role="status">Pilihan {DiarizerLabels[diarizer] || diarizer} tidak didukung model ini. Pilihan saat ini: {DiarizerLabels[uploadDiarizer] || uploadDiarizer}.</p>
+        )}
         <button type="button" className="button-primary" disabled={!file || uploading || loadingOptions || !sttModel || !uploadDiarizer} onClick={() => void submit()}>
           {uploading ? <><Loader2 size={14} className="ui-spinner" /> {progress.phase === 'confirming' ? 'Menunggu server…' : 'Mengunggah…'}</> : <><Upload size={14} /> Unggah & proses</>}
         </button>

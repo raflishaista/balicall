@@ -272,7 +272,7 @@ export function ScheduleView({
                 type="text"
                 value={form.title}
                 onChange={e => form.handleTitleChange(e.target.value)}
-                placeholder="Contoh: Evaluasi Kinerja Fiber Q4"
+                maxLength={160} placeholder="Contoh: Evaluasi Kinerja Fiber Q4"
                 required
               />
             </label>
@@ -295,7 +295,7 @@ export function ScheduleView({
                   type="text"
                   value={form.roomSlug}
                   onChange={e => form.handleRoomSlugChange(e.target.value)}
-                  placeholder="Contoh: evaluasi-fiber-q4"
+                  maxLength={128} placeholder="Contoh: evaluasi-fiber-q4"
                   required
                 />
               </label>
@@ -367,7 +367,7 @@ export function ScheduleView({
                   type="text"
                   value={form.activeHostId}
                   onChange={e => form.setActiveHostId(e.target.value)}
-                  placeholder="BT-10492"
+                  maxLength={64} placeholder="BT-10492"
                   required
                 />
               </label>
@@ -378,7 +378,7 @@ export function ScheduleView({
                   type="text"
                   value={form.activeHostName}
                   onChange={e => form.setActiveHostName(e.target.value)}
-                  placeholder="Nama lengkap"
+                  maxLength={128} placeholder="Nama lengkap"
                   required
                 />
               </label>
@@ -402,11 +402,11 @@ export function ScheduleView({
             </label>
 
             <label className="form-field">
-              Agenda / Catatan (Opsional)
+              Agenda / Catatan (Opsional, maksimal 4.000 karakter)
               <textarea
                 value={form.description}
                 onChange={e => form.setDescription(e.target.value)}
-                placeholder="Rangkuman agenda pembahasan atau persiapan peserta..."
+                maxLength={4000} placeholder="Rangkuman agenda pembahasan atau persiapan peserta..."
                 rows={2}
               />
             </label>

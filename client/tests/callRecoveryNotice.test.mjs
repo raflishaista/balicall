@@ -50,7 +50,8 @@ test('SummaryView empty dialogue state is neutral with gray colors, circular ico
     'Warning prompt "Silakan berbicara terlebih dahulu saat rapat." must be removed'
   );
   assert.ok(
-    appSrc.includes("Belum ada rekaman percakapan untuk dibuat notulen.'"),
+    appSrc.includes('summaryError === NO_SPEECH_MESSAGE') &&
+      readFileSync(new URL('../src/summaryHistory.ts', import.meta.url), 'utf8').includes("Belum ada rekaman percakapan untuk dibuat notulen.'"),
     'Empty speech message should be neutral and concise'
   );
 

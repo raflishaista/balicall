@@ -675,6 +675,13 @@ test('schedule API validates time, creates future room, lists and cancels', asyn
   // 3. Successfully creates a valid future schedule
   const validStart = new Date(Date.now() + 7200000).toISOString(); // 2 hours in future
   const validEnd = new Date(Date.now() + 10800000).toISOString(); // 3 hours in future
+  for (const [field, limit] of Object.entries({ title:160, roomName:128, hostId:64, hostName:128, description:4000 })) {
+    const invalid = await f.request('/schedules', {
+      title:'Rapat uji', roomName:'uji', scheduledStart:validStart, scheduledEnd:validEnd,
+      [field]:'x'.repeat(limit + 1),
+    });
+    assert.equal(invalid.status, 400, field);
+  }
   const createRes = await f.request('/schedules', {
     roomName: 'koordinasi-fiber-q4',
     title: 'Koordinasi Fiber Optic Q4',
@@ -710,6 +717,13 @@ test('schedule API validates time, creates future room, lists and cancels', asyn
     scheduledEnd: pastEnd,
   }, undefined, 'PUT');
   assert.equal(badReschedule.status, 400);
+
+  for (const [field, limit] of Object.entries({ title:160, roomName:128, description:4000 })) {
+    const invalid = await f.request(`/schedules/${schedId}`, {
+      scheduledStart:rescheduledStart, scheduledEnd:rescheduledEnd, [field]:'x'.repeat(limit + 1),
+    }, undefined, 'PUT');
+    assert.equal(invalid.status, 400, field);
+  }
 
   // 5b. Valid reschedule
   const putRes = await f.request(`/schedules/${schedId}`, {

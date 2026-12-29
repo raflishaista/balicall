@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Activity, ArrowLeft, ArrowRight, AudioLines, BookOpen, Calendar, Check, ChevronRight, ClipboardList, FileText, Home, LayoutDashboard, Loader2, LogIn, Mic, Plus, Radio, RefreshCw, Search, Settings, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, AudioLines, BookOpen, Calendar, Check, ChevronRight, ClipboardList, FileText, Home, LayoutDashboard, Loader2, LogIn, Menu, Mic, Plus, Radio, RefreshCw, Search, Settings, ShieldCheck, UserPlus, Users, Video, X } from 'lucide-react';
 import { initials } from './presentation';
 import { UserAvatar } from './ProfileEditor';
 import type { AuthUser } from './AuthGate';
@@ -34,18 +34,34 @@ const adminIcons = {
 } satisfies Record<AdminSection, typeof Calendar>;
 const adminSections = Object.keys(ADMIN_SECTIONS || {}) as AdminSection[];
 
-export function WorkspaceSidebar({ view, intent, employeeName, hasSummary, onHome, onCreate, onJoin, onSummary, onSchedule, onSettings, onDocumentation, adminSection, onAdmin, isGuest = false, authUser }: {
+export function WorkspaceSidebar({ view, employeeName, hasSummary, onHome, onLobby, onSummary, onSchedule, onSettings, onDocumentation, adminSection, onAdmin, isGuest = false, authUser }: {
   authUser?: AuthUser|null; isGuest?: boolean;
-  view: string; intent: 'create' | 'join'; employeeName: string; hasSummary: boolean;
-  onHome: () => void; onCreate: () => void; onJoin: () => void; onSummary: () => void; onSchedule?: () => void; onSettings: () => void; onDocumentation: () => void;
+  view: string; employeeName: string; hasSummary: boolean;
+  onHome: () => void; onLobby: () => void; onSummary: () => void; onSchedule?: () => void; onSettings: () => void; onDocumentation: () => void;
   adminSection: AdminSection;
   onAdmin: (section: AdminSection) => void;
 }) {
   const isOperationsAdmin = Boolean(authUser?.isOperationsAdmin && !authUser.isSuperAdmin);
   const canAccessAdmin = !isGuest && (authUser?.isSuperAdmin || isOperationsAdmin);
   const inAdmin = view === 'admin' && canAccessAdmin;
-  return <aside className="workspace-sidebar">
-    <div className="sidebar-brand"><BrandLogo /><span>SENTRA WORKSPACE</span></div>
+  const [menuOpen, setMenuOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  return <aside className="workspace-sidebar" data-menu-open={menuOpen}
+    onKeyDown={event => {
+      if (menuOpen && event.key === 'Escape') {
+        setMenuOpen(false);
+        toggleRef.current?.focus();
+      }
+    }}>
+    <div className="sidebar-brand"><BrandLogo /><span>SENTRA WORKSPACE</span>
+      <button ref={toggleRef} type="button" className="sidebar-menu-toggle" aria-controls="workspace-menu"
+        aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>
+        {menuOpen ? <X size={20} /> : <Menu size={20} />} Menu
+      </button>
+    </div>
+    <div id="workspace-menu" onClick={event => {
+      if ((event.target as Element).closest('button')) setMenuOpen(false);
+    }}>
     <p className="sidebar-label">{inAdmin ? 'ADMIN' : 'WORKSPACE'}</p>
     {inAdmin ? <nav className="sidebar-navigation" aria-label="Menu Admin">
       {(isOperationsAdmin ? OPERATIONS_ADMIN_SECTIONS : adminSections).map(section => {
@@ -63,8 +79,10 @@ export function WorkspaceSidebar({ view, intent, employeeName, hasSummary, onHom
       </button>
     </nav> : <nav className="sidebar-navigation" aria-label="Navigasi utama">
       {!isGuest && <button className={view === 'home' ? 'sidebar-link active' : 'sidebar-link'} aria-current={view === 'home' ? 'page' : undefined} onClick={onHome}><Home size={19} /><span>Beranda</span></button>}
-      {!isGuest && <button className={view === 'lobby' && intent === 'create' ? 'sidebar-link active' : 'sidebar-link'} aria-current={view === 'lobby' && intent === 'create' ? 'page' : undefined} onClick={onCreate}><Plus size={19} /><span>Buat rapat</span></button>}
-      <button className={view === 'lobby' && intent === 'join' ? 'sidebar-link active' : 'sidebar-link'} aria-current={view === 'lobby' && intent === 'join' ? 'page' : undefined} onClick={onJoin}><LogIn size={19} /><span>Gabung rapat</span></button>
+      <button type="button" className={view === 'lobby' ? 'sidebar-link active' : 'sidebar-link'}
+        aria-current={view === 'lobby' ? 'page' : undefined} onClick={onLobby}>
+        <Video size={19} aria-hidden="true" /><span>{isGuest ? 'Gabung rapat' : 'Ruang rapat'}</span>
+      </button>
       {!isGuest && <button className={view === 'schedule' ? 'sidebar-link active' : 'sidebar-link'} aria-current={view === 'schedule' ? 'page' : undefined} onClick={onSchedule}><Calendar size={19} /><span>Jadwalkan rapat</span></button>}
       {!isGuest && <button className={view === 'summary' ? 'sidebar-link active' : 'sidebar-link'} aria-current={view === 'summary' ? 'page' : undefined} title="Lihat notulen & riwayat rapat" onClick={onSummary}>
         <FileText size={19} />
@@ -78,6 +96,7 @@ export function WorkspaceSidebar({ view, intent, employeeName, hasSummary, onHom
     <div className="sidebar-bottom">
       {!inAdmin && <div className="sidebar-note"><AudioLines size={20} /><div><strong>Ruang untuk terhubung.</strong><span>Suara, percakapan, keputusan.</span></div></div>}
       <div className="sidebar-profile"><span className="user-avatar">{authUser&&!isGuest?<UserAvatar user={authUser}/>:initials(employeeName)}</span><div><strong>{employeeName || 'Bali Tower Sentra'}</strong><span>{inAdmin ? (isOperationsAdmin ? 'Admin Operasional' : 'Super Admin') : 'Internal meeting workspace'}</span></div></div>
+    </div>
     </div>
   </aside>;
 }
@@ -115,6 +134,9 @@ export function HomeDashboard({ backendHealth, lastMeeting, employeeName, onCrea
 }) {
   const [query, setQuery] = useState('');
   const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
+  const codeInput = useRef<HTMLInputElement>(null);
+  const invalidCodeMessage = 'Masukkan 5 huruf atau angka tanpa spasi.';
   const [guideOpen, setGuideOpen] = useState(false);
   const closeGuide = useCallback(() => setGuideOpen(false), []);
   const [hour] = useState(() => new Date().getHours());
@@ -159,7 +181,28 @@ export function HomeDashboard({ backendHealth, lastMeeting, employeeName, onCrea
           </div>
         )}
 
-        <form className="quick-join" onSubmit={event => { event.preventDefault(); if (code.trim()) onJoin(code.trim()); }}><label htmlFor="quick-meeting-code">Sudah punya kode ruang?</label><div><input id="quick-meeting-code" value={code} onChange={event => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5))} placeholder="5 digit kode (misal: K9X2P)" maxLength={5} required /><button className="button-primary" type="submit">Gabung <ArrowRight size={15} /></button></div></form>
+        <form className="quick-join" noValidate onSubmit={event => {
+          event.preventDefault();
+          if (!/^[A-Z0-9]{5}$/.test(code)) {
+            setCodeError(invalidCodeMessage);
+            codeInput.current?.focus();
+            return;
+          }
+          onJoin(code);
+        }}>
+          <label htmlFor="quick-meeting-code">Sudah punya kode ruang?</label>
+          <div>
+            <input ref={codeInput} id="quick-meeting-code" value={code} autoCapitalize="characters"
+              aria-invalid={!!codeError} aria-describedby={codeError ? 'quick-code-error' : undefined}
+              onChange={event => {
+                const value = event.target.value.replace(/[a-z]/g, letter => letter.toUpperCase());
+                setCode(value);
+                setCodeError(/[^A-Z0-9]/.test(value) || value.length > 5 ? invalidCodeMessage : '');
+              }} placeholder="5 karakter (contoh K9X2P)" pattern="[A-Z0-9]{5}" required />
+            <button className="button-primary" type="submit">Gabung <ArrowRight size={15} /></button>
+          </div>
+          {codeError && <p id="quick-code-error" role="alert">{codeError}</p>}
+        </form>
       </section>
 
       <section className="surface-card assistant-card"><header className="card-heading"><div><span className="section-kicker">MEETING ASSISTANT</span><h2>Fokus pada percakapan.</h2></div><span className="assistant-symbol"><AudioLines size={23} /></span></header><p className="assistant-intro">Bawa hasil rapat menjadi langkah nyata, tanpa kehilangan konteks.</p>
@@ -195,7 +238,19 @@ export function LobbyView({
 }) {
   return <div className="lobby-page"><div className="lobby-page-heading"><span className="page-kicker">LET'S CONNECT</span><h1>{intent === 'create' ? 'Mulai percakapan baru.' : 'Tim kamu sudah menunggu.'}</h1><p>Siapkan identitas, periksa kamera dan mikrofon, lalu masuk ke ruang rapat.</p></div>
     <div className="lobby-layout"><section className="lobby-preview"><div className="preview-photo" /><div className="preview-heading"><span className="preview-live-dot" /> SIAPKAN RUANG KOLABORASI</div>{mediaPreview}<div className="preview-footer"><Mic size={15} /><span>Gunakan headset untuk suara yang lebih jernih.</span></div></section>
-      <section className="lobby-card">{!isGuest && <div className="lobby-switch" role="group" aria-label="Pilih aksi rapat"><button className={intent === 'create' ? 'selected' : ''} onClick={() => onIntentChange('create')}><Plus size={16} />Buat rapat</button><button className={intent === 'join' ? 'selected' : ''} onClick={() => onIntentChange('join')}><LogIn size={16} />Gabung rapat</button></div>}<h2>{intent === 'create' ? 'Buat ruang untuk timmu' : 'Gabung ke ruang rapat'}</h2><p className="lobby-intro">{intent === 'create' ? 'Peserta dapat bergabung menggunakan 5 digit kode ruang yang dihasilkan di bawah.' : 'Masukkan 5 digit kode ruang yang dibagikan oleh penyelenggara.'}</p>
+      <section className="lobby-card">
+        {!isGuest && (
+          <div className="lobby-switch" role="group" aria-label="Pilih aksi rapat">
+            <button type="button" aria-pressed={intent === 'create'} disabled={isJoining} onClick={() => onIntentChange('create')}>
+              <Plus size={16} aria-hidden="true" />Buat rapat
+            </button>
+            <button type="button" aria-pressed={intent === 'join'} disabled={isJoining} onClick={() => onIntentChange('join')}>
+              <LogIn size={16} aria-hidden="true" />Gabung rapat
+            </button>
+          </div>
+        )}
+        <h2>{intent === 'create' ? 'Buat ruang untuk timmu' : 'Gabung ke ruang rapat'}</h2>
+        <p className="lobby-intro">{intent === 'create' ? 'Peserta dapat bergabung menggunakan 5 digit kode ruang yang dihasilkan di bawah.' : 'Masukkan 5 digit kode ruang yang dibagikan oleh penyelenggara.'}</p>
         <form onSubmit={event => { event.preventDefault(); onJoin(); }}>
           <div className="form-grid">{!isGuest && <label>NIK / ID pengguna<input autoComplete="username" readOnly={identityLocked} value={employeeId} onChange={event => setEmployeeId(event.target.value)} placeholder="Contoh: BT-10492 atau ID apa saja" required /></label>}<label>Nama lengkap<input autoComplete="name" readOnly={identityLocked} value={employeeName} onChange={event => setEmployeeName(event.target.value)} placeholder="Masukkan nama kamu" required /></label></div>
           {!isGuest && <label className="form-field">Departemen<select disabled={identityLocked} value={department} onChange={event => setDepartment(event.target.value)}><option value="">Pilih departemen (opsional)</option>{identityLocked && <option value={department}>{department}</option>}<option value="General">General</option><option>NOC & Core Network</option><option>Field Transmission</option><option>Fiber Infrastructure</option><option>Project Management</option><option>IT Operations</option></select></label>}
@@ -270,7 +325,6 @@ export function LobbyView({
                 maxLength={5}
                 pattern="[A-Za-z0-9]{5}"
                 required
-                autoFocus
               />
               <span className="field-hint">Masukkan 5 digit kode alfanumerik yang dibagikan oleh penyelenggara rapat.</span>
             </label>

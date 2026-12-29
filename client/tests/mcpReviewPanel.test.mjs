@@ -40,3 +40,14 @@ test('host panel stays hidden when meeting summary has zero MCP operations',asyn
   assert.equal(root.toJSON(),null,'Empty MCP review should not display an approval prompt');
  }finally{await act(async()=>root?.unmount());}
 });
+
+test('empty blocked review stays hidden, connection errors remain visible',async()=>{
+  for (const [error,visible] of [['Tidak ada perubahan yang dapat disiapkan. Periksa target proyek/task dan hasil sinkronisasi sebelumnya.',false],['Koneksi akun IT Project belum tersedia.',true]]) {
+    let root;
+    try {
+      const request=async()=>({...ready,status:'blocked',operations:[],error});
+      await act(async()=>{root=create(React.createElement(exports.McpReviewPanel,{meetingId:'empty',token:'t',request}));});
+      assert.equal(!!root.toJSON(),visible);
+    } finally { await act(async()=>root?.unmount()); }
+  }
+});

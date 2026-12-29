@@ -520,7 +520,7 @@ function AdminEmployees({ currentEmployeeId, readOnly = false }: { currentEmploy
       {notice && <p className="admin-action-notice" role="status">{notice}</p>}
       {data && (
         <div className="admin-directory-summary">
-          <p className="admin-summary-scope">Angka kartu berlaku untuk seluruh direktori karyawan.</p>
+          <p className="admin-summary-scope">Angka kartu berlaku untuk seluruh direktori karyawan. Akun aktif mencakup karyawan aktif yang sudah mengatur kata sandi. Jumlah pada tabel mengikuti filter dan bisa mencakup akun yang belum aktif.</p>
           <dl className="admin-kpis" aria-label="Ringkasan direktori karyawan">
             <div className="admin-kpi">
               <Users size={20} aria-hidden="true" />
@@ -3086,7 +3086,7 @@ function AdminSystem({ readOnly = false }: { readOnly?: boolean }) {
                 <div>
                   <dt>Belum Dikonfigurasi</dt>
                   <dd>{numberFormat.format(notConfiguredCount)}</dd>
-                  <small className="admin-check-time">Integrasi opsional belum aktif</small>
+                  <small className="admin-check-time">Belum disetel atau dinonaktifkan. Status ini terpisah dari layanan yang tidak tersedia.</small>
                 </div>
               </div>
               <div className="admin-kpi">

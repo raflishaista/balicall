@@ -247,6 +247,27 @@ interface MeetingRoomProps {
   ) => Promise<void>;
 }
 
+function MeetingDialog({ titleId, onClose, children }: {
+  titleId: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    const trigger = document.activeElement;
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+    };
+  }, []);
+  return <dialog ref={ref} className="breakout-modal-backdrop" aria-labelledby={titleId}
+    onCancel={event => { event.preventDefault(); onClose(); }}>
+    {children}
+  </dialog>;
+}
+
 export function MeetingRoom({
   callDuration,
   participants,
@@ -2100,7 +2121,7 @@ export function MeetingRoom({
 
       {speakRequestAt && microphoneRestricted && (
         <p className="speak-request-status" role="status">
-          Permintaan izin bicara telah dikirim. Menunggu persetujuan moderator.
+          Permintaan izin bicara terkirim. Menunggu persetujuan host.
         </p>
       )}
 
@@ -2279,7 +2300,7 @@ export function MeetingRoom({
         );
       })()}
       {pollOpen && meetingRole === 'host' && (
-        <div className="breakout-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="poll-modal-title">
+        <MeetingDialog titleId="poll-modal-title" onClose={() => setPollOpen(false)}>
           <div className="breakout-modal">
             <div className="breakout-modal-header">
               <h2 id="poll-modal-title">Polling</h2>
@@ -2515,10 +2536,10 @@ export function MeetingRoom({
             </form>
             )}
           </div>
-        </div>
+        </MeetingDialog>
       )}
       {breakoutOpen && (
-        <div className="breakout-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="breakout-modal-title">
+        <MeetingDialog titleId="breakout-modal-title" onClose={() => setBreakoutOpen(false)}>
           <div className={`breakout-modal ${!breakoutState?.active && breakoutMode === 'manual' ? 'breakout-modal--wide' : ''}`}>
             <div className="breakout-modal-header">
               <h2 id="breakout-modal-title">Breakout Rooms</h2>
@@ -2850,7 +2871,7 @@ export function MeetingRoom({
               </div>
             )}
           </div>
-        </div>
+        </MeetingDialog>
       )}
 
       {backgroundsOpen && backgroundControl && (

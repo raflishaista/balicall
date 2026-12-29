@@ -27,7 +27,7 @@ export interface MeetingPreferences {
   recordingQuality: 'standard' | 'hd' | 'audio-only';
   recordingConsentPrompt: boolean;
   defaultRecordingLanguage: 'id' | 'en';
-  defaultRecordingDiarizer: 'none' | 'nemotron' | 'pyannote';
+  defaultRecordingDiarizer: 'none' | 'nemotron' | 'pyannote' | 'pyannote-jswook';
   saveSummaryOffline: boolean;
   autoCopySummary: boolean;
 
@@ -96,7 +96,7 @@ export function normalizePreferences(value: unknown): MeetingPreferences {
   if (input.defaultRecordingLanguage === 'id' || input.defaultRecordingLanguage === 'en') {
     result.defaultRecordingLanguage = input.defaultRecordingLanguage;
   }
-  if (input.defaultRecordingDiarizer === 'none' || input.defaultRecordingDiarizer === 'nemotron' || input.defaultRecordingDiarizer === 'pyannote') {
+  if (input.defaultRecordingDiarizer === 'none' || input.defaultRecordingDiarizer === 'nemotron' || input.defaultRecordingDiarizer === 'pyannote' || input.defaultRecordingDiarizer === 'pyannote-jswook') {
     result.defaultRecordingDiarizer = input.defaultRecordingDiarizer;
   }
   if (input.screenShareResolution === '360p' || input.screenShareResolution === '540p' || input.screenShareResolution === '720p' || input.screenShareResolution === '1080p' || input.screenShareResolution === '1440p' || input.screenShareResolution === '4k' || input.screenShareResolution === 'original') {
