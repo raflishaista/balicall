@@ -29,9 +29,18 @@ export interface InProgressRecord {
   meetingId: string; roomName: string; token?: string; transcripts: TranscriptEntry[]; startedAt: string;
   hostId?: string; hostName?: string; department?: string;
 }
+export const NO_SPEECH_MESSAGE = 'Belum ada rekaman percakapan untuk dibuat notulen.';
+export function isNoSpeechError(error: unknown): boolean {
+  return error instanceof Error && (
+    ('code' in error && error.code === 'NO_SPEECH') ||
+    error.message.startsWith('No saved speech to summarize')
+  );
+}
+
 export interface SummarySession {
   meetingId: string; roomName: string; token: string; transcripts: TranscriptEntry[]; open: boolean;
   isSummarizing?: boolean;
+  noSpeech?: boolean;
 }
 export interface ActiveCallSession {
   meetingId: string; roomName: string; token: string; serverUrl: string; joinedAt: number;

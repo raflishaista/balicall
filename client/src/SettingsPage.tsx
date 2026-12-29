@@ -5,6 +5,7 @@ import { DEFAULT_PREFERENCES, transcriptionModelLabel, transcriptionModelDescrip
 import type { MeetingPreferences, ScreenShareResolution, UiScale } from './preferences';
 import type { AuthUser } from './AuthGate';
 import './SettingsPage.css';
+import { getOptions, recordingModelOptions, DiarizerLabels, SttLabels } from './recordingUploads';
 import { ProfileEditor, UserAvatar } from './ProfileEditor';
 import { PushSettings } from './NotificationCenter';
 import { AIServicesPanel } from './AIServicesPanel';
@@ -24,8 +25,9 @@ const categories = [
 ] as const;
 export type Section = 'overview' | 'profile' | 'devices' | 'display' | 'notifications' | 'ai' | 'storage' | 'security';
 
-export function SettingsPage({ section: propSection, onSectionChange, preferences, notice, employeeId, employeeName, department, authUser, transcription, aiStatus, onSave, onCheckDevices, onProfileUpdated, onOpenRecordings, onLogout, logoutPending }: {
+export function SettingsPage({ section: propSection, onSectionChange, onDirtyChange, preferences, notice, employeeId, employeeName, department, authUser, transcription, aiStatus, onSave, onCheckDevices, onProfileUpdated, onOpenRecordings, onLogout, logoutPending }: {
   section?: Section;
+  onDirtyChange?: (dirty: boolean) => void;
   onSectionChange?: (section: Section) => void;
   preferences: MeetingPreferences; notice: string | null; employeeId: string; employeeName: string; department: string;
   authUser?: AuthUser | null; onProfileUpdated?: (user:AuthUser)=>void;
@@ -55,7 +57,26 @@ export function SettingsPage({ section: propSection, onSectionChange, preference
   const dirty = JSON.stringify(draft) !== JSON.stringify(preferences);
   const outputSupported = typeof HTMLMediaElement !== 'undefined' && typeof HTMLMediaElement.prototype.setSinkId === 'function';
   const update = (patch: Partial<MeetingPreferences>) => { setDraft(previous => ({ ...previous, ...patch })); setSaved(false); };
-  const save = () => { const success = onSave(draft); setSaved(success); return success; };
+  const save = () => {
+    const success = onSave(draft);
+    if (success) onDirtyChange?.(false);
+    setSaved(success);
+    return success;
+  };
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      onDirtyChange?.(false);
+      window.removeEventListener('beforeunload', warn);
+    };
+  }, [dirty, onDirtyChange]);
 
   useEffect(() => {
     if (previousSection.current !== section) headingRef.current?.focus();
@@ -248,6 +269,19 @@ function StorageSettings({
   onOpenRecordings?: () => void;
   authUser?: AuthUser | null;
 }) {
+  const [available, setAvailable] = useState<ReturnType<typeof recordingModelOptions> | null>(null);
+  const [optionsFailed, setOptionsFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    getOptions().then(recordingModelOptions).then(result => {
+      if (active) setAvailable(result);
+    }).catch(() => { if (active) setOptionsFailed(true); });
+    return () => { active = false; };
+  }, []);
+  const defaultModel = available?.defaultModel ?? '';
+  const compatible = (available?.byModel[defaultModel] ?? []).filter(
+    name => name === 'none' || name === 'nemotron' || name === 'pyannote' || name === 'pyannote-jswook'
+  );
   const [cacheInfo, setCacheInfo] = useState<{ count: number; bytes: number }>({ count: 0, bytes: 0 });
   const [cacheNotice, setCacheNotice] = useState<string | null>(null);
 
@@ -345,13 +379,16 @@ function StorageSettings({
           <span>Pemisah pembicara default (Diarization)</span>
           <select
             aria-label="Pemisah pembicara default"
-            value={draft.defaultRecordingDiarizer || 'none'}
+            value={compatible.includes(draft.defaultRecordingDiarizer) ? draft.defaultRecordingDiarizer : ''}
+            disabled={!compatible.length}
             onChange={event => update({ defaultRecordingDiarizer: event.target.value as MeetingPreferences['defaultRecordingDiarizer'] })}
           >
-            <option value="none">Tanpa pemisah pembicara</option>
-            <option value="nemotron">Nemotron-3 (direkomendasikan)</option>
-            <option value="pyannote">Pyannote</option>
+            {!compatible.includes(draft.defaultRecordingDiarizer) && <option value="" disabled>
+              {optionsFailed ? 'Pilihan gagal dimuat' : !available ? 'Memuat pilihan…' : !compatible.length ? 'Belum tersedia' : 'Pilih pemisah yang didukung'}
+            </option>}
+            {compatible.map(name => <option key={name} value={name}>{DiarizerLabels[name] || name}</option>)}
           </select>
+          {defaultModel && <small>Pilihan mengikuti model unggahan {SttLabels[defaultModel] || defaultModel}.</small>}
         </label>
         <p className="settings-field-help">
           File rekaman diunggah dan disimpan sementara di server hingga transkripsi dan perangkuman selesai. Setelah notulen berhasil dibuat, file video mentah otomatis dibersihkan demi efisiensi dan privasi data.{authUser ? ` Rekaman Anda dikaitkan dengan akun ${authUser.name} (${authUser.employeeId}).` : ''}

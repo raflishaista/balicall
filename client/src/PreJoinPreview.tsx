@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Video, VideoOff } from 'lucide-react';
 import { initials } from './presentation';
 import { MicrophoneDiagnostic } from './MicrophoneDiagnostic';
@@ -35,6 +35,12 @@ export function PreJoinPreview({ media, employeeName, blocked, mirror = true, on
   onTogglePostMeetingBatch?: (enabled: boolean) => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
+  const [refreshStatus, setRefreshStatus] = useState<'idle' | 'busy' | 'done'>('idle');
+  const refreshDevices = async () => {
+    setRefreshStatus('busy');
+    await media.refresh();
+    setRefreshStatus('done');
+  };
   const sharedMicSupported = supportsSharedMicrophone(transcriptionModel, qwenDiarizationReady)
     && (transcriptionModel !== 'qwen3-asr-0.6b' || transcriptionProvider === 'server');
   const isQwen = Boolean(transcriptionModel?.startsWith('qwen3-asr-'));
@@ -169,7 +175,15 @@ export function PreJoinPreview({ media, employeeName, blocked, mirror = true, on
       </label>
     )}
     {media.deviceError && <p className="prejoin-error" role="alert">{media.deviceError}</p>}
-    <button type="button" className="prejoin-refresh" disabled={blocked} onClick={() => void media.refresh()}>Perbarui daftar perangkat</button>
+    <button type="button" className="prejoin-refresh" disabled={blocked || refreshStatus === 'busy'}
+      aria-busy={refreshStatus === 'busy'} onClick={() => void refreshDevices()}>
+      {refreshStatus === 'busy' ? 'Memperbarui perangkat…' : 'Perbarui daftar perangkat'}
+    </button>
+    <span role="status" className="prejoin-refresh-status">
+      {refreshStatus === 'done' && !media.deviceError && (media.devices.length
+        ? 'Daftar perangkat diperbarui.'
+        : 'Tidak ada perangkat yang terdeteksi. Periksa sambungan dan izin browser.')}
+    </span>
     <MicrophoneDiagnostic key={media.streams.audioinput?.id || 'no-input'} stream={media.streams.audioinput} pending={media.pending.audioinput} error={media.errors.audioinput} blocked={blocked} onStart={() => void media.capture('audioinput')} onStop={media.stopMicrophone} />
   </section>;
 }

@@ -21,7 +21,7 @@ import type { MeetingPreferences } from './preferences';
 import { createSaveQueue } from './saveQueue';
 import { createTranscriptDelivery } from './transcriptDelivery';
 import './App.css';
-import { upsertSummary, mergeSummaryRecords, validSummary, normalizeDbSummary, normalizeArchiveTranscripts, scopedSummaryStorage, normalizeLivekitServerUrl } from './summaryHistory';
+import { isNoSpeechError, NO_SPEECH_MESSAGE, upsertSummary, mergeSummaryRecords, validSummary, normalizeDbSummary, normalizeArchiveTranscripts, scopedSummaryStorage, normalizeLivekitServerUrl } from './summaryHistory';
 import { McpReviewPanel } from './McpReviewPanel';
 import type { AuthUser } from './AuthGate';
 import type { MeetingSummary, TranscriptEntry, SummaryRecord, InProgressRecord } from './summaryHistory';
@@ -138,7 +138,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const [observerSession, setObserverSession] = useState<ObserverSessionData | null>(null);
   const [view, setView] = useState<AppView>(initialRoute.view);
   const contentRef = useRef<HTMLElement>(null);
-  usePageFocus(`${view}:${view === 'lobby' ? meetingIntent : ''}`, contentRef);
+  usePageFocus(view, contentRef);
   const [lastMeeting, setLastMeeting] = useState<{ title: string; roomName: string; endedAt: string; transcriptCount: number } | null>(null);
   const scheduleFeed = useScheduleFeed(!isGuest);
   const schedules = scheduleFeed.schedules;
@@ -272,10 +272,12 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const [activeTab, setActiveTab] = useState<'transcript' | 'attendance'>('transcript');
   const [callDuration, setCallDuration] = useState('00:00');
   const [meetingStartTime, setMeetingStartTime] = useState<number | null>(() => shouldRestoreCall ? initialCallSession!.joinedAt : null);
-  const [isSummarizing, setIsSummarizing] = useState(Boolean(initialRoute.view === 'summary' && initialRoute.meetingId && !selectedInitialSummary));
+  const [isSummarizing, setIsSummarizing] = useState(Boolean(initialRoute.view === 'summary' && initialRoute.meetingId && !selectedInitialSummary && !initialSession?.noSpeech));
   const [batchDiarizing, setBatchDiarizing] = useState(false);
   const [summary, setSummary] = useState<MeetingSummary | null>(selectedInitialSummary?.summary || null);
-  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(
+    initialSession?.noSpeech && !selectedInitialSummary ? NO_SPEECH_MESSAGE : null
+  );
   const [summaryMeetingId, setSummaryMeetingId] = useState<string | null>(initialRoute.view === 'summary' ? initialRoute.meetingId || null : null);
   const [summaryToken, setSummaryToken] = useState<string | null>(initialSession?.token || (routeSummaryRecord ? summaryTokenFor(routeSummaryRecord.meetingId) : null));
   const [summaryRoomName, setSummaryRoomName] = useState<string>(selectedInitialSummary?.roomName || initialSession?.roomName || '');
@@ -473,6 +475,14 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   meetingIdRef.current = meetingId;
   const handleEndMeetingRef = useRef<((generate?: boolean) => Promise<void>) | undefined>(undefined);
 
+  const settingsDirty = useRef(false);
+  const updateSettingsDirty = useCallback((dirty: boolean) => { settingsDirty.current = dirty; }, []);
+  const canLeaveSettings = useCallback(() => !settingsDirty.current ||
+    window.confirm('Perubahan pengaturan belum disimpan. Buang perubahan dan keluar dari Pengaturan?'), []);
+  const logoutWithDraftCheck = async () => {
+    if (canLeaveSettings()) await onLogout?.();
+  };
+
   const navigateTo = useCallback((next: RouteState, replace = false) => {
     const sanitized = sanitizeRouteForUser(next, authUser);
     const current = currentRouteRef.current;
@@ -480,6 +490,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       return;
     }
 
+    if (current.view === 'settings' && sanitized.view !== 'settings' && !canLeaveSettings()) return;
     if (current.view === 'lobby' && sanitized.view !== 'lobby') {
       joinGeneration.current++;
       joinPending.current = false;
@@ -521,7 +532,12 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       if (sanitized.roomCode) setRoomCode(sanitized.roomCode);
       else if (nextIntent === 'create') setRoomCode(generateRoomCode());
     }
-  }, [isGuest, preJoinMedia]);
+  }, [
+    authUser, isGuest, preJoinMedia, canLeaveSettings, observerSession,
+    setIsJoining, setView, setAdminSection, setSettingsSection, setSummaryMeetingId,
+    setSummary, setIsSummarizing, setSummaryError, setRecordingId, setMeetingIntent,
+    setLobbyInviteCode, setRoomCode,
+  ]);
 
   useEffect(() => {
     syncBrowserHistory(initialRoute, true);
@@ -568,6 +584,10 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         ? sanitizeRouteForUser(rawRoute, authUser)
         : (typeof sanitizeRouteForGuest === 'function' ? sanitizeRouteForGuest(rawRoute, isGuest) : rawRoute);
 
+      if (currentRouteRef.current.view === 'settings' && nextRoute.view !== 'settings' && !canLeaveSettings()) {
+        syncBrowserHistory(currentRouteRef.current, false);
+        return;
+      }
       if (currentRouteRef.current.view === 'lobby' && nextRoute.view !== 'lobby') {
         joinGeneration.current++;
         joinPending.current = false;
@@ -630,7 +650,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [isGuest, summaryHistory, readSummarySession, saveSummarySession, summaryTokenFor]);
+  }, [canLeaveSettings, isGuest, summaryHistory, readSummarySession, saveSummarySession, summaryTokenFor, authUser, preJoinMedia, observerSession]);
 
   useEffect(() => {
     if (view !== 'in-call') return;
@@ -650,10 +670,24 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     if (session) saveSummarySession({ ...session, open: view === 'summary' });
   }, [view, readSummarySession, saveSummarySession, saveActiveView]);
 
+  const finishEmptySummary = useCallback((id: string) => {
+    removeInProgressSummary(id);
+    setInProgressList(readInProgressSummaries().filter(item => item.meetingId !== id));
+    const current = readSummarySession();
+    if (current?.meetingId === id) {
+      saveSummarySession({ ...current, noSpeech: true, isSummarizing: false });
+    }
+    setSummaryError(NO_SPEECH_MESSAGE);
+    setIsSummarizing(false);
+  }, [
+    readSummarySession, saveSummarySession, removeInProgressSummary, readInProgressSummaries,
+    setInProgressList, setSummaryError, setIsSummarizing,
+  ]);
+
   // Robust reload recovery: poll for in-progress summaries without immediately throwing errors
   useEffect(() => {
     const session = initialSession;
-    if (!session || initialSummaryState.selected || !session.meetingId) return;
+    if (!session || session.noSpeech || initialSummaryState.selected || !session.meetingId) return;
     let cancelled = false;
     const controller = new AbortController();
     const generation = ++summaryGeneration.current;
@@ -726,6 +760,13 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
             }
           }).catch(err => {
             if (cancelled || generation !== summaryGeneration.current) return;
+            if (isNoSpeechError(err)) {
+              clearTimeout(pollTimer);
+              cancelled = true;
+              controller.abort();
+              finishEmptySummary(session.meetingId);
+              return;
+            }
             console.warn('Summarize re-trigger note:', err);
           });
         }
@@ -754,7 +795,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       controller.abort();
       clearTimeout(pollTimer);
     };
-  }, [initialSession, initialSummaryState, readSummaryHistory, removeInProgressSummary, saveSummaryHistory, readInProgressSummaries]);
+  }, [finishEmptySummary, initialSession, initialSummaryState, readSummaryHistory, removeInProgressSummary, saveSummaryHistory, readInProgressSummaries]);
 
   const openSavedSummary = (record: SummaryRecord) => {
     summaryGeneration.current++;
@@ -1300,9 +1341,11 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     } catch (error) {
       if (generation !== summaryGeneration.current) return;
       const rawMessage = error instanceof Error ? error.message : '';
-      const message = rawMessage.includes('No saved speech to summarize')
-        ? 'Belum ada rekaman percakapan untuk dibuat notulen.'
-        : rawMessage || 'Gagal membuat notulen AI. Silakan coba lagi.';
+      if (isNoSpeechError(error)) {
+        finishEmptySummary(targetMeetingId);
+        return;
+      }
+      const message = rawMessage || 'Gagal membuat notulen AI. Silakan coba lagi.';
       setSummaryError(message);
     } finally {
       if (generation === summaryGeneration.current) setIsSummarizing(false);
@@ -1901,11 +1944,29 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
     }).catch(() => setCallError('Tidak dapat menyalin ringkasan. Periksa izin clipboard browser.'));
   };
 
+  // Keep the other form's fields separate while switching modes in this lobby.
+  const otherLobbyDraft = useRef<{ name: string; code: string } | null>(null);
+  useEffect(() => {
+    if (view !== 'lobby') otherLobbyDraft.current = null;
+  }, [view]);
+  const switchLobbyIntent = (intent: 'create' | 'join') => {
+    if (isGuest || isJoining || intent === meetingIntent) return;
+    const draft = otherLobbyDraft.current;
+    otherLobbyDraft.current = { name: roomName, code: roomCode };
+    navigateTo({ view: 'lobby', intent }, true);
+    setRoomName(draft?.name ?? '');
+    if (draft || intent === 'join') setRoomCode(draft?.code ?? '');
+    setJoinError(null);
+  };
+
   const openLobby = (intent: 'create' | 'join', preferences = userPreferences.preferences, presetRoomCode?: string) => {
-    joinGeneration.current++; joinPending.current = false; setIsJoining(false);
-    preJoinMedia.resetLobby();
-    preJoinMedia.applyChoices(mediaChoices(preferences, qwenDiarizationForModel(preferences.transcriptionModel, backendHealth)));
     const targetIntent = isGuest ? 'join' : intent;
+    otherLobbyDraft.current = null;
+    joinGeneration.current++; joinPending.current = false; setIsJoining(false);
+    if (view !== 'lobby') {
+      preJoinMedia.resetLobby();
+      preJoinMedia.applyChoices(mediaChoices(preferences, qwenDiarizationForModel(preferences.transcriptionModel, backendHealth)));
+    }
     setMeetingIntent(targetIntent);
     if (targetIntent === 'create') {
       setRoomCode(presetRoomCode || generateRoomCode());
@@ -1947,15 +2008,13 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
         <WorkspaceSidebar
           isGuest={isGuest} authUser={authUser}
           view={view}
-          intent={meetingIntent}
           employeeName={employeeName}
           hasSummary={summaryHistory.length > 0 || inProgressList.length > 0 || Boolean(summary) || isSummarizing || Boolean(summaryError)}
           onHome={() => {
             saveActiveView('home');
             navigateTo({ view: 'home' });
           }}
-          onCreate={() => openLobby('create')}
-          onJoin={() => openLobby('join')}
+          onLobby={() => { if (view !== 'lobby') openLobby(isGuest ? 'join' : 'create'); }}
           onSchedule={openSchedule}
           onSettings={() => {
             saveActiveView('settings');
@@ -2025,7 +2084,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
               )}
             </div>
           )}
-          {view !== 'in-call' && <button type="button" className="header-account-logout" disabled={logoutPending || !onLogout} onClick={() => void onLogout?.()} title={!onLogout ? 'Mode tanpa login: tidak ada sesi akun untuk dikeluarkan' : 'Keluar dari akun BaliCall'} aria-label="Keluar akun" aria-busy={logoutPending}>
+          {view !== 'in-call' && <button type="button" className="header-account-logout" disabled={logoutPending || !onLogout} onClick={() => void logoutWithDraftCheck()} title={!onLogout ? 'Mode tanpa login: tidak ada sesi akun untuk dikeluarkan' : 'Keluar dari akun BaliCall'} aria-label="Keluar akun" aria-busy={logoutPending}>
             {logoutPending ? <Loader2 className="ui-spinner" size={17} aria-hidden="true" /> : <LogOut size={17} aria-hidden="true" />}<span>{logoutPending ? 'Keluar…' : 'Keluar akun'}</span>
           </button>}
           <span className="user-avatar" title={employeeName || 'Bali Tower Sentra'}>{authUser&&!isGuest?<UserAvatar user={authUser}/>:initials(employeeName)}</span>
@@ -2138,6 +2197,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
         {view === 'settings' && (
           <SettingsPage
             section={settingsSection}
+            onDirtyChange={updateSettingsDirty}
             onSectionChange={nextSection => {
               if (nextSection === 'overview' && typeof window !== 'undefined' && window.history.state?.view === 'settings' && window.history.state?.section && window.history.state.section !== 'overview') {
                 window.history.back();
@@ -2157,7 +2217,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             onSave={userPreferences.save}
             onCheckDevices={next => openLobby('create', next)}
             onOpenRecordings={isGuest ? undefined : () => { saveActiveView('recordings'); navigateTo({ view: 'recordings' }); }}
-            onLogout={onLogout}
+            onLogout={onLogout ? logoutWithDraftCheck : undefined}
             logoutPending={logoutPending}
           />
         )}
@@ -2206,16 +2266,9 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
           <LobbyView
             isGuest={isGuest}
             intent={meetingIntent}
+            onIntentChange={switchLobbyIntent}
             waitingRoom={createWaitingRoom}
             setWaitingRoom={setCreateWaitingRoom}
-            onIntentChange={nextIntent => {
-              setMeetingIntent(nextIntent);
-              if (nextIntent === 'create') {
-                setRoomCode(generateRoomCode());
-              } else {
-                setRoomCode('');
-              }
-            }}
             employeeId={employeeId}
             setEmployeeId={setEmployeeId}
             employeeName={employeeName}
@@ -2363,6 +2416,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
         
         {view === 'recordings' && !isGuest && (
           <RecordingUploadView
+            preferredDiarizer={userPreferences.preferences.defaultRecordingDiarizer}
             recordingId={recordingId}
             onRecordingChange={recId => navigateTo({ view: 'recordings', recordingId: recId })}
             onBack={() => {
@@ -2756,7 +2810,7 @@ function SummaryView({
   }
 
   if (summaryError && !summary) {
-    const isNoDialogue = transcripts.length === 0 || summaryError.includes('Belum ada rekaman');
+    const isNoDialogue = summaryError === NO_SPEECH_MESSAGE;
     const displayError = summaryError.replace(/\.?\s*Silakan berbicara terlebih dahulu saat rapat\.?/gi, '').trim();
     return (
       <div className="summary-page">

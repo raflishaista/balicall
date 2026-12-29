@@ -91,3 +91,14 @@ test('source evidence roundtrips through browser archive and database normalizat
  const normalized=normalizeDbSummary({meeting_id:'qc',title:'QC',executive_summary:'QC',key_discussion_points:[],decisions:[],action_items:[],attendance_summary:[],source_evidence:item.summary.sourceEvidence});
  assert.deepEqual(normalized.summary.sourceEvidence,item.summary.sourceEvidence);
 });
+
+test('no speech is terminal, separate from temporary summary failures', async () => {
+  const { isNoSpeechError } = await import('../src/summaryHistory.ts');
+  assert.equal(isNoSpeechError(Object.assign(Error('Kosong'), {code: 'NO_SPEECH'})), true);
+  assert.equal(isNoSpeechError(Error('No saved speech to summarize. Speak or add text first.')), true);
+  assert.equal(isNoSpeechError(Error('Koneksi terputus')), false);
+  fixture();
+  saveSummarySession({meetingId:'empty',roomName:'QA',token:'test',open:true,transcripts:[],noSpeech:true,isSummarizing:false});
+  assert.equal(readSummarySession().noSpeech,true);
+  assert.equal(readSummarySession().isSummarizing,false);
+});

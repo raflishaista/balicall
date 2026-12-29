@@ -53,3 +53,36 @@ test('stale token responses cannot clear a newer summary job', async () => {
   assert.equal(f.state.isSummarizing,true);
   assert.equal(f.state.deliveryMeeting,undefined);
 });
+
+test('empty speech response removes only its own pending card and stops retry on refresh', async () => {
+  const { isNoSpeechError, NO_SPEECH_MESSAGE } = await import('../src/summaryHistory.ts');
+  const handlers = {};
+  function find(node) {
+    if (ts.isVariableDeclaration(node) && ['triggerSummarize','finishEmptySummary'].includes(node.name.getText(tree))) {
+      handlers[node.name.getText(tree)] = node.initializer.getText(tree);
+    }
+    ts.forEachChild(node,find);
+  }
+  find(tree);
+  let pending = [{ meetingId:'silent' }, { meetingId:'other' }];
+  let session = { meetingId:'silent', isSummarizing:true };
+  let error, loading, visible;
+  const scope = {
+    isNoSpeechError, NO_SPEECH_MESSAGE, summaryGeneration:{current:0}, useCallback:fn=>fn,
+    setIsSummarizing:v=>{loading=v;}, setSummaryError:v=>{error=v;},
+    removeInProgressSummary:id=>{pending=pending.filter(item=>item.meetingId!==id);},
+    readInProgressSummaries:()=>pending, setInProgressList:v=>{visible=v;},
+    readSummarySession:()=>session, saveSummarySession:v=>{session=v;},
+    meetingPath:()=>'/summarize',
+    apiRequest:async()=>{throw Object.assign(Error('Tidak ada ucapan'),{code:'NO_SPEECH'});},
+  };
+  for (const name of ['finishEmptySummary','triggerSummarize']) {
+    const js = ts.transpileModule('return ('+handlers[name]+');', { compilerOptions:{target:ts.ScriptTarget.ES2022} }).outputText;
+    scope[name] = new Function('scope','with(scope){'+js+'}')(scope);
+  }
+  await scope.triggerSummarize('silent','fixture','QA',[]);
+  assert.equal(error,NO_SPEECH_MESSAGE);
+  assert.equal(loading,false);
+  assert.deepEqual(visible,[{meetingId:'other'}]);
+  assert.deepEqual(session,{meetingId:'silent',isSummarizing:false,noSpeech:true});
+});

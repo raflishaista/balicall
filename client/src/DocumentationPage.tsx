@@ -48,7 +48,7 @@ export function DocumentationPage() {
       <div className="documentation-section-heading"><h2 id="docs-start" tabIndex={-1}>1. Mulai rapat</h2><span>Untuk penyelenggara</span></div>
       <p>Siapkan nama ruang yang mudah dibagikan dan uji mikrofon sebelum mengundang peserta. Kamera boleh dimatikan jika hanya perlu suara.</p>
       <ol className="documentation-steps">
-        <li>Di sidebar pilih <strong>Buat rapat</strong>. Isi identitas dan <strong>Nama ruang rapat</strong>, misalnya <code>rapat-noc-senin</code>.</li>
+        <li>Buka <strong>Ruang rapat</strong> di menu, lalu pilih <strong>Buat rapat</strong>. Isi identitas dan <strong>Nama ruang rapat</strong>, misalnya <code>rapat-noc-senin</code>.</li>
         <li>Di <strong>Preview lokal</strong>, pilih mikrofon dan kamera. Jalankan tes mikrofon; izinkan akses saat browser memintanya.</li>
         <li>Di <strong>Layanan transkripsi</strong>, biarkan <strong>Otomatis</strong> atau pilih <strong>Server</strong> dan model yang tersedia. Lihat <a href="#docs-models" onClick={event => scrollToSection(event, 'docs-models')}>panduan pemilihan model</a>.</li>
         <li>Jika beberapa orang berbicara melalui satu mikrofon, aktifkan <strong>Mode Mikrofon Ruang Rapat</strong> hanya bila opsinya tersedia.</li>
@@ -60,7 +60,7 @@ export function DocumentationPage() {
     <section className="documentation-section" aria-labelledby="docs-join">
       <div className="documentation-section-heading"><h2 id="docs-join" tabIndex={-1}>2. Bergabung dari perangkat lain</h2><span>Untuk peserta</span></div>
       <ol className="documentation-steps">
-        <li>Buka alamat BaliCall yang sama melalui <strong>HTTPS</strong>, lalu pilih <strong>Gabung rapat</strong>. Alamat HTTP dengan IP jaringan tidak dapat mengakses mikrofon/kamera pada browser; localhost hanya berlaku untuk PC itu sendiri.</li>
+        <li>Buka alamat BaliCall yang sama melalui <strong>HTTPS</strong>. Di menu <strong>Ruang rapat</strong>, pilih <strong>Gabung rapat</strong>. Alamat HTTP dengan IP jaringan tidak dapat mengakses mikrofon/kamera pada browser; localhost hanya berlaku untuk PC itu sendiri.</li>
         <li>Isi identitas dan masukkan <strong>Kode / nama ruang</strong> persis seperti yang dibagikan penyelenggara.</li>
         <li>Periksa mikrofon dan kamera di preview, lalu tekan <strong>Gabung rapat</strong>.</li>
       </ol>

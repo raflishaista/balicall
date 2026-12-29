@@ -50,7 +50,24 @@ const customRequire = (id) => {
 };
 
 new Function('module', 'exports', 'require', 'React', workspaceTranspiled)(workspaceModule, workspaceModule.exports, customRequire, React);
-const { LobbyView } = workspaceModule.exports;
+const { LobbyView, WorkspaceSidebar } = workspaceModule.exports;
+
+test('one sidebar entry opens the lobby and guests only have the join action', () => {
+  let sidebar, guest;
+  let opened = 0;
+  act(() => {
+    sidebar = create(React.createElement(WorkspaceSidebar, { view: 'lobby', onLobby: () => opened++ }));
+    guest = create(React.createElement(LobbyView, { intent: 'join', isGuest: true, roomCode: 'K9X2P', personas: [] }));
+  });
+  const labels = sidebar.root.findAllByType('span').map(el => el.children[0]);
+  assert.equal(labels.filter(label => label === 'Ruang rapat').length, 1);
+  assert.ok(!labels.includes('Buat rapat') && !labels.includes('Gabung rapat'));
+  sidebar.root.findByProps({ 'aria-current': 'page' }).props.onClick();
+  assert.equal(opened, 1);
+  assert.equal(guest.root.findAllByProps({ 'aria-label': 'Pilih aksi rapat' }).length, 0);
+  assert.equal(guest.root.findByProps({ id: 'join-room-code' }).props.readOnly, true);
+  act(() => { sidebar.unmount(); guest.unmount(); });
+});
 
 test('generateRoomCode returns 5-digit uppercase alphanumeric string', () => {
   for (let i = 0; i < 20; i++) {
@@ -89,6 +106,9 @@ test('LobbyView in create mode shows room name input and generated room code bel
   });
 
   const root = rendered.root;
+  const modes = root.findByProps({ 'aria-label': 'Pilih aksi rapat' }).findAllByType('button');
+  assert.deepEqual(modes.map(button => button.props['aria-pressed']), [root.props.intent === 'create', root.props.intent === 'join']);
+  assert.equal(root.findByProps({ type: 'submit' }).type, 'button');
   // Check room name input is present
   const roomNameInput = root.findByProps({ placeholder: 'Contoh: koordinasi-jaringan' });
   assert.ok(roomNameInput);
@@ -133,6 +153,9 @@ test('LobbyView in join mode replaces room name input with 5-digit room code inp
   });
 
   const root = rendered.root;
+  const modes = root.findByProps({ 'aria-label': 'Pilih aksi rapat' }).findAllByType('button');
+  assert.deepEqual(modes.map(button => button.props['aria-pressed']), [root.props.intent === 'create', root.props.intent === 'join']);
+  assert.equal(root.findByProps({ type: 'submit' }).type, 'button');
   // Room name input for create should NOT be present
   const createRoomInputs = root.findAllByProps({ placeholder: 'Contoh: koordinasi-jaringan' });
   assert.equal(createRoomInputs.length, 0);

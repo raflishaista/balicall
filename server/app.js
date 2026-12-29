@@ -60,6 +60,15 @@ import {
 } from './itproject/edit.js';
 
 const nonEmpty = (value, max = 160) => typeof value === 'string' && Boolean(value.trim()) && value.length <= max;
+function scheduleTextError({title, roomName, description}, partial = false) {
+  if ((!partial || title !== undefined) && !nonEmpty(title)) return 'Judul rapat wajib diisi, maksimal 160 karakter.';
+  if ((!partial || roomName !== undefined) && !nonEmpty(roomName, 128)) return 'Nama ruang wajib diisi, maksimal 128 karakter.';
+  if (description !== undefined && (typeof description !== 'string' || description.length > 4000)) {
+    return 'Agenda maksimal 4.000 karakter.';
+  }
+  return null;
+}
+
 const requestIdValid = value => typeof value === 'string' && /^[\w-]{1,128}$/.test(value);
 const asyncRoute = handler => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
 const publicParticipant = ({ guestSessionHash, guestSessionExpiresAt, ...person }) => person;
@@ -1468,8 +1477,10 @@ async function syncActionItemsToItProject(
       scheduledEnd,
     } = req.body || {};
 
-    if (!nonEmpty(title) || !nonEmpty(roomName)) {
-      return res.status(400).json({ error: 'Judul rapat dan nama ruang wajib diisi (maksimal 160 karakter).' });
+    const textError = scheduleTextError({title, roomName, description});
+    if (textError) return res.status(400).json({ error: textError });
+    if (typeof hostId !== 'string' || hostId.length > 64 || typeof hostName !== 'string' || hostName.length > 128) {
+      return res.status(400).json({ error: 'Batas NIK 64 karakter dan nama penyelenggara 128 karakter.' });
     }
 
     if (!scheduledStart || !scheduledEnd) {
@@ -1612,6 +1623,8 @@ async function syncActionItemsToItProject(
       });
     }
 
+    const textError = scheduleTextError({title, roomName, description}, true);
+    if (textError) return res.status(400).json({ error: textError });
     const updated = await updateSchedule(id, {
       scheduledStart,
       scheduledEnd,
@@ -3248,7 +3261,7 @@ async function syncActionItemsToItProject(
       }
     }
 
-    if (!meeting.transcripts.length) return res.status(400).json({ error: 'No saved speech to summarize. Speak or add text first.' });
+    if (!meeting.transcripts.length) return res.status(400).json({ code: 'NO_SPEECH', error: 'No saved speech to summarize. Speak or add text first.' });
     const summary = await summarizeMeeting(req.meetingId);
     if (store.get(req.meetingId).attendanceFinalization?.status === 'failed') store.transact(() => {
       const final = store.get(req.meetingId).attendanceFinalization;

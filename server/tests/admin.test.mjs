@@ -928,3 +928,23 @@ test('admin permissions are enforced and account changes are audited', async t =
     assert.equal((await updatedLogin.json()).user.email, 'rina@balitower.co.id');
   });
 });
+
+test('meeting monitor expires overdue schedules without overriding active or ended rooms', async () => {
+  const { compileAdminMeetings } = await import('../adminMonitoring.js');
+  const now = new Date('2026-12-29T08:00:00Z');
+  const schedule = { id:'s', scheduledStart:'2026-12-01T07:00:00Z', scheduledEnd:'2026-12-01T08:00:00Z' };
+  const snapshot = {id:'m', livekitRoom:'room', scheduleId:'s', participants:new Map()};
+  const status = (changes = {}, rooms = [], scheduleChanges = {}) => {
+    const { meetings } = compileAdminMeetings({now, rooms, schedules:[{...schedule,...scheduleChanges}],
+      snapshots:[{...snapshot,...changes}], history:[{id:'m'}]});
+    assert.equal(meetings.length,1);
+    return meetings[0].status;
+  };
+  assert.equal(status(), 'expired');
+  assert.equal(status({}, [], {scheduledEnd:now.toISOString()}), 'expired');
+  assert.equal(status({}, [], {scheduledEnd:'2026-12-29T09:00:00Z'}), 'waiting');
+  assert.equal(status({}, [{name:'room',numParticipants:1}]), 'active');
+  assert.equal(status({status:'ended'}), 'ended');
+  assert.equal(status({}, [], {status:'cancelled'}), 'cancelled');
+  assert.equal(status({}, null), 'unverified');
+});
