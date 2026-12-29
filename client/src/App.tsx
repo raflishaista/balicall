@@ -408,7 +408,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         if (Array.isArray(data.pollHistory)) setPollHistory(data.pollHistory);
         if (!nextBreakout?.active) {
           if (activeBreakoutRoomIdRef.current !== null) {
-            setBreakoutNotice('Host menutup semua breakout room. Anda telah kembali ke ruang utama.');
+            setBreakoutNotice('Penyelenggara menutup semua ruang kelompok. Anda telah kembali ke ruang utama.');
           }
           breakoutOptOutSessionRef.current = null;
           breakoutAutoAssignInFlightRef.current = null;
@@ -433,7 +433,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
               activeBreakoutRoomIdRef.current = assignedId;
               setActiveBreakoutRoomId(assignedId);
               setBreakoutToken(res.token);
-              setBreakoutNotice(`Anda dipindahkan ke Breakout Room ${assignedId} oleh host. Klik "Kembali ke Ruang Utama" jika ingin kembali.`);
+              setBreakoutNotice(`Penyelenggara memindahkan Anda ke Ruang ${assignedId}. Klik "Kembali ke Ruang Utama" jika ingin kembali.`);
             }
           }).catch(() => {}).finally(() => {
             if (breakoutAutoAssignInFlightRef.current === assignedId) {
@@ -1695,7 +1695,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       activeBreakoutRoomIdRef.current = roomId;
       setActiveBreakoutRoomId(roomId);
       setBreakoutToken(res.token);
-      setBreakoutNotice(`Anda telah bergabung ke Breakout Room ${roomId}.`);
+      setBreakoutNotice(`Anda telah bergabung ke Ruang ${roomId}.`);
     }
   }, [meetingId, token]);
 
@@ -1742,7 +1742,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     setBreakoutState(null);
     setActiveBreakoutRoomId(null);
     setBreakoutToken(null);
-    setBreakoutNotice('Semua breakout room telah ditutup. Seluruh peserta kembali ke ruang utama.');
+    setBreakoutNotice('Semua ruang kelompok telah ditutup. Seluruh peserta kembali ke ruang utama.');
   }, [meetingId, token]);
 
   const createPoll = useCallback(async (title: string, options: string[], durationMinutes: number) => {

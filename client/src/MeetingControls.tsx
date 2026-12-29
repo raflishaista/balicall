@@ -179,12 +179,12 @@ export function MeetingControls({ busy, connected, devicePending, isMuted, micro
         <button
           type="button"
           className={`call-control ${breakoutActive ? 'control-active' : ''}`}
-          aria-label="Breakout Rooms"
+          aria-label="Ruang kelompok"
           disabled={busy || !connected}
           onClick={onOpenBreakout}
         >
           <LayoutGrid size={22} />
-          <span>Breakout</span>
+          <span>Kelompok</span>
         </button>
       )}
       {isHost && onOpenPoll && (

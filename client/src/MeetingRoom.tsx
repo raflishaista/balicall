@@ -250,6 +250,21 @@ interface MeetingRoomProps {
   ) => Promise<void>;
 }
 
+const groupModes = {
+  auto: 'Bagi peserta secara otomatis',
+  choice: 'Peserta memilih ruang sendiri',
+  manual: 'Bagi peserta secara manual',
+} as const;
+
+function groupRoomError(error: unknown, fallback: string) {
+  if (!(error instanceof Error) || !error.message) return fallback;
+  return error.message
+    .replace(/Breakout rooms?/g, 'Ruang kelompok')
+    .replace(/breakout rooms?/g, 'ruang kelompok')
+    .replace('Mode pembagian harus auto, choice, atau manual.', 'Pilih salah satu metode pembagian peserta.')
+    .replace('Peserta tidak aktif dalam meeting.', 'Peserta tidak aktif dalam rapat.');
+}
+
 function MeetingDialog({ titleId, onClose, children }: {
   titleId: string;
   onClose: () => void;
@@ -1242,7 +1257,7 @@ export function MeetingRoom({
           <div>
             <span className="room-label">
               #{roomName}
-              {activeBreakoutRoomId ? ` · Breakout Room ${activeBreakoutRoomId}` : ''}
+              {activeBreakoutRoomId ? ` · Ruang kelompok ${activeBreakoutRoomId}` : ''}
             </span>
             {activeBreakoutRoomId && onLeaveBreakoutRoom && (
               <button
@@ -2649,7 +2664,7 @@ export function MeetingRoom({
         <MeetingDialog titleId="breakout-modal-title" onClose={() => setBreakoutOpen(false)}>
           <div className={`breakout-modal ${!breakoutState?.active && breakoutMode === 'manual' ? 'breakout-modal--wide' : ''}`}>
             <div className="breakout-modal-header">
-              <h2 id="breakout-modal-title">Breakout Rooms</h2>
+              <h2 id="breakout-modal-title">Ruang kelompok</h2>
               <button
                 type="button"
                 className="breakout-modal-close"
@@ -2679,7 +2694,7 @@ export function MeetingRoom({
                     await onCreateBreakoutRooms(breakoutCount, breakoutMode, filteredAssignments);
                     setBreakoutOpen(false);
                   } catch (error) {
-                    setBreakoutError(error instanceof Error ? error.message : 'Gagal membuat breakout room.');
+                    setBreakoutError(groupRoomError(error, 'Gagal membuat ruang kelompok.'));
                   } finally {
                     setBreakoutBusy(false);
                   }
@@ -2729,7 +2744,7 @@ export function MeetingRoom({
                       disabled={breakoutBusy}
                       onChange={() => setBreakoutMode('auto')}
                     />
-                    <span>Assign automatically</span>
+                    <span>{groupModes.auto}</span>
                   </label>
                   <label className={`breakout-mode-option ${breakoutMode === 'choice' ? 'selected' : ''}`}>
                     <input
@@ -2740,7 +2755,7 @@ export function MeetingRoom({
                       disabled={breakoutBusy}
                       onChange={() => setBreakoutMode('choice')}
                     />
-                    <span>Let participants choose room</span>
+                    <span>{groupModes.choice}</span>
                   </label>
                   <label className={`breakout-mode-option ${breakoutMode === 'manual' ? 'selected' : ''}`}>
                   <input
@@ -2751,7 +2766,7 @@ export function MeetingRoom({
                     disabled={breakoutBusy}
                     onChange={() => setBreakoutMode('manual')}
                   />
-                  <span>Assign manually</span>
+                  <span>{groupModes.manual}</span>
                 </label>
                 </div>
                 {breakoutMode === 'manual' && (
@@ -2783,7 +2798,7 @@ export function MeetingRoom({
                             }}
                           >
                             <div className="breakout-manual-room-header">
-                              <strong>Room {roomId}</strong>
+                              <strong>Ruang {roomId}</strong>
                               <span className="breakout-manual-count">{assignedParticipants.length}</span>
                             </div>
                             <div className="breakout-manual-room-list">
@@ -2808,7 +2823,7 @@ export function MeetingRoom({
                                     <button
                                       type="button"
                                       className="breakout-manual-unassign"
-                                      aria-label={`Keluarkan ${p.name || p.identity} dari Room ${roomId}`}
+                                      aria-label={`Keluarkan ${p.name || p.identity} dari Ruang ${roomId}`}
                                       disabled={breakoutBusy}
                                       onClick={() => {
                                         setManualAssignments(prev => {
@@ -2892,14 +2907,14 @@ export function MeetingRoom({
                     Batal
                   </button>
                   <button type="submit" className="button-primary" disabled={breakoutBusy}>
-                    {breakoutBusy ? 'Membuat…' : 'Create Breakout Rooms'}
+                    {breakoutBusy ? 'Membuat…' : 'Buat ruang kelompok'}
                   </button>
                 </div>
               </form>
             ) : (
               <div className="breakout-active-list">
                 <p className="breakout-active-subtitle">
-                  Mode: <strong>{breakoutState.mode === 'auto' ? 'Assign automatically' : breakoutState.mode === 'manual' ? 'Assign manually' : 'Let participants choose room'}</strong>
+                  Metode pembagian: <strong>{groupModes[breakoutState.mode]}</strong>
                 </p>
                 <div className="breakout-rooms-grid">
                   {breakoutState.rooms.map(r => {
@@ -2910,7 +2925,7 @@ export function MeetingRoom({
                     return (
                       <div className={`breakout-room-row ${isCurrent ? 'current' : ''}`} key={r.id}>
                         <div className="breakout-room-info">
-                          <strong>{r.name}</strong>
+                          <strong>{r.name === `Room ${r.id}` ? `Ruang ${r.id}` : r.name}</strong>
                           <span className="breakout-room-participants">
                             {roomParticipantNames.length > 0 ? roomParticipantNames.join(', ') : 'Belum ada peserta'}
                           </span>
@@ -2930,7 +2945,7 @@ export function MeetingRoom({
                                 await onJoinBreakoutRoom(r.id);
                                 setBreakoutOpen(false);
                               } catch (error) {
-                                setBreakoutError(error instanceof Error ? error.message : 'Gagal masuk ke breakout room.');
+                                setBreakoutError(groupRoomError(error, 'Gagal masuk ke ruang kelompok.'));
                               } finally {
                                 setBreakoutBusy(false);
                               }
@@ -2978,7 +2993,7 @@ export function MeetingRoom({
                         }
                       }}
                     >
-                      Tutup Semua Breakout Room
+                      Tutup semua ruang kelompok
                     </button>
                   )}
                 </div>
