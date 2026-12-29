@@ -294,6 +294,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const [recordingPending, setRecordingPending] = useState(false);
   const [recordingError, setRecordingError] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
+  const recordingRevision = useRef(0);
   const [transcriptDelivery] = useState(() => createTranscriptDelivery(entry => setTranscripts(previous => mergeTranscripts(previous, [entry]))));
   const receiveTranscripts = useCallback((entries: TranscriptEntry[]) => setTranscripts(previous => mergeTranscripts(previous, entries)), []);
   const [saveQueue] = useState(() => createSaveQueue<{ entry: TranscriptEntry | null; meetingId: string }>({
@@ -309,10 +310,12 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     const controller = new AbortController();
 
     const syncMeetingRole = async () => {
+      const revision = recordingRevision.current;
       try {
         const data = await apiRequest<{
           status?: string;
           currentRole?: MeetingRole;
+          recording?: { status: string } | null;
           hostId?: string;
           roomCode?: string;
           participants?: Array<{ employeeId: string; employeeName: string }>;
@@ -378,6 +381,10 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
           return;
         }
 
+        // Role polling continues even when no one speaks. Ignore pre-toggle responses.
+        if (revision === recordingRevision.current && data.recording !== undefined) {
+          setIsRecording(data.recording?.status === 'active');
+        }
         setMeetingRole(data.currentRole || 'participant');
         setMeetingHostId(data.hostId || null);
         if (Array.isArray(data.participants)) {
@@ -1977,6 +1984,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         body: JSON.stringify({ postMeetingBatch, language: callPreferences.speechLanguage === 'en-US' ? 'en' : 'id' }),
       }, 15000);
       if (generation === joinGeneration.current) {
+        recordingRevision.current++;
         setIsRecording(data?.recording?.status === 'active');
       }
     } catch (error) {
@@ -2444,10 +2452,6 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             recordingError={recordingError}
             isRecording={isRecording}
             onToggleRecording={handleToggleRecording}
-            onRecordingSync={(rec: { status: string } | null) => {
-              if (rec?.status === 'active') setIsRecording(true);
-              else if (rec?.status === 'stopped') setIsRecording(false);
-            }}
             callPreferences={callPreferences}
             onSttModelChanged={(model: string) => setCallPreferences(prev => ({ ...prev, ...modelPreferencePatch(model) }))}
             qwenDiarizationReady={qwenDiarizationForModel(callPreferences.transcriptionModel, backendHealth)}

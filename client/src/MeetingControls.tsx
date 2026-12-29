@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, BarChart3, Check, ChevronUp, Circle, Hand, LayoutGrid, Square, Loader2, LogOut, Mic, MicOff, MonitorOff, MonitorUp, PhoneOff, Settings2, Users, Video, VideoOff, MoreHorizontal, MessageSquareText, Sparkles } from 'lucide-react';
 
-export function MeetingControls({ busy, connected, devicePending, isMuted, microphonePending, isCameraEnabled, cameraPending, isScreenShareEnabled, screenSharePending, screenShareSupported, speechEnabled, speechError, isListening, saveBlocked, finishLabel, recording, recordingPending, recordingStopping = false, onToggleRecording, onToggleMute, onToggleCamera, onToggleScreenShare, onToggleTranscription, onOpenDevices, onParticipants, transcriptOpen, onTranscript, onFinish, isCameraBlur = false, cameraBlurPending = false, cameraBlurSupported = true, onToggleCameraBlur, onOpenBackgrounds, canManageMeeting = true, microphoneRestricted, speakRequestPending, onRequestToSpeak, handRaised = false, onToggleRaiseHand, isHost = false, screenSharePolicy = 'all', chatDisabled = false, onChangeScreenSharePolicy, onToggleChatDisabled, breakoutActive = false, onOpenBreakout, pollActive = false, onOpenPoll }: {
-  onOpenBackgrounds?: () => void; canManageMeeting?: boolean;
+export function MeetingControls({ busy, connected, devicePending, isMuted, microphonePending, isCameraEnabled, cameraPending, isScreenShareEnabled, screenSharePending, screenShareSupported, speechEnabled, speechError, isListening, saveBlocked, finishLabel, recording, recordingPending, recordingStopping = false, onToggleRecording, onToggleMute, onToggleCamera, onToggleScreenShare, onToggleTranscription, onOpenDevices, onParticipants, transcriptOpen, onTranscript, onFinish, isCameraBlur = false, cameraBlurPending = false, cameraBlurSupported = true, onToggleCameraBlur, onOpenBackgrounds, canRecord = false, canEndMeeting = false, microphoneRestricted, speakRequestPending, onRequestToSpeak, handRaised = false, onToggleRaiseHand, isHost = false, screenSharePolicy = 'all', chatDisabled = false, onChangeScreenSharePolicy, onToggleChatDisabled, breakoutActive = false, onOpenBreakout, pollActive = false, onOpenPoll }: {
+  onOpenBackgrounds?: () => void; canRecord?: boolean; canEndMeeting?: boolean;
   handRaised?: boolean; onToggleRaiseHand?: () => void;
   isHost?: boolean;
   screenSharePolicy?: 'all' | 'co-hosts' | 'host';
@@ -101,7 +101,7 @@ export function MeetingControls({ busy, connected, devicePending, isMuted, micro
     </div>
 
     <div className="call-controls call-controls-center" role="group" aria-label="Menu rapat utama">
-      {canManageMeeting && (
+      {canRecord && (
         <button
           type="button"
           className={`call-control ${recording && !recordingStopping ? 'control-active control-recording' : ''}`}
@@ -232,7 +232,7 @@ export function MeetingControls({ busy, connected, devicePending, isMuted, micro
         <LogOut size={18} />
         <span>Keluar</span>
       </button>
-      {canManageMeeting && <button type="button" className="leave-button" disabled={busy} onClick={() => onFinish(true)} aria-busy={busy}>{busy && <Loader2 className="ui-spinner" size={16} aria-hidden="true" />}{busy ? finishLabel : <><PhoneOff size={18} />Selesai &amp; notulen</>}</button>}
+      {canEndMeeting && <button type="button" className="leave-button" disabled={busy} onClick={() => onFinish(true)} aria-busy={busy}>{busy && <Loader2 className="ui-spinner" size={16} aria-hidden="true" />}{busy ? finishLabel : <><PhoneOff size={18} />Selesai &amp; notulen</>}</button>}
     </div>
   </footer>;
 }

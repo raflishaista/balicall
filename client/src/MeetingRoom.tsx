@@ -715,6 +715,9 @@ export function MeetingRoom({
   }, [employeeId, room]);
 
   const isManager = meetingRole === 'host' || meetingRole === 'co-host';
+  const isGuest = employeeId.startsWith('GUEST-');
+  const canRecord = !isGuest && isManager;
+  const canEndMeeting = !isGuest && meetingRole === 'host';
 
   useEffect(() => {
     if (!isManager || !meetingId || !token) return;
@@ -904,7 +907,7 @@ export function MeetingRoom({
   const recording = livekitRecording || isRecording === true;
 
   const handleToggleRecording = async () => {
-    if (stoppingRecording) return;
+    if (!canRecord || stoppingRecording || recordingPending || !connected) return;
     if (callPreferences?.recordingConsentPrompt && !recording) {
       if (!window.confirm('Mulai merekam rapat ini? Seluruh peserta akan menerima pemberitahuan visual bahwa sesi ini sedang direkam.')) {
         return;
@@ -919,11 +922,11 @@ export function MeetingRoom({
 
   const autoRecordDone = useRef(false);
   useEffect(() => {
-    if (callPreferences?.autoRecordMeeting && connected && meetingRole === 'host' && !recording && !recordingPending && !autoRecordDone.current) {
+    if (callPreferences?.autoRecordMeeting && connected && canEndMeeting && !recording && !recordingPending && !autoRecordDone.current) {
       autoRecordDone.current = true;
       onToggleRecording(true);
     }
-  }, [callPreferences?.autoRecordMeeting, connected, meetingRole, recording, recordingPending, onToggleRecording]);
+  }, [callPreferences?.autoRecordMeeting, connected, canEndMeeting, recording, recordingPending, onToggleRecording]);
   const [backgroundsOpen, setBackgroundsOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'speaker'>('grid');
   const compact = useCompactMeeting();
@@ -1087,19 +1090,24 @@ export function MeetingRoom({
         ? 'Menyiapkan notulen…'
         : 'Menyimpan rapat…';
 
-  const isGuest = employeeId.startsWith('GUEST-');
   const isLastUser = participants.length <= 1 || participants.filter(p => !p.isLocal).length === 0;
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const [leaveIntent, setLeaveIntent] = useState<'leave' | 'summary'>('leave');
 
+  useEffect(() => {
+    if (leaveIntent === 'summary' && !canEndMeeting) setConfirmLeaveOpen(false);
+  }, [leaveIntent, canEndMeeting]);
+
   const requestFinish = (generate: boolean) => {
+    if (generate && !canEndMeeting) return;
     setLeaveIntent(generate ? 'summary' : 'leave');
     setConfirmLeaveOpen(true);
   };
 
   const handleConfirmLeave = () => {
     setConfirmLeaveOpen(false);
-    const shouldGenerate = (leaveIntent === 'summary' || isLastUser) && !isGuest;
+    if (leaveIntent === 'summary' && !canEndMeeting) return;
+    const shouldGenerate = canEndMeeting && (leaveIntent === 'summary' || isLastUser);
     setFinishMode(shouldGenerate ? 'summary' : 'leave');
     void onFinish(shouldGenerate).finally(() => setFinishMode(null));
   };
@@ -1329,7 +1337,7 @@ export function MeetingRoom({
         {finishError && <div className="call-error" role="alert">{finishError}</div>}
         {deviceError && <div className="call-error" role="alert">{deviceError}</div>}
 
-        {recordingError && (
+        {canRecord && recordingError && (
           <div className="call-error" role="alert">
             <span>{recordingError}</span>
             <button
@@ -1586,7 +1594,7 @@ export function MeetingRoom({
               </summary>
 
               <div className="transcription-dropdown-panel">
-                {meetingRole === 'host' && qwenBatchConfigured && (
+                {canEndMeeting && qwenBatchConfigured && (
                   <div className="transcription-dropdown-card">
                     <div className="transcription-card-header">
                       <Sparkles size={13} className="transcription-card-icon" aria-hidden="true" />
@@ -2204,7 +2212,8 @@ export function MeetingRoom({
       <MeetingControls
         handRaised={Boolean(raisedHands[employeeId])}
         onToggleRaiseHand={toggleRaiseHand}
-        canManageMeeting={!employeeId.startsWith('GUEST-')}
+        canRecord={canRecord}
+        canEndMeeting={canEndMeeting}
         busy={busy}
         connected={connected}
         devicePending={devicePending}
@@ -2968,7 +2977,7 @@ export function MeetingRoom({
 
       <LeaveConfirmDialog
         isOpen={confirmLeaveOpen}
-        isLastUser={isLastUser}
+        isLastUser={isLastUser && (canEndMeeting || isGuest)}
         isGuest={isGuest}
         intent={leaveIntent}
         busy={busy}
