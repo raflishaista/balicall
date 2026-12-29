@@ -370,7 +370,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         }
 
         if (data.status === 'ended' && !endingMeeting.current) {
-          void handleEndMeetingRef.current?.(true);
+          handleMeetingEndedByHostRef.current?.();
           return;
         }
 
@@ -474,6 +474,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const meetingIdRef = useRef<string | null>(meetingId);
   meetingIdRef.current = meetingId;
   const handleEndMeetingRef = useRef<((generate?: boolean) => Promise<void>) | undefined>(undefined);
+  const handleMeetingEndedByHostRef = useRef<(() => void) | undefined>(undefined);
 
   const settingsDirty = useRef(false);
   const updateSettingsDirty = useCallback((dirty: boolean) => { settingsDirty.current = dirty; }, []);
@@ -1773,6 +1774,88 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     window.dispatchEvent(new CustomEvent('balicall:kicked'));
   }, [isGuest]);
 
+  const handleMeetingEndedByHost = useCallback(() => {
+    if (endingMeeting.current) return;
+    endingMeeting.current = true;
+    const endedMeetingId = meetingIdRef.current;
+    const endedRoomName = roomName;
+    const endedToken = token;
+    const capturedTranscripts = [...transcripts];
+
+    if (typeof saveCallSession === 'function') saveCallSession(null);
+    setToken(null);
+    setMeetingId(null);
+    setMeetingStartTime(null);
+    setCallDuration('00:00');
+    setRecordingPending(false);
+    setRecordingError(null);
+    setIsRecording(false);
+    setCallError('Rapat telah diakhiri oleh host.');
+    setTimeout(() => setCallError(prev => (prev === 'Rapat telah diakhiri oleh host.' ? null : prev)), 6000);
+
+    if (isGuest || !endedMeetingId) {
+      setTranscripts([]);
+      setJoinError('Rapat telah diakhiri oleh host.');
+      saveActiveView('lobby');
+      navigateTo({ view: 'lobby', intent: 'join' });
+      endingMeeting.current = false;
+      return;
+    }
+
+    setHistoryNotice('Rapat telah diakhiri oleh host. Membuka ringkasan notulen…');
+    setTimeout(() => setHistoryNotice(null), 5500);
+    setSummaryMeetingId(endedMeetingId);
+    setSummaryToken(endedToken);
+    setSummaryRoomName(endedRoomName);
+    setSummary(null);
+    setSummaryError(null);
+    setIsSummarizing(true);
+    saveActiveView('summary');
+    navigateTo({ view: 'summary', meetingId: endedMeetingId });
+
+    void (async () => {
+      try {
+        await saveQueue.flush();
+      } catch {
+        // Ignore background flush error when meeting was already ended by host
+      }
+      try {
+        const details = await apiRequest<{
+          summary?: any;
+          transcripts?: any[];
+          meeting?: { room_name?: string; host_id?: string };
+          hasRecording?: boolean;
+          recordingSize?: number | null;
+        }>(`/meetings/db-details/${encodeURIComponent(endedMeetingId)}`, {}, 5000).catch(() => null);
+        if (details?.summary) {
+          const normalized = normalizeDbSummary({
+            meeting_id: endedMeetingId,
+            room_name: details.meeting?.room_name || endedRoomName,
+            summary: details.summary,
+            transcripts: details.transcripts || capturedTranscripts,
+            hasRecording: details.hasRecording,
+            recordingSize: details.recordingSize,
+          });
+          setSummary(normalized.summary);
+          setTranscripts(normalized.transcripts);
+          setSummaryHasRecording(Boolean(normalized.hasRecording));
+          setIsSummarizing(false);
+        } else if (endedToken) {
+          await triggerSummarize(endedMeetingId, endedToken, endedRoomName, capturedTranscripts);
+        } else {
+          setIsSummarizing(false);
+        }
+        void fetchDbSummaries();
+      } finally {
+        endingMeeting.current = false;
+      }
+    })();
+  }, [isGuest, roomName, token, transcripts, fetchDbSummaries, navigateTo]);
+
+  useEffect(() => {
+    handleMeetingEndedByHostRef.current = handleMeetingEndedByHost;
+  }, [handleMeetingEndedByHost]);
+
   const manageParticipant = async (
     participantId: string,
     action: 'promote' | 'demote' | 'transfer-host' | 'mute' | 'remove' | 'approve-speak'
@@ -2346,6 +2429,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             onVotePoll={votePoll}
             onClosePoll={closePoll}
             onKicked={handleKickedFromMeeting}
+            onRoomEnded={handleMeetingEndedByHost}
             joinMedia={joinMedia}
             recordingPending={recordingPending}
             recordingError={recordingError}

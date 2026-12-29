@@ -650,6 +650,24 @@ export function MeetingRoom({
     return () => clearTimeout(timer);
   }, [policyNotice]);
 
+  const prevMicRestrictedRef = useRef<boolean>(microphoneRestricted);
+  useEffect(() => {
+    if (prevMicRestrictedRef.current === microphoneRestricted) return;
+    const wasRestricted = prevMicRestrictedRef.current;
+    prevMicRestrictedRef.current = microphoneRestricted;
+    if (wasRestricted && !microphoneRestricted) {
+      setPolicyNotice('Host telah mengizinkan Anda berbicara. Anda sekarang dapat menyalakan mikrofon.');
+    } else if (!wasRestricted && microphoneRestricted) {
+      setPolicyNotice('Host menonaktifkan mikrofon Anda. Klik "Minta Izin Bicara" untuk meminta izin menyalakan mikrofon.');
+    }
+  }, [microphoneRestricted]);
+
+  const [dismissedSpeakKeys, setDismissedSpeakKeys] = useState<string[]>([]);
+  const [approvingSpeakId, setApprovingSpeakId] = useState<string | null>(null);
+  const visibleSpeakPopups = pendingSpeakRequests.filter(
+    req => !dismissedSpeakKeys.includes(`${req.identity}:${req.speakRequestAt}`)
+  );
+
   const handleUpdatePermissions = useCallback(
     async (patch: { screenSharePolicy?: 'all' | 'co-hosts' | 'host'; chatDisabled?: boolean }) => {
       if (!onUpdatePermissions) return;
@@ -1138,11 +1156,11 @@ export function MeetingRoom({
             </button>
           </div>
         )}
-        {isManager && waitingPopups.length > 0 && (
-          <div className="waiting-room-popups" role="region" aria-label="Notifikasi waiting room">
+        {isManager && (waitingPopups.length > 0 || visibleSpeakPopups.length > 0) && (
+          <div className="waiting-room-popups" role="region" aria-label="Notifikasi host">
             {waitingPopups.map(popup => (
-              <div className="waiting-room-popup" key={popup.id} role="alert">
-                <span><strong>{popup.name}</strong> is in the waiting room.</span>
+              <div className="waiting-room-popup" key={`wait-${popup.id}`} role="alert">
+                <span><strong>{popup.name}</strong> sedang menunggu di Waiting Room.</span>
                 <div className="waiting-room-popup-actions">
                   <button
                     type="button"
@@ -1167,6 +1185,43 @@ export function MeetingRoom({
                 </div>
               </div>
             ))}
+            {visibleSpeakPopups.map(req => {
+              const reqKey = `${req.identity}:${req.speakRequestAt}`;
+              return (
+                <div className="waiting-room-popup speak-request-popup" key={`speak-${reqKey}`} role="alert">
+                  <span><strong>{req.name}</strong> meminta izin bicara.</span>
+                  <div className="waiting-room-popup-actions">
+                    <button
+                      type="button"
+                      className="waiting-btn admit speak-approve-btn"
+                      disabled={busy || !connected || approvingSpeakId === req.identity}
+                      aria-label={`Izinkan ${req.name} bicara`}
+                      title="Izinkan Bicara"
+                      onClick={async () => {
+                        setApprovingSpeakId(req.identity);
+                        try {
+                          await handleParticipantAction(req.identity, 'approve-speak');
+                        } finally {
+                          setApprovingSpeakId(null);
+                        }
+                      }}
+                    >
+                      <Mic size={13} aria-hidden="true" />
+                      <span>Izinkan</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="waiting-btn deny"
+                      aria-label={`Tutup notifikasi ${req.name}`}
+                      title="Tutup"
+                      onClick={() => setDismissedSpeakKeys(prev => (prev.includes(reqKey) ? prev : [...prev, reqKey]))}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
         <div className="call-info-bar">
@@ -1981,6 +2036,11 @@ export function MeetingRoom({
                     {hasRaisedHand && (
                       <span className="attendance-hand-badge" title="Mengangkat tangan" aria-label="Mengangkat tangan">
                         <Hand size={12} />
+                      </span>
+                    )}
+                    {isManager && pendingSpeakRequests.some(request => request.identity === participant.identity) && (
+                      <span className="attendance-speak-badge" title="Meminta izin bicara">
+                        Minta bicara
                       </span>
                     )}
                   </strong>

@@ -3196,6 +3196,24 @@ dialog.breakout-modal-backdrop::backdrop { background: transparent; }
   background: #144568;
   pointer-events: none;
 }
+.waiting-btn.speak-approve-btn {
+  width: auto;
+  padding: 0 10px;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.attendance-speak-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
 .prejoin-refresh-status:not(:empty) { display: block; margin-top: 6px; color: #375576; font-size: 13px; }
 #quick-code-error { color: #a02333; font-size: 13px; margin: 6px 0 0; }
 .quick-join input[aria-invalid="true"] { border-color: #b33240; }

@@ -74,6 +74,7 @@ export function InCallView({ callDuration,
   onVotePoll,
   onClosePoll,
   onKicked,
+  onRoomEnded,
 }: any) {
   const [mediaOptions] = useState(() => ({
     audioCaptureDefaults: {
@@ -123,6 +124,8 @@ export function InCallView({ callDuration,
       onDisconnected={reason => {
         if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
           onKicked?.();
+        } else if (reason === DisconnectReason.ROOM_DELETED) {
+          onRoomEnded?.();
         }
       }}
       audio={joinMedia.microphoneEnabled}

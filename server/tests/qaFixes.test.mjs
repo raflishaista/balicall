@@ -165,3 +165,31 @@ test('P2 Empty MCP review: unauthenticated MCP client with zero tasks resolves r
   assert.deepEqual(result.operations, []);
   assert.equal(result.error, null);
 });
+
+test('RRP-049/065: host ending meeting disconnects all remaining participants without promoting a successor host', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'qa-end-meeting-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const store = new MeetingStore(join(dir, 'meetings.json'));
+  const meeting = store.join('Rapat Tim', {
+    employeeId: 'BT-10001',
+    employeeName: 'Host 01',
+    department: 'IT',
+  });
+  store.join('Rapat Tim', {
+    employeeId: 'BT-10002',
+    employeeName: 'Peserta 02',
+    department: 'IT',
+  });
+  store.transact(() => {
+    store.get(meeting.id).breakout = { active: true, mode: 'auto', rooms: [{ id: 1, name: 'Room 1', livekitRoom: 'breakout-1' }], assignments: { 'BT-10002': 1 } };
+  });
+
+  const ended = store.leave(meeting.id, 'BT-10001', true);
+  assert.equal(ended.status, 'ended');
+  assert.equal(ended.hostId, 'BT-10001', 'Remaining participant must NOT be promoted to host');
+  assert.equal(ended.breakout, null, 'Active breakout rooms must be cleared');
+  for (const person of ended.participants.values()) {
+    assert.equal(person.connected, false, `${person.employeeId} should be marked disconnected`);
+    assert.ok(person.leftAt, `${person.employeeId} should have leftAt timestamp`);
+  }
+});

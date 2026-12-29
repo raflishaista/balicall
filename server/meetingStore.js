@@ -498,10 +498,17 @@ export class MeetingStore {
       participant.leftAt = new Date().toISOString();
       participant.lastSeen = participant.leftAt;
       // Pending/reconnecting participants keep their session for a short grace period.
-      const isHost = speakerId === meeting.hostId;
-      if (endMeeting && isHost) {
+      const isManager = speakerId === meeting.hostId || (meeting.coHostIds || []).includes(speakerId);
+      if (endMeeting && isManager) {
+        const endedAt = participant?.leftAt || new Date().toISOString();
         meeting.status = 'ended';
-        meeting.endedAt = participant?.leftAt || new Date().toISOString();
+        meeting.endedAt = endedAt;
+        meeting.breakout = null;
+        for (const person of meeting.participants.values()) {
+          person.connected = false;
+          if (!person.leftAt) person.leftAt = endedAt;
+          person.lastSeen = endedAt;
+        }
         return meeting;
       }
       const remaining = [...meeting.participants.values()].some(value => !value.leftAt && Date.now() - Date.parse(value.lastSeen) < 45000);

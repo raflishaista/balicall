@@ -43,6 +43,7 @@ import {
   createSchedule,
   getUpcomingSchedules,
   cancelSchedule,
+  completeSchedule,
   updateSchedule,
   saveMeetingFile,
   listMeetingFiles,
@@ -1317,7 +1318,7 @@ async function syncActionItemsToItProject(
       const upperRoom = cleanRoom.toUpperCase();
 
       scheduled = schedules.find(item => {
-        if (item.status === 'cancelled' || Date.parse(item.scheduledEnd) <= now) return false;
+        if (item.status === 'cancelled' || item.status === 'ended' || Date.parse(item.scheduledEnd) <= now) return false;
         if (targetCode && item.roomCode && item.roomCode.toUpperCase() === targetCode) return true;
         if (intent !== 'create' && upperRoom && item.roomCode && item.roomCode.toUpperCase() === upperRoom) return true;
         if (allowNameLookup && cleanRoom && item.roomName && item.roomName.toLowerCase() === cleanRoom.toLowerCase()) return true;
@@ -1444,7 +1445,7 @@ async function syncActionItemsToItProject(
     const rawSchedules = await getUpcomingSchedules();
     const now = Date.now();
     const schedules = rawSchedules.map(item => {
-      if (item.status !== 'cancelled' && Date.parse(item.scheduledEnd) > now) {
+      if (item.status !== 'cancelled' && item.status !== 'ended' && Date.parse(item.scheduledEnd) > now) {
         const room = store.ensureScheduledRoom({
           roomName: item.roomName,
           roomCode: item.roomCode,
@@ -2768,7 +2769,27 @@ async function syncActionItemsToItProject(
   }));
 
   app.post('/api/meetings/:id/leave', asyncRoute(async (req, res) => {
+    const beforeLeave = store.get(req.meetingId);
+    const activeBreakoutRooms = (beforeLeave?.breakout?.rooms || []).map(r => r.livekitRoom).filter(Boolean);
     const updated = store.leave(req.meetingId, req.speakerId, req.body?.endMeeting);
+
+    if (updated.status === 'ended') {
+      if (updated.scheduleId) {
+        await completeSchedule(updated.scheduleId).catch(err => {
+          console.warn('[SCHEDULE] Could not mark schedule ended:', err?.message || err);
+        });
+      }
+      if (typeof roomService.deleteRoom === 'function') {
+        const roomsToClose = [updated.livekitRoom, ...activeBreakoutRooms].filter(Boolean);
+        await Promise.allSettled(
+          roomsToClose.map(lkRoom =>
+            roomService.deleteRoom(lkRoom).catch(err => {
+              console.warn(`[LIVEKIT] Could not delete room ${lkRoom}:`, err?.message || err);
+            })
+          )
+        );
+      }
+    }
 
     if (
       updated.status === 'ended' &&

@@ -743,7 +743,7 @@ export async function getUpcomingSchedules() {
         SELECT id, room_name, room_code, title, description, host_id, host_name, department,
                scheduled_start, scheduled_end, status, created_at
         FROM balicall_schedules
-        WHERE status != 'cancelled'
+        WHERE status NOT IN ('cancelled', 'ended')
           AND scheduled_end >= (NOW() - INTERVAL '2 hours')
         ORDER BY scheduled_start ASC;
       `);
@@ -797,6 +797,29 @@ export async function cancelSchedule(id) {
   if (standbySchedules.has(id)) {
     const item = standbySchedules.get(id);
     item.status = 'cancelled';
+    return true;
+  }
+  return false;
+}
+
+export async function completeSchedule(id) {
+  if (!id) return false;
+  const activePool = getPool();
+  if (activePool && isConnected) {
+    try {
+      const res = await activePool.query(
+        `UPDATE balicall_schedules SET status = 'ended' WHERE id = $1 AND status != 'cancelled' RETURNING *`,
+        [id]
+      );
+      if (res.rows.length > 0) return true;
+    } catch (err) {
+      console.error(`[DB] ❌ Failed to complete schedule ${id} in PostgreSQL:`, err.message);
+    }
+  }
+
+  if (standbySchedules.has(id)) {
+    const item = standbySchedules.get(id);
+    if (item.status !== 'cancelled') item.status = 'ended';
     return true;
   }
   return false;
@@ -1075,6 +1098,7 @@ export default {
   createSchedule,
   getUpcomingSchedules,
   cancelSchedule,
+  completeSchedule,
   updateSchedule,
   saveMeetingFile,
   listMeetingFiles,
