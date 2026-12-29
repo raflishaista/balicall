@@ -12,6 +12,7 @@ export interface WorkspaceHealth {
 }
 
 interface RecentMeeting {
+  meetingId: string;
   title: string;
   roomName: string;
   endedAt: string;
@@ -128,8 +129,8 @@ function MeetingGuide({ onClose, onStart }: { onClose: () => void; onStart: () =
   </div>;
 }
 
-export function HomeDashboard({ backendHealth, lastMeeting, onOpenRecent, employeeName, onCreate, onJoin, onSchedule, upcomingSchedules }: {
-  backendHealth: WorkspaceHealth | null; lastMeeting: RecentMeeting | null; onOpenRecent: () => void; employeeName: string;
+export function HomeDashboard({ backendHealth, recentMeetings, onOpenRecent, onViewAll, employeeName, onCreate, onJoin, onSchedule, upcomingSchedules }: {
+  backendHealth: WorkspaceHealth | null; recentMeetings: RecentMeeting[]; onOpenRecent: (id: string) => void; onViewAll: () => void; employeeName: string;
   onCreate: () => void; onJoin: (code?: string) => void; onSchedule?: () => void; upcomingSchedules?: any[];
 }) {
   const [query, setQuery] = useState('');
@@ -141,7 +142,10 @@ export function HomeDashboard({ backendHealth, lastMeeting, onOpenRecent, employ
   const closeGuide = useCallback(() => setGuideOpen(false), []);
   const [hour] = useState(() => new Date().getHours());
   const greeting = hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : hour < 18 ? 'Selamat sore' : 'Selamat malam';
-  const recentMatches = lastMeeting && (lastMeeting.title + lastMeeting.roomName).toLocaleLowerCase('id-ID').includes(query.trim().toLocaleLowerCase('id-ID'));
+  const searchTerm = query.trim().toLocaleLowerCase('id-ID');
+  const recentMatches = recentMeetings.filter(meeting =>
+    [meeting.title, meeting.roomName].some(value => value.toLocaleLowerCase('id-ID').includes(searchTerm))
+  );
   const ready = backendHealth?.livekitStatus === 'reachable';
 
   return <div className="dashboard-content">
@@ -161,7 +165,10 @@ export function HomeDashboard({ backendHealth, lastMeeting, onOpenRecent, employ
 
     <div className="dashboard-columns">
       <section className="surface-card recent-card"><header className="card-heading"><div><span className="section-kicker">AKTIVITAS TIM</span><h2>Rapat terakhir</h2></div><span className="subtle-tag">Sesi ini</span></header>
-        {recentMatches ? <button type="button" className="recent-meeting" onClick={onOpenRecent}>
+        <p className="recent-hint">Maksimal 5 rapat terbaru dengan notulen sejak halaman dibuka. Daftar ini kosong kembali saat Anda memuat ulang halaman atau keluar dari akun.</p>
+        {recentMatches.length > 0 ? <div className="recent-list">
+          {recentMatches.map(lastMeeting => (
+          <button type="button" key={lastMeeting.meetingId} className="recent-meeting" onClick={() => onOpenRecent(lastMeeting.meetingId)}>
           <span className="recent-meeting-icon"><FileText size={23} /></span>
           <span className="recent-details">
             <strong>{lastMeeting.title}</strong>
@@ -170,7 +177,10 @@ export function HomeDashboard({ backendHealth, lastMeeting, onOpenRecent, employ
             <span className="recent-action">Buka notulen</span>
           </span>
           <ChevronRight size={18} aria-hidden="true" />
-        </button> : <div className="empty-meetings"><span className="empty-meetings-icon"><Users size={29} /></span><h3>{query ? 'Rapat tidak ditemukan' : 'Percakapan berikutnya dimulai di sini'}</h3><p>{query ? 'Coba nama ruang atau judul yang berbeda.' : 'Belum ada rapat selesai di sesi ini. Mulai rapat untuk membuat transkrip dan notulen.'}</p>{!query && <button className="text-action" onClick={onCreate}>Mulai rapat pertama <ArrowRight size={15} /></button>}</div>}
+          </button>
+          ))}
+        </div> : <div className="empty-meetings"><span className="empty-meetings-icon"><Users size={29} /></span><h3>{query ? 'Rapat tidak ditemukan' : 'Percakapan berikutnya dimulai di sini'}</h3><p>{query ? 'Coba nama ruang atau judul yang berbeda.' : 'Belum ada rapat selesai di sesi ini. Mulai rapat untuk membuat transkrip dan notulen.'}</p>{!query && <button className="text-action" onClick={onCreate}>Mulai rapat pertama <ArrowRight size={15} /></button>}</div>}
+        <button type="button" className="text-action recent-history" onClick={onViewAll}>Lihat semua notulen <ArrowRight size={15} /></button>
         
         {upcomingSchedules && upcomingSchedules.length > 0 && (
           <div className="dashboard-upcoming-widget">

@@ -77,7 +77,11 @@
 .quick-action.primary > svg { color: #bbd2ff; }
 .dashboard-columns { display: grid; flex: 1; min-height: 0; align-items: stretch; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: 16px; }
 .surface-card { min-width: 0; padding: 17px 20px; border: 1px solid #e0e8f2; border-radius: 12px; background: #fff; box-shadow: 0 4px 14px #164a7803; }
-.recent-card { display: flex; flex-direction: column; }
+.recent-card { display: flex; flex-direction: column; min-width: 0; }
+.recent-hint, .schedule-identity-hint { margin: 0; color: #526d89; font-size: 13px; line-height: 1.5; }
+.recent-list { max-height: 320px; overflow-y: auto; padding: 5px; }
+.recent-list .recent-meeting + .recent-meeting { border-top: 1px solid #e1e9f3; }
+.recent-history { align-self: flex-start; min-height: 44px; }
 .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .section-kicker { display: block; margin-bottom: 5px; color: #9aaabc; font-size: 8px; letter-spacing: 1.2px; font-weight: 600; }
 .card-heading h2 { margin: 0; color: #1f3a5b; font-size: 17px; font-weight: 650; letter-spacing: -.2px; }

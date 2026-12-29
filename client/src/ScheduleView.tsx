@@ -48,6 +48,7 @@ interface ScheduleViewProps {
   employeeName: string;
   department: string;
   profileDepartment?: string;
+  identityLocked?: boolean;
   onBack: () => void;
   onCreateSchedule: (data: {
     title: string;
@@ -76,6 +77,7 @@ export function ScheduleView({
   employeeName,
   department,
   profileDepartment,
+  identityLocked = false,
   onBack,
   onCreateSchedule,
   onReschedule,
@@ -83,6 +85,8 @@ export function ScheduleView({
   onJoinRoom,
 }: ScheduleViewProps) {
   const form = useScheduleForm({ employeeId, employeeName, department });
+  const hostId = identityLocked ? employeeId : form.activeHostId;
+  const hostName = identityLocked ? employeeName : form.activeHostName;
 
   const [filterTab, setFilterTab] = useState<'all' | 'today' | 'upcoming'>('all');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -182,8 +186,8 @@ export function ScheduleView({
         title: form.title.trim(),
         roomName: slugify(form.roomSlug.trim()),
         description: form.description.trim(),
-        hostId: form.activeHostId.trim(),
-        hostName: form.activeHostName.trim(),
+        hostId: hostId.trim(),
+        hostName: hostName.trim(),
         department: form.activeDept.trim(),
         scheduledStart: form.validation.startDateTime.toISOString(),
         scheduledEnd: form.validation.endDateTime.toISOString(),
@@ -362,13 +366,14 @@ export function ScheduleView({
               ) : null}
             </div>
 
-            {/* Host Information */}
+            {identityLocked && <p className="schedule-identity-hint">NIK dan nama penyelenggara mengikuti akun yang sedang masuk.</p>}
             <div className="form-grid">
               <label className="form-field">
                 NIK Penyelenggara
                 <input
                   type="text"
-                  value={form.activeHostId}
+                  value={hostId}
+                  readOnly={identityLocked}
                   onChange={e => form.setActiveHostId(e.target.value)}
                   maxLength={64} placeholder="BT-10492"
                   required
@@ -379,7 +384,8 @@ export function ScheduleView({
                 Nama Penyelenggara
                 <input
                   type="text"
-                  value={form.activeHostName}
+                  value={hostName}
+                  readOnly={identityLocked}
                   onChange={e => form.setActiveHostName(e.target.value)}
                   maxLength={128} placeholder="Nama lengkap"
                   required

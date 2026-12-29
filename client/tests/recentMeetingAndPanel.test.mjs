@@ -19,9 +19,11 @@ function load(file) {
 
 test('BRD-062 and BRD-039: open the same meeting before and after filtering',async t=>{
   const {HomeDashboard} = load('Workspace');
-  const lastMeeting = {title:'Rapat Bulanan',roomName:'Sentra',endedAt:new Date().toISOString(),transcriptCount:1};
-  let calls=0, view;
-  await act(async()=>{view=create(h(HomeDashboard,{lastMeeting,employeeName:'QC',onOpenRecent:()=>calls++}));});
+  const lastMeeting = {meetingId:'old',title:'Rapat Bulanan',roomName:'Sentra',endedAt:new Date().toISOString(),transcriptCount:1};
+  const recentMeetings = [{...lastMeeting,meetingId:'new',title:'Review',roomName:'Tim'},lastMeeting];
+  const calls=[];
+  let view;
+  await act(async()=>{view=create(h(HomeDashboard,{recentMeetings,employeeName:'QC',onOpenRecent:id=>calls.push(id),onViewAll:()=>calls.push('all')}));});
   t.after(()=>act(async()=>view.unmount()));
   const cards=()=>view.root.findAllByProps({className:'recent-meeting'});
   for (const value of ['', 'buLANan', 'SENTRA', 'unknown']) {
@@ -32,7 +34,8 @@ test('BRD-062 and BRD-039: open the same meeting before and after filtering',asy
       cards()[0].props.onClick();
     }
   }
-  assert.equal(calls,3);
+  view.root.findByProps({className:'text-action recent-history'}).props.onClick();
+  assert.deepEqual(calls,['new','old','old','all']);
 });
 
 test('RRP-044: Escape respects overlays, composition and fullscreen, and removes its listener',async t=>{

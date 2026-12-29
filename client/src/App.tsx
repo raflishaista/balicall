@@ -140,7 +140,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const [view, setView] = useState<AppView>(initialRoute.view);
   const contentRef = useRef<HTMLElement>(null);
   usePageFocus(view, contentRef);
-  const [lastMeeting, setLastMeeting] = useState<SummaryRecord | null>(null);
+  const [recentMeetings, setRecentMeetings] = useState<SummaryRecord[]>([]);
   const scheduleFeed = useScheduleFeed(!isGuest);
   const schedules = scheduleFeed.schedules;
   const setSchedules = scheduleFeed.update;
@@ -1337,7 +1337,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         hasRecording: hadRecording,
         ...((data as any).recordingSize ? { recordingSize: (data as any).recordingSize } : {}),
       };
-      setLastMeeting(record);
+      setRecentMeetings(previous => upsertSummary(previous, record).slice(0, 5));
       if (callPreferences.saveSummaryOffline !== false) {
         const next = upsertSummary(readSummaryHistory(), record);
         setSummaryHistory(next);
@@ -2265,14 +2265,23 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
         )}
         {view === 'home' && <HomeDashboard
           backendHealth={backendHealth}
-          lastMeeting={lastMeeting && {
-            title: lastMeeting.summary.title,
-            roomName: lastMeeting.roomName,
-            endedAt: lastMeeting.savedAt,
-            transcriptCount: lastMeeting.summary.transcriptCount ?? lastMeeting.transcripts.length,
+          recentMeetings={recentMeetings.map(record => ({
+            meetingId: record.meetingId,
+            title: record.summary.title,
+            roomName: record.roomName,
+            endedAt: record.savedAt,
+            transcriptCount: record.summary.transcriptCount ?? record.transcripts.length,
+          }))}
+          onOpenRecent={id => {
+            const record = recentMeetings.find(item => item.meetingId === id);
+            if (record) openSavedSummary(record);
           }}
-          onOpenRecent={() => {
-            if (lastMeeting) openSavedSummary(lastMeeting);
+          onViewAll={() => {
+            setSummaryMeetingId(null);
+            setSummary(null);
+            setSummaryError(null);
+            saveActiveView('summary');
+            navigateTo({ view: 'summary', meetingId: null });
           }}
           employeeName={employeeName}
           onCreate={() => openLobby('create')}
@@ -2290,9 +2299,10 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
         {view === 'schedule' && (
           <ScheduleView
             profileDepartment={authUser?.department}
+            identityLocked={Boolean(authUser)}
             schedules={schedules}
-            employeeId={employeeId}
-            employeeName={employeeName}
+            employeeId={authUser?.employeeId ?? employeeId}
+            employeeName={authUser?.name ?? employeeName}
             department={department}
             onBack={() => {
               if (typeof window !== 'undefined' && window.history.state?.view && window.history.state.view !== 'schedule') {
