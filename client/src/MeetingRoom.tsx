@@ -48,6 +48,7 @@ import { shouldMirrorCamera } from './backgroundEffects';
 import type { BackgroundBlurControl } from './useBackgroundBlur';
 import { MeetingControls } from './MeetingControls';
 import { initials } from './presentation';
+import { CHAT_LIMIT, chatLength, meetingName } from './meetingChat';
 import { ParticipantLayout } from './ParticipantLayout';
 import { MeetingPanel } from './MeetingPanel';
 import { useMeasuredBox, useCompactMeeting } from './useMeetingGeometry';
@@ -189,7 +190,7 @@ interface MeetingRoomProps {
   onToggleMute: () => Promise<void>;
   onToggleTranscription: () => void;
   onFinish: (generate: boolean) => Promise<void>;
-  onAddSpeechLine: (text: string) => void;
+  onAddSpeechLine: (text: string, model: undefined, onSaved: () => void) => void;
   onRenameSpeaker?: (change: SpeakerNameChange) => Promise<void>;
 
   cameraTracks: TrackReferenceOrPlaceholder[];
@@ -965,6 +966,10 @@ export function MeetingRoom({
   };
 
   const [manualText, setManualText] = useState('');
+  const [chatSending, setChatSending] = useState(false);
+  const chatHintId = useId();
+  const length = chatLength(manualText);
+  const tooLong = length > CHAT_LIMIT;
   const tabId = useId();
 
   const transcriptTab = useRef<HTMLButtonElement>(null);
@@ -1031,6 +1036,7 @@ export function MeetingRoom({
   const [finishMode, setFinishMode] = useState<'summary' | 'leave' | null>(null);
 
   const busy = finishing || isSummarizing || modelPending;
+  const canSubmitChat = canSendChatByPolicy && !busy && !saveBlocked && !chatSending && !tooLong && !!manualText.trim();
   const reconnecting =
     connectionState === ConnectionState.Reconnecting ||
     connectionState === ConnectionState.SignalReconnecting;
@@ -1782,12 +1788,12 @@ export function MeetingRoom({
                     return [
                       <article className={`live-transcript-entry chat-message-item chat-file-item ${isLocal ? 'is-local' : ''}`} key={`file-${file.id}`}>
                         <span className={isLocal ? 'transcript-avatar local' : 'transcript-avatar'}>
-                          {initials(file.uploaderName)}
+                          {initials(meetingName(file.uploaderId || '', file.uploaderName))}
                         </span>
                         <div className="chat-message-bubble">
                           <div className="chat-message-meta">
                             <strong className="transcript-username">
-                              {file.uploaderName}
+                              {meetingName(file.uploaderId || '', file.uploaderName)}
                               {isLocal && <em className="chat-self-tag">Anda</em>}
                             </strong>
                             <div className="chat-meta-right">
@@ -1818,6 +1824,7 @@ export function MeetingRoom({
                     ];
                   }
                   const entry = timelineItem.entry;
+                const speakerLabel = meetingName(entry.speakerId, entry.speakerName);
                 const isLocal = entry.speakerId === employeeId;
                 const timeLabel = new Date(entry.timestamp).toLocaleTimeString('id-ID', {
                   hour: '2-digit',
@@ -1833,14 +1840,14 @@ export function MeetingRoom({
                       <span
                         className={`transcript-avatar diarized ${isLocal ? 'local' : ''}`}
                         data-speaker={segment.speaker}
-                        title={`${entry.speakerName} · ${segment.speaker}`}
+                        title={`${speakerLabel} · ${segment.speaker}`}
                       >
-                        {segment.attribution === 'participant' ? initials(entry.speakerName) : segment.speaker ? segment.speaker.replace('Pembicara ', 'P') : initials(entry.speakerName)}
+                        {segment.attribution === 'participant' ? initials(speakerLabel) : segment.speaker ? segment.speaker.replace('Pembicara ', 'P') : initials(speakerLabel)}
                       </span>
                       <div className="chat-message-bubble">
                         <div className="chat-message-meta">
                           <strong className="transcript-username">
-                            {entry.speakerName}
+                            {speakerLabel}
                             {isLocal && <em className="chat-self-tag">Anda</em>}
                           </strong>
                           <time>{timeLabel}</time>
@@ -1850,7 +1857,7 @@ export function MeetingRoom({
                             className="transcript-diarized-speaker"
                             data-speaker={segment.speaker}
                           >
-                            {speakerDisplayLabel(segment, entry.speakerName)}
+                            {speakerDisplayLabel(segment, speakerLabel)}
                           </span>
                           {onRenameSpeaker && segment.attribution==='assigned' && segment.sourceId && segment.sessionId && (segment.sourceId===employeeId || meetingRole==='host' || meetingRole==='co-host') &&
                             <SpeakerNameEditor sourceId={segment.sourceId} sessionId={segment.sessionId} speaker={segment.speaker} speakerName={segment.speakerName} onSave={onRenameSpeaker} disabled={busy} />}
@@ -1874,12 +1881,12 @@ export function MeetingRoom({
                           : 'transcript-avatar'
                       }
                     >
-                      {initials(entry.speakerName)}
+                      {initials(speakerLabel)}
                     </span>
                     <div className="chat-message-bubble">
                       <div className="chat-message-meta">
                         <strong className="transcript-username">
-                          {entry.speakerName}
+                          {speakerLabel}
                           {isLocal && <em className="chat-self-tag">Anda</em>}
                         </strong>
                         <div className="chat-meta-right">
@@ -1942,14 +1949,20 @@ export function MeetingRoom({
             {fileError && (
               <p className="meeting-chat-file-error" role="alert">{fileError}</p>
             )}
+            <p id={chatHintId} className={tooLong || (chatSending && saveBlocked) ? 'meeting-chat-file-error' : 'meeting-chat-hint'} role={tooLong || saveBlocked ? 'alert' : 'status'}>
+              {tooLong ? `Maksimal 1.000 karakter. Kurangi ${length - CHAT_LIMIT} karakter.`
+                : chatSending ? (saveBlocked ? 'Pesan belum terkirim. Pilih “Coba simpan lagi” untuk mengirim ulang.' : 'Mengirim pesan…')
+                : `Shift+Enter untuk baris baru · ${length}/1.000`}
+            </p>
             <form
               className="meeting-chat-form"
               onSubmit={event => {
                 event.preventDefault();
-                if (!canSendChatByPolicy) return;
-                if (manualText.trim()) {
-                  onAddSpeechLine(manualText.trim());
+                if (!canSubmitChat) return;
+                setChatSending(true);
+                onAddSpeechLine(manualText.trim(), undefined, () => {
                   setManualText('');
+                  setChatSending(false);
                   isScrolledToBottomRef.current = true;
                   requestAnimationFrame(() => {
                     if (transcriptListRef.current) {
@@ -1959,7 +1972,7 @@ export function MeetingRoom({
                       });
                     }
                   });
-                }
+                });
               }}
             >
               <input
@@ -1970,8 +1983,17 @@ export function MeetingRoom({
               />
               <div className="meeting-chat-input-wrap">
                 <MessageSquare size={15} className="meeting-chat-input-icon" aria-hidden="true" />
-                <input
+                <textarea
                   aria-label="Pesan chat"
+                  aria-describedby={chatHintId}
+                  aria-invalid={tooLong}
+                  readOnly={chatSending}
+                  rows={Math.min(4, manualText.split('\n').length)}
+                  onKeyDown={event => {
+                    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+                    event.preventDefault();
+                    if (!event.repeat && canSubmitChat) event.currentTarget.form?.requestSubmit();
+                  }}
                   value={manualText}
                   disabled={busy || saveBlocked || !canSendChatByPolicy}
                   onChange={event => setManualText(event.target.value)}
@@ -1992,7 +2014,7 @@ export function MeetingRoom({
                 type="submit"
                 aria-label="Kirim pesan"
                 title="Kirim pesan"
-                disabled={busy || saveBlocked || !manualText.trim() || !canSendChatByPolicy}
+                disabled={!canSubmitChat}
               >
                 <Send size={15} />
                 <span>Kirim</span>
@@ -2031,12 +2053,12 @@ export function MeetingRoom({
             return (
               <div className={`attendance-entry ${hasRaisedHand ? 'is-hand-raised' : ''}`} key={participant.identity}>
                 <span className="transcript-avatar">
-                  {initials(participant.name || participant.identity)}
+                  {initials(meetingName(participant.identity, participant.name))}
                 </span>
                 <div className="attendance-entry-main">
                   <strong className="attendance-name-row">
                     <span className="attendance-name-text">
-                      {participant.name || participant.identity}
+                      {meetingName(participant.identity, participant.name)}
                       {isHost && ' (Host)'}
                       {!isHost && isCoHost && ' (Co-host)'}
                       {isSelf && ' (Anda)'}
@@ -2052,14 +2074,14 @@ export function MeetingRoom({
                       </span>
                     )}
                   </strong>
-                  <small title={participant.identity}>{participant.identity}</small>
+                  {!participant.identity.startsWith('GUEST-') && <small title={participant.identity}>{participant.identity}</small>}
                 </div>
                 {canManage || canKick ? (
                   <div className="attendance-more-wrap">
                     <button
                       type="button"
                       className="attendance-more-btn"
-                      aria-label={`Opsi untuk ${participant.name || participant.identity}`}
+                      aria-label={`Opsi untuk ${meetingName(participant.identity, participant.name)}`}
                       aria-expanded={menuOpen}
                       aria-haspopup="menu"
                       disabled={busy || !connected}
@@ -2092,7 +2114,7 @@ export function MeetingRoom({
                             disabled={busy || !connected}
                             onClick={() => {
                               setOpenParticipantMenuId(null);
-                              if (window.confirm(`Pindahkan peran host kepada ${participant.name || participant.identity}? Anda akan menjadi peserta.`)) {
+                              if (window.confirm(`Pindahkan peran host kepada ${meetingName(participant.identity, participant.name)}? Anda akan menjadi peserta.`)) {
                                 void handleParticipantAction(participant.identity, 'transfer-host');
                               }
                             }}
@@ -2134,7 +2156,7 @@ export function MeetingRoom({
                             disabled={busy || !connected}
                             onClick={() => {
                               setOpenParticipantMenuId(null);
-                              if (window.confirm(`Keluarkan ${participant.name || participant.identity} dari meeting?`)) {
+                              if (window.confirm(`Keluarkan ${meetingName(participant.identity, participant.name)} dari meeting?`)) {
                                 if (room?.localParticipant?.publishData) {
                                   const encoded = new TextEncoder().encode(JSON.stringify({ targetId: participant.identity }));
                                   room.localParticipant.publishData(encoded, { reliable: true, topic: 'balicall.kicked.v1' }).catch(() => {});

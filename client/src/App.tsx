@@ -1629,14 +1629,20 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     for (const entry of data.updatedEntries) transcriptDelivery.saved({meetingId:targetMeeting,entry});
   };
 
-  const handleAddSpeechLine = (value: LiveFinal, model = 'qwen3-asr-0.6b-live') => {
+  const handleAddSpeechLine = (value: LiveFinal, model = 'qwen3-asr-0.6b-live', onChatSaved?: () => void) => {
     const text = typeof value === 'string' ? value : value.text;
     if (!text.trim() || !meetingId || !token) return;
     const path = meetingPath(meetingId, 'transcript');
     saveQueue.enqueue(requestId => apiRequest<{ entry: TranscriptEntry | null }>(path, {
       method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: JSON.stringify(liveTranscriptBody(value, model, requestId)),
-    }).then(result => ({ ...result, meetingId })));
+    }).then(result => {
+      if (onChatSaved) {
+        if (!result.entry) throw new Error('Server belum mengonfirmasi pesan chat.');
+        onChatSaved();
+      }
+      return { ...result, meetingId };
+    }));
   };
 
   const updateMeetingPermissions = useCallback(async (patch: { screenSharePolicy?: 'all' | 'co-hosts' | 'host'; chatDisabled?: boolean }) => {

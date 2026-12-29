@@ -43,6 +43,7 @@ test('ParticipantVideoTile keeps VideoTrack mounted while track is temporarily m
     react: React,
     'react/jsx-runtime': require('react/jsx-runtime'),
     './useTrackUnavailable': { useTrackUnavailable },
+    './meetingChat': { meetingName: (id, name) => name || id },
     './presentation': { initials: name => (name || '?').slice(0, 2).toUpperCase() },
     'livekit-client': { Track: { Source: { Microphone: 'microphone', Camera: 'camera' } } },
     'lucide-react': {
