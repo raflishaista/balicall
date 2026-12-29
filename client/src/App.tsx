@@ -2286,6 +2286,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
         />}
         {view === 'schedule' && (
           <ScheduleView
+            profileDepartment={authUser?.department}
             schedules={schedules}
             employeeId={employeeId}
             employeeName={employeeName}
@@ -2383,6 +2384,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             employeeName={employeeName}
             setEmployeeName={setEmployeeName}
             department={department}
+            profileDepartment={authUser?.department}
             setDepartment={setDepartment}
             roomName={roomName}
             setRoomName={setRoomName}

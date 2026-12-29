@@ -224,11 +224,29 @@ export function HomeDashboard({ backendHealth, lastMeeting, onOpenRecent, employ
   </div>;
 }
 
+const meetingDepartments = [
+  'General', 'NOC & Core Network', 'Field Transmission', 'Fiber Infrastructure',
+  'Project Management', 'IT Operations', 'Tower Maintenance', 'Radio Frequency',
+];
+
+export function MeetingDepartmentOptions({ profile, current, required = false }: {
+  profile?: string; current: string; required?: boolean;
+}) {
+  // Keep the account's department available even after selecting a different one.
+  const options = new Set(meetingDepartments);
+  if (profile?.trim()) options.add(profile);
+  if (current.trim()) options.add(current);
+  return <>
+    <option value="" disabled={required}>Pilih departemen</option>
+    {Array.from(options, name => <option key={name} value={name}>{name}</option>)}
+  </>;
+}
+
 export function LobbyView({
   intent, onIntentChange,
   employeeId, setEmployeeId,
   employeeName, setEmployeeName,
-  department, setDepartment,
+  department, setDepartment, profileDepartment,
   roomName, setRoomName,
   roomCode, setRoomCode, onRegenerateCode,
   isJoining, joinError, onJoin,
@@ -238,7 +256,7 @@ export function LobbyView({
 }: {
   intent: 'create' | 'join'; onIntentChange: (intent: 'create' | 'join') => void;
   employeeId: string; setEmployeeId: (value: string) => void; employeeName: string; setEmployeeName: (value: string) => void;
-  department: string; setDepartment: (value: string) => void; roomName: string; setRoomName: (value: string) => void;
+  department: string; profileDepartment?: string; setDepartment: (value: string) => void; roomName: string; setRoomName: (value: string) => void;
   roomCode?: string; setRoomCode?: (value: string) => void; onRegenerateCode?: () => void;
   isJoining: boolean; joinError: string | null; onJoin: () => void; mediaPreview: ReactNode;
   identityLocked?: boolean; isGuest?: boolean;
@@ -262,7 +280,11 @@ export function LobbyView({
         <p className="lobby-intro">{intent === 'create' ? 'Peserta dapat bergabung menggunakan 5 digit kode ruang yang dihasilkan di bawah.' : 'Masukkan 5 digit kode ruang yang dibagikan oleh penyelenggara.'}</p>
         <form onSubmit={event => { event.preventDefault(); onJoin(); }}>
           <div className="form-grid">{!isGuest && <label>NIK / ID pengguna<input autoComplete="username" readOnly={identityLocked} value={employeeId} onChange={event => setEmployeeId(event.target.value)} placeholder="Contoh: BT-10492 atau ID apa saja" required /></label>}<label>Nama lengkap<input autoComplete="name" readOnly={identityLocked} value={employeeName} onChange={event => setEmployeeName(event.target.value)} placeholder="Masukkan nama kamu" required /></label></div>
-          {!isGuest && <label className="form-field">Departemen<select disabled={identityLocked} value={department} onChange={event => setDepartment(event.target.value)}><option value="">Pilih departemen (opsional)</option>{identityLocked && <option value={department}>{department}</option>}<option value="General">General</option><option>NOC & Core Network</option><option>Field Transmission</option><option>Fiber Infrastructure</option><option>Project Management</option><option>IT Operations</option></select></label>}
+          {!isGuest && <label className="form-field">Departemen (opsional)
+            <select disabled={identityLocked} value={department} onChange={event => setDepartment(event.target.value)}>
+              <MeetingDepartmentOptions profile={profileDepartment} current={department} />
+            </select>
+          </label>}
           {intent === 'create' ? (
             <>
               <label className="form-field">Nama ruang rapat<input readOnly={isGuest} value={roomName} onChange={event => setRoomName(event.target.value)} placeholder="Contoh: koordinasi-jaringan" required /></label>

@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { MeetingDepartmentOptions } from './Workspace';
 import {
   Calendar,
   CalendarClock,
@@ -46,6 +47,7 @@ interface ScheduleViewProps {
   employeeId: string;
   employeeName: string;
   department: string;
+  profileDepartment?: string;
   onBack: () => void;
   onCreateSchedule: (data: {
     title: string;
@@ -73,6 +75,7 @@ export function ScheduleView({
   employeeId,
   employeeName,
   department,
+  profileDepartment,
   onBack,
   onCreateSchedule,
   onReschedule,
@@ -391,13 +394,7 @@ export function ScheduleView({
                 onChange={e => form.setActiveDept(e.target.value)}
                 required
               >
-                <option>NOC & Core Network</option>
-                <option>Field Transmission</option>
-                <option>Fiber Infrastructure</option>
-                <option>Project Management</option>
-                <option>IT Operations</option>
-                <option>Tower Maintenance</option>
-                <option>Radio Frequency</option>
+                <MeetingDepartmentOptions profile={profileDepartment} current={form.activeDept} required />
               </select>
             </label>
 
