@@ -135,6 +135,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     status: 'waiting' | 'denied' | 'ended';
   } | null>(null);
   const [lobbyInviteCode, setLobbyInviteCode] = useState(initialRoute.roomCode);
+  const otherLobbyDraft = useRef<{ name: string; code: string } | null>(null);
   const [observerSession, setObserverSession] = useState<ObserverSessionData | null>(null);
   const [view, setView] = useState<AppView>(initialRoute.view);
   const contentRef = useRef<HTMLElement>(null);
@@ -182,7 +183,10 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const preJoinMedia = usePreJoinMedia(view === 'lobby', mediaChoices(userPreferences.preferences));
   const [callPreferences, setCallPreferences] = useState<MeetingPreferences>(userPreferences.preferences);
   const summaryGeneration = useRef(0);
-  const [joinMedia, setJoinMedia] = useState<JoinMediaChoices>(preJoinMedia.choices);
+  // Restoring a session must never start capture without a fresh user action.
+  const [joinMedia, setJoinMedia] = useState<JoinMediaChoices>(() => shouldRestoreCall
+    ? { ...preJoinMedia.choices, microphoneEnabled: false, cameraEnabled: false }
+    : preJoinMedia.choices);
   const joinGeneration = useRef(0);
   const joinPending = useRef(false);
   const endingMeeting = useRef(false);
@@ -643,9 +647,15 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         setRecordingId(nextRoute.recordingId || null);
       }
       if (nextRoute.view === 'lobby') {
-        setMeetingIntent(nextRoute.intent || (isGuest ? 'join' : 'create'));
-        setLobbyInviteCode(nextRoute.roomCode);
-        if (nextRoute.roomCode) setRoomCode(nextRoute.roomCode);
+        // A history entry starts a new lobby, not a tab switch in the current draft.
+        const intent = isGuest ? 'join' : nextRoute.intent || 'create';
+        const invite = intent === 'join' ? nextRoute.roomCode : undefined;
+        otherLobbyDraft.current = null;
+        setMeetingIntent(intent);
+        setLobbyInviteCode(invite);
+        setRoomCode(intent === 'create' ? generateRoomCode() : invite || authUser?.guestRoomCode || '');
+        setRoomName(isGuest ? authUser?.guestRoomName || '' : '');
+        setJoinError(null);
       }
     };
 
@@ -2027,8 +2037,6 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
     }).catch(() => setCallError('Tidak dapat menyalin ringkasan. Periksa izin clipboard browser.'));
   };
 
-  // Keep the other form's fields separate while switching modes in this lobby.
-  const otherLobbyDraft = useRef<{ name: string; code: string } | null>(null);
   useEffect(() => {
     if (view !== 'lobby') otherLobbyDraft.current = null;
   }, [view]);
@@ -2052,6 +2060,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
     }
     setMeetingIntent(targetIntent);
     if (targetIntent === 'create') {
+      setRoomName('');
       setRoomCode(presetRoomCode || generateRoomCode());
     } else if (presetRoomCode !== undefined) {
       setRoomCode(presetRoomCode);
