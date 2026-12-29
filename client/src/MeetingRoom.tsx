@@ -113,10 +113,12 @@ interface MeetingRoomProps {
     createdAt: string;
   } | null;
   activeBreakoutRoomId?: number | null;
+  breakoutNotice?: string | null;
+  onDismissBreakoutNotice?: () => void;
   meetingParticipantNames?: Record<string, string>;
   onCreateBreakoutRooms?: (roomCount: number, mode: 'auto' | 'choice' | 'manual', assignments?: Record<string, number>) => Promise<void>;
   onJoinBreakoutRoom?: (roomId: number) => Promise<void>;
-  onLeaveBreakoutRoom?: () => void;
+  onLeaveBreakoutRoom?: () => Promise<void> | void;
   onCloseBreakoutRooms?: () => Promise<void>;
   pollState?: {
     id: string;
@@ -338,6 +340,8 @@ export function MeetingRoom({
   onUpdatePermissions,
   breakoutState = null,
   activeBreakoutRoomId = null,
+  breakoutNotice = null,
+  onDismissBreakoutNotice,
   meetingParticipantNames = {},
   onCreateBreakoutRooms,
   onJoinBreakoutRoom,
@@ -1097,14 +1101,17 @@ export function MeetingRoom({
       }}
     >
       <section className={`call-stage ${screenTracks.length ? 'has-screen-share' : ''}`}>
-        {policyNotice && (
+        {(breakoutNotice || policyNotice) && (
           <div className="stage-policy-notice" role="status" aria-live="polite">
-            <span>{policyNotice}</span>
+            <span>{breakoutNotice || policyNotice}</span>
             <button
               type="button"
               className="stage-policy-notice-close"
               aria-label="Tutup notifikasi"
-              onClick={() => setPolicyNotice(null)}
+              onClick={() => {
+                if (breakoutNotice) onDismissBreakoutNotice?.();
+                else setPolicyNotice(null);
+              }}
             >
               <X size={13} />
             </button>
@@ -1151,9 +1158,18 @@ export function MeetingRoom({
               <button
                 type="button"
                 className="breakout-return-pill"
-                onClick={onLeaveBreakoutRoom}
+                disabled={breakoutBusy}
+                onClick={async () => {
+                  if (breakoutBusy) return;
+                  setBreakoutBusy(true);
+                  try {
+                    await onLeaveBreakoutRoom();
+                  } finally {
+                    setBreakoutBusy(false);
+                  }
+                }}
               >
-                Kembali ke Ruang Utama
+                {breakoutBusy ? 'Kembali…' : 'Kembali ke Ruang Utama'}
               </button>
             )}
             {roomCode && (
@@ -2820,12 +2836,19 @@ export function MeetingRoom({
                     <button
                       type="button"
                       className="button-secondary"
-                      onClick={() => {
-                        onLeaveBreakoutRoom();
-                        setBreakoutOpen(false);
+                      disabled={breakoutBusy}
+                      onClick={async () => {
+                        if (breakoutBusy) return;
+                        setBreakoutBusy(true);
+                        try {
+                          await onLeaveBreakoutRoom();
+                          setBreakoutOpen(false);
+                        } finally {
+                          setBreakoutBusy(false);
+                        }
                       }}
                     >
-                      Kembali ke Ruang Utama
+                      {breakoutBusy ? 'Kembali…' : 'Kembali ke Ruang Utama'}
                     </button>
                   )}
                   {meetingRole === 'host' && onCloseBreakoutRooms && (

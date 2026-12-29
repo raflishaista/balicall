@@ -2016,6 +2016,23 @@ async function syncActionItemsToItProject(
     res.json({ success: true, breakout: null });
   });
 
+  app.post('/api/meetings/:id/breakout-rooms/leave', (req, res) => {
+    const meeting = store.get(req.meetingId);
+    if (!meeting || meeting.status !== 'active') {
+      return res.status(404).json({ error: 'Meeting session not found' });
+    }
+    if (
+      meeting.breakout?.active &&
+      meeting.breakout.assignments &&
+      Object.prototype.hasOwnProperty.call(meeting.breakout.assignments, req.speakerId)
+    ) {
+      store.transact(() => {
+        delete meeting.breakout.assignments[req.speakerId];
+      });
+    }
+    res.json({ success: true, breakout: meeting.breakout || null });
+  });
+
   app.post('/api/meetings/:id/breakout-rooms/:roomId/token', asyncRoute(async (req, res) => {
     const meeting = store.get(req.meetingId);
     if (!meeting || meeting.status !== 'active' || !meeting.breakout?.active) {

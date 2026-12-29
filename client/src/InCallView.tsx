@@ -61,6 +61,8 @@ export function InCallView({ callDuration,
   breakoutState,
   activeBreakoutRoomId,
   breakoutToken,
+  breakoutNotice,
+  onDismissBreakoutNotice,
   meetingParticipantNames,
   onCreateBreakoutRooms,
   onJoinBreakoutRoom,
@@ -99,6 +101,9 @@ export function InCallView({ callDuration,
     dynacast: true,
   }));
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  useEffect(() => {
+    setConnectionError(null);
+  }, [activeBreakoutRoomId, breakoutToken]);
   const onRoomError = useCallback((error: Error) => {
     // Camera access errors are handled separately; audio can remain connected.
     const failure = MediaDeviceFailure.getFailure(error);
@@ -165,6 +170,8 @@ export function InCallView({ callDuration,
         onUpdatePermissions={onUpdatePermissions}
         breakoutState={breakoutState}
         activeBreakoutRoomId={activeBreakoutRoomId}
+        breakoutNotice={breakoutNotice}
+        onDismissBreakoutNotice={onDismissBreakoutNotice}
         meetingParticipantNames={meetingParticipantNames}
         onCreateBreakoutRooms={onCreateBreakoutRooms}
         onJoinBreakoutRoom={onJoinBreakoutRoom}
@@ -225,6 +232,8 @@ function RoomContent({
   onUpdatePermissions,
   breakoutState,
   activeBreakoutRoomId,
+  breakoutNotice,
+  onDismissBreakoutNotice,
   meetingParticipantNames,
   onCreateBreakoutRooms,
   onJoinBreakoutRoom,
@@ -422,6 +431,8 @@ function RoomContent({
         onUpdatePermissions={onUpdatePermissions}
         breakoutState={breakoutState}
         activeBreakoutRoomId={activeBreakoutRoomId}
+        breakoutNotice={breakoutNotice}
+        onDismissBreakoutNotice={onDismissBreakoutNotice}
         meetingParticipantNames={meetingParticipantNames}
         onCreateBreakoutRooms={onCreateBreakoutRooms}
         onJoinBreakoutRoom={onJoinBreakoutRoom}

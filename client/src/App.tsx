@@ -206,6 +206,30 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   } | null>(null);
   const [activeBreakoutRoomId, setActiveBreakoutRoomId] = useState<number | null>(null);
   const [breakoutToken, setBreakoutToken] = useState<string | null>(null);
+  const [breakoutNotice, setBreakoutNotice] = useState<string | null>(null);
+  const activeBreakoutRoomIdRef = useRef<number | null>(null);
+  activeBreakoutRoomIdRef.current = activeBreakoutRoomId;
+  const breakoutStateRef = useRef(breakoutState);
+  breakoutStateRef.current = breakoutState;
+  const breakoutTransitionRef = useRef(0);
+  const breakoutOptOutSessionRef = useRef<string | null>(null);
+  const breakoutAutoAssignInFlightRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!breakoutNotice) return;
+    const timer = setTimeout(() => setBreakoutNotice(null), 6500);
+    return () => clearTimeout(timer);
+  }, [breakoutNotice]);
+  useEffect(() => {
+    if (view === 'in-call') return;
+    breakoutTransitionRef.current++;
+    breakoutOptOutSessionRef.current = null;
+    breakoutAutoAssignInFlightRef.current = null;
+    activeBreakoutRoomIdRef.current = null;
+    setBreakoutState(null);
+    setActiveBreakoutRoomId(null);
+    setBreakoutToken(null);
+    setBreakoutNotice(null);
+  }, [view]);
   const [pollState, setPollState] = useState<{
     id: string;
     active: boolean;
@@ -370,19 +394,39 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         setPollState(data.poll || null);
         if (Array.isArray(data.pollHistory)) setPollHistory(data.pollHistory);
         if (!nextBreakout?.active) {
+          if (activeBreakoutRoomIdRef.current !== null) {
+            setBreakoutNotice('Host menutup semua breakout room. Anda telah kembali ke ruang utama.');
+          }
+          breakoutOptOutSessionRef.current = null;
+          breakoutAutoAssignInFlightRef.current = null;
           setActiveBreakoutRoomId(null);
           setBreakoutToken(null);
-        } else if ((nextBreakout.mode === 'auto' || nextBreakout.mode === 'manual') && nextBreakout.assignments?.[employeeId] && activeBreakoutRoomId === null) {
+        } else if (
+          (nextBreakout.mode === 'auto' || nextBreakout.mode === 'manual') &&
+          nextBreakout.assignments?.[employeeId] &&
+          activeBreakoutRoomIdRef.current === null &&
+          breakoutOptOutSessionRef.current !== nextBreakout.createdAt &&
+          breakoutAutoAssignInFlightRef.current !== nextBreakout.assignments[employeeId]
+        ) {
           const assignedId = nextBreakout.assignments[employeeId];
+          const transitionId = ++breakoutTransitionRef.current;
+          breakoutAutoAssignInFlightRef.current = assignedId;
           void apiRequest<{ token: string }>(meetingPath(meetingId, `breakout-rooms/${assignedId}/token`), {
             method: 'POST',
             headers: { Authorization: `Bearer ${token}` },
           }).then(res => {
+            if (cancelled || transitionId !== breakoutTransitionRef.current) return;
             if (res?.token) {
+              activeBreakoutRoomIdRef.current = assignedId;
               setActiveBreakoutRoomId(assignedId);
               setBreakoutToken(res.token);
+              setBreakoutNotice(`Anda dipindahkan ke Breakout Room ${assignedId} oleh host. Klik "Kembali ke Ruang Utama" jika ingin kembali.`);
             }
-          }).catch(() => {});
+          }).catch(() => {}).finally(() => {
+            if (breakoutAutoAssignInFlightRef.current === assignedId) {
+              breakoutAutoAssignInFlightRef.current = null;
+            }
+          });
         }
         setMicrophoneRestricted(Boolean(data.microphoneRestricted));
         setSpeakRequestAt(data.speakRequestAt || null);
@@ -1569,6 +1613,9 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
 
   const joinBreakoutRoom = useCallback(async (roomId: number) => {
     if (!meetingId || !token) return;
+    const transitionId = ++breakoutTransitionRef.current;
+    breakoutOptOutSessionRef.current = null;
+    breakoutAutoAssignInFlightRef.current = null;
     const res = await apiRequest<{ token: string }>(
       meetingPath(meetingId, `breakout-rooms/${roomId}/token`),
       {
@@ -1576,26 +1623,59 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         headers: { Authorization: `Bearer ${token}` },
       }
     );
+    if (transitionId !== breakoutTransitionRef.current) return;
     if (res?.token) {
+      activeBreakoutRoomIdRef.current = roomId;
       setActiveBreakoutRoomId(roomId);
       setBreakoutToken(res.token);
+      setBreakoutNotice(`Anda telah bergabung ke Breakout Room ${roomId}.`);
     }
   }, [meetingId, token]);
 
-  const leaveBreakoutRoom = useCallback(() => {
+  const leaveBreakoutRoom = useCallback(async () => {
+    const previousRoomId = activeBreakoutRoomIdRef.current;
+    const sessionKey = breakoutStateRef.current?.createdAt || '__left__';
+    breakoutOptOutSessionRef.current = sessionKey;
+    breakoutAutoAssignInFlightRef.current = null;
+    breakoutTransitionRef.current++;
+    if (meetingId && token) {
+      try {
+        const res = await apiRequest<{ breakout?: typeof breakoutState }>(
+          meetingPath(meetingId, 'breakout-rooms/leave'),
+          {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+          }
+        );
+        if (res && 'breakout' in res) {
+          setBreakoutState(res.breakout || null);
+        }
+      } catch {
+        // Tetap kembalikan peserta ke ruang utama meski sinkronisasi server sempat gagal.
+      }
+    }
+    activeBreakoutRoomIdRef.current = null;
     setActiveBreakoutRoomId(null);
     setBreakoutToken(null);
-  }, []);
+    if (previousRoomId !== null) {
+      setBreakoutNotice('Anda telah kembali ke ruang utama.');
+    }
+  }, [meetingId, token]);
 
   const closeBreakoutRooms = useCallback(async () => {
     if (!meetingId || !token) return;
+    breakoutTransitionRef.current++;
+    breakoutOptOutSessionRef.current = null;
+    breakoutAutoAssignInFlightRef.current = null;
     await apiRequest(meetingPath(meetingId, 'breakout-rooms/close'), {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
+    activeBreakoutRoomIdRef.current = null;
     setBreakoutState(null);
     setActiveBreakoutRoomId(null);
     setBreakoutToken(null);
+    setBreakoutNotice('Semua breakout room telah ditutup. Seluruh peserta kembali ke ruang utama.');
   }, [meetingId, token]);
 
   const createPoll = useCallback(async (title: string, options: string[], durationMinutes: number) => {
@@ -2200,6 +2280,8 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             breakoutState={breakoutState}
             activeBreakoutRoomId={activeBreakoutRoomId}
             breakoutToken={breakoutToken}
+            breakoutNotice={breakoutNotice}
+            onDismissBreakoutNotice={() => setBreakoutNotice(null)}
             meetingParticipantNames={meetingParticipantNames}
             onCreateBreakoutRooms={createBreakoutRooms}
             onJoinBreakoutRoom={joinBreakoutRoom}
