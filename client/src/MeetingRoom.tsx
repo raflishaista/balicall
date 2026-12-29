@@ -976,7 +976,7 @@ export function MeetingRoom({
     changePanel(false);
 
     if (!compact) {
-      document.getElementById('toggle-meeting-transcript')?.focus();
+      document.getElementById(activeTab === 'attendance' ? 'toggle-meeting-participants' : 'toggle-meeting-transcript')?.focus();
     }
   };
 

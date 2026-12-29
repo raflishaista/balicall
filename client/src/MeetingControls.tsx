@@ -199,7 +199,7 @@ export function MeetingControls({ busy, connected, devicePending, isMuted, micro
           <span>Polling</span>
         </button>
       )}
-      <button type="button" className="call-control" aria-label="Peserta" onClick={onParticipants}><Users size={22} /><span>Peserta</span></button>
+      <button id="toggle-meeting-participants" type="button" className="call-control" aria-label="Peserta" onClick={onParticipants}><Users size={22} /><span>Peserta</span></button>
       <button id="toggle-meeting-transcript" type="button" className={`call-control ${transcriptOpen ? 'control-active' : ''}`} aria-label="Chat/Transkrip" aria-pressed={transcriptOpen} onClick={onTranscript}><MessageSquareText size={22} /><span>Chat/Transkrip</span></button>
       <div className="meeting-more" ref={more}
         onBlur={event => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setMoreOpen(false); }}

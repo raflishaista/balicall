@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Activity, ArrowLeft, ArrowRight, AudioLines, BookOpen, Calendar, Check, ChevronRight, ClipboardList, FileText, Home, LayoutDashboard, Loader2, LogIn, Menu, Mic, Plus, Radio, RefreshCw, Search, Settings, ShieldCheck, UserPlus, Users, Video, X } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, AudioLines, BookOpen, Calendar, ChevronRight, ClipboardList, FileText, Home, LayoutDashboard, Loader2, LogIn, Menu, Mic, Plus, Radio, RefreshCw, Search, Settings, ShieldCheck, UserPlus, Users, Video, X } from 'lucide-react';
 import { initials } from './presentation';
 import { UserAvatar } from './ProfileEditor';
 import type { AuthUser } from './AuthGate';
@@ -128,8 +128,8 @@ function MeetingGuide({ onClose, onStart }: { onClose: () => void; onStart: () =
   </div>;
 }
 
-export function HomeDashboard({ backendHealth, lastMeeting, employeeName, onCreate, onJoin, onSchedule, upcomingSchedules }: {
-  backendHealth: WorkspaceHealth | null; lastMeeting: RecentMeeting | null; employeeName: string;
+export function HomeDashboard({ backendHealth, lastMeeting, onOpenRecent, employeeName, onCreate, onJoin, onSchedule, upcomingSchedules }: {
+  backendHealth: WorkspaceHealth | null; lastMeeting: RecentMeeting | null; onOpenRecent: () => void; employeeName: string;
   onCreate: () => void; onJoin: (code?: string) => void; onSchedule?: () => void; upcomingSchedules?: any[];
 }) {
   const [query, setQuery] = useState('');
@@ -161,7 +161,16 @@ export function HomeDashboard({ backendHealth, lastMeeting, employeeName, onCrea
 
     <div className="dashboard-columns">
       <section className="surface-card recent-card"><header className="card-heading"><div><span className="section-kicker">AKTIVITAS TIM</span><h2>Rapat terakhir</h2></div><span className="subtle-tag">Sesi ini</span></header>
-        {recentMatches ? <article className="recent-meeting"><span className="recent-meeting-icon"><FileText size={23} /></span><div><strong>{lastMeeting.title}</strong><span>#{lastMeeting.roomName}</span><small>{new Date(lastMeeting.endedAt).toLocaleString('id-ID')} · {lastMeeting.transcriptCount} ucapan</small></div><Check size={18} /></article> : <div className="empty-meetings"><span className="empty-meetings-icon"><Users size={29} /></span><h3>{query ? 'Rapat tidak ditemukan' : 'Percakapan berikutnya dimulai di sini'}</h3><p>{query ? 'Coba nama ruang atau judul yang berbeda.' : 'Belum ada rapat selesai di sesi ini. Mulai rapat untuk membuat transkrip dan notulen.'}</p>{!query && <button className="text-action" onClick={onCreate}>Mulai rapat pertama <ArrowRight size={15} /></button>}</div>}
+        {recentMatches ? <button type="button" className="recent-meeting" onClick={onOpenRecent}>
+          <span className="recent-meeting-icon"><FileText size={23} /></span>
+          <span className="recent-details">
+            <strong>{lastMeeting.title}</strong>
+            <span>#{lastMeeting.roomName}</span>
+            <small>{new Date(lastMeeting.endedAt).toLocaleString('id-ID')} · {lastMeeting.transcriptCount} ucapan</small>
+            <span className="recent-action">Buka notulen</span>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button> : <div className="empty-meetings"><span className="empty-meetings-icon"><Users size={29} /></span><h3>{query ? 'Rapat tidak ditemukan' : 'Percakapan berikutnya dimulai di sini'}</h3><p>{query ? 'Coba nama ruang atau judul yang berbeda.' : 'Belum ada rapat selesai di sesi ini. Mulai rapat untuk membuat transkrip dan notulen.'}</p>{!query && <button className="text-action" onClick={onCreate}>Mulai rapat pertama <ArrowRight size={15} /></button>}</div>}
         
         {upcomingSchedules && upcomingSchedules.length > 0 && (
           <div className="dashboard-upcoming-widget">

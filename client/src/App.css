@@ -111,12 +111,14 @@
 .connection-card strong { color: #4d7f6f; font-size: 10px; font-weight: 550; }
 .connection-card p { margin: 5px 0 0; color: #8ca69b; font-size: 9px; }
 .connection-card > svg { color: #7eb19e; }
-.recent-meeting { display: flex; flex: 1; gap: 12px; align-items: center; min-height: 108px; padding: 12px 4px; }
+.recent-meeting:hover { background: #f1f6fd; }
+.recent-meeting:focus-visible { outline: 3px solid #0865ed; outline-offset: 2px; }
+.recent-meeting { width: 100%; background: transparent; text-align: left; cursor: pointer; border: 0; border-radius: 8px; font: inherit; display: flex; flex: 1; gap: 12px; align-items: center; min-height: 108px; padding: 12px 4px; }
 .recent-meeting-icon { display: grid; place-items: center; flex: 0 0 44px; height: 44px; border-radius: 11px; color: #1875e7; background: #eef6ff; }
-.recent-meeting > div { display: grid; gap: 8px; min-width: 0; flex: 1; }
+.recent-meeting > .recent-details { display: grid; gap: 8px; min-width: 0; flex: 1; }
 .recent-meeting strong { font-size: 12px; color: #365374; overflow-wrap: anywhere; }
-.recent-meeting div span,.recent-meeting small { font-size: 10px; color: #8ba0b7; overflow-wrap: anywhere; }
-.recent-meeting > svg { color: #3ba98a; }
+.recent-details > span,.recent-meeting small { font-size: 12px; color: #526d89; overflow-wrap: anywhere; }
+.recent-meeting > svg,.recent-details .recent-action { color: #075dc1; font-weight: 600; }
 .dashboard-footer { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; flex-shrink: 0; color: #a0afc1; font-size: 8px; }
 .dashboard-heading,.dashboard-hero,.quick-actions,.dashboard-columns { animation: surface-in .42s cubic-bezier(.2,.7,.25,1) both; }
 .dashboard-hero { animation-delay: .04s; }

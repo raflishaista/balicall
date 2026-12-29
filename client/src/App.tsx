@@ -140,7 +140,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const [view, setView] = useState<AppView>(initialRoute.view);
   const contentRef = useRef<HTMLElement>(null);
   usePageFocus(view, contentRef);
-  const [lastMeeting, setLastMeeting] = useState<{ title: string; roomName: string; endedAt: string; transcriptCount: number } | null>(null);
+  const [lastMeeting, setLastMeeting] = useState<SummaryRecord | null>(null);
   const scheduleFeed = useScheduleFeed(!isGuest);
   const schedules = scheduleFeed.schedules;
   const setSchedules = scheduleFeed.update;
@@ -1307,12 +1307,6 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       if (data.transcripts?.length) {
         setTranscripts(data.transcripts);
       }
-      setLastMeeting({
-        title: data.summary.title,
-        roomName: targetRoomName,
-        endedAt: data.summary.generatedAt || new Date().toISOString(),
-        transcriptCount: data.summary.transcriptCount || resultTranscripts.length,
-      });
       const isOtherActive = left && typeof left === 'object' && 'status' in left && left.status === 'active';
       const completedSummary =
         isOtherActive
@@ -1343,6 +1337,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         hasRecording: hadRecording,
         ...((data as any).recordingSize ? { recordingSize: (data as any).recordingSize } : {}),
       };
+      setLastMeeting(record);
       if (callPreferences.saveSummaryOffline !== false) {
         const next = upsertSummary(readSummaryHistory(), record);
         setSummaryHistory(next);
@@ -2267,7 +2262,15 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
         )}
         {view === 'home' && <HomeDashboard
           backendHealth={backendHealth}
-          lastMeeting={lastMeeting}
+          lastMeeting={lastMeeting && {
+            title: lastMeeting.summary.title,
+            roomName: lastMeeting.roomName,
+            endedAt: lastMeeting.savedAt,
+            transcriptCount: lastMeeting.summary.transcriptCount ?? lastMeeting.transcripts.length,
+          }}
+          onOpenRecent={() => {
+            if (lastMeeting) openSavedSummary(lastMeeting);
+          }}
           employeeName={employeeName}
           onCreate={() => openLobby('create')}
           onJoin={(code?: string) => {
