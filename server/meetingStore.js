@@ -110,7 +110,7 @@ export class MeetingStore {
     }
     return Math.random().toString(36).substring(2, 7).toUpperCase();
   }
-  ensureScheduledRoom({ roomName, roomCode, hostId = '', scheduleId = null, scheduledStart = null, scheduledEnd = null }) {
+  ensureScheduledRoom({ roomName, roomCode, hostId = '', creatorDepartment = '', scheduleId = null, scheduledStart = null, scheduledEnd = null }) {
     return this.transact(() => {
       const cleanRoomName = String(roomName || '').trim();
       const cleanCode = roomCode && /^[A-Za-z0-9]{5}$/.test(String(roomCode).trim())
@@ -142,6 +142,9 @@ export class MeetingStore {
           createdAt: new Date().toISOString(),
           endedAt: null,
           hostId: hostId || '',
+          // Archive ownership belongs to the organizer, even if a guest joins first.
+          creatorId: hostId || null,
+          creatorDepartment: hostId ? creatorDepartment.trim() || null : null,
           coHostIds: [],
           participants: new Map(),
           transcripts: [],
@@ -203,6 +206,9 @@ export class MeetingStore {
 
           // Host utama tidak berubah ketika peserta reconnect.
           hostId: participant.hostId || participant.employeeId,
+          creatorId: participant.hostId || participant.employeeId,
+          creatorDepartment: (!participant.hostId || participant.hostId === participant.employeeId)
+            ? participant.department?.trim() || null : null,
           coHostIds: [],
           waitingRoom: Boolean(participant.waitingRoom),
           waitingUsers: [],
@@ -233,6 +239,9 @@ export class MeetingStore {
       }
       if (!meeting.hostId) {
         meeting.hostId = participant.hostId || participant.employeeId;
+      }
+      if (meeting.creatorId === participant.employeeId && !meeting.creatorDepartment) {
+        meeting.creatorDepartment = participant.department?.trim() || null;
       }
       const previous = meeting.participants.get(participant.employeeId);
       meeting.participants.set(participant.employeeId, {

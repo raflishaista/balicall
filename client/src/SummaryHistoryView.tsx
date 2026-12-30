@@ -140,7 +140,8 @@ export function SummaryHistoryView({
   const filteredHistory = useMemo(() => {
     return summaryHistory.filter(record => {
       // 1. Scope filter
-      if (effectiveScope === 'my' && (cleanEmployeeId || cleanEmployeeName || cleanDepartment)) {
+      if (effectiveScope === 'my' && record.personalScope === false) return false;
+      if (effectiveScope === 'my' && record.personalScope === undefined && (cleanEmployeeId || cleanEmployeeName || cleanDepartment)) {
         const matchHostId = record.hostId && record.hostId.toLowerCase() === cleanEmployeeId;
         const matchHostName = record.hostName && cleanEmployeeName && record.hostName.toLowerCase().includes(cleanEmployeeName);
         const matchDept = record.department && cleanDepartment && record.department.toLowerCase() === cleanDepartment;
@@ -307,8 +308,8 @@ export function SummaryHistoryView({
           <div>
             {effectiveScope === 'my' ? (
               <span>
-                <strong>Cakupan Terproteksi:</strong> Menampilkan rapat yang Anda hadiri atau relevan dengan divisi Anda{' '}
-                <code>{department || 'General'}</code>.
+                <strong>Cakupan Terproteksi:</strong> Anda dapat melihat notulen rapat yang Anda buat atau hadiri,
+                serta rapat yang dibuat oleh rekan satu departemen Anda.
               </span>
             ) : (
               <span>

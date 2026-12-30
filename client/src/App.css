@@ -3329,3 +3329,22 @@ dialog.breakout-modal-backdrop::backdrop { background: transparent; }
   .dashboard-columns { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .dashboard-columns .surface-card { padding: 15px 14px; }
 }
+
+.summary-page.archive-status-page {
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.archive-status-page .summary-card {
+  width: min(100%, 520px);
+  min-height: 0;
+  height: auto;
+  padding: clamp(24px, 5vw, 48px);
+  text-align: center;
+}
+
+.archive-status-page svg { color: #355b86; }
+.archive-status-page h1 { margin: 16px 0 8px; font-size: 1.5rem; }
+.archive-status-page p { margin: 0; }
+.archive-status-page button { margin-top: 24px; }

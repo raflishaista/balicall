@@ -13,6 +13,7 @@ import { join, basename, dirname, extname, relative, isAbsolute } from 'node:pat
 import { randomUUID, randomBytes, createHmac, createHash } from 'node:crypto';
 import { AccessToken, TokenVerifier, RoomServiceClient, WebhookReceiver, EgressClient } from 'livekit-server-sdk';
 import { MeetingStore } from './meetingStore.js';
+import { canReadSummary, inPersonalScope } from './summaryAccess.js';
 import { createAttendanceFinalizer } from './attendanceFinalizer.js';
 import { createGuestAccess } from './guestAccess.js';
 import { WorkspaceStore } from './workspaceStore.js';
@@ -37,6 +38,7 @@ import {
   saveTranscripts,
   saveAttendees,
   getMeetingSummaries,
+  getArchiveAccess,
   getMeetingDetails,
   verifyEmployeeId,
   getAllEmployees,
@@ -1358,6 +1360,7 @@ async function syncActionItemsToItProject(
           roomName: scheduled.roomName,
           roomCode: scheduled.roomCode,
           hostId: scheduledHostId || cleanId,
+          creatorDepartment: scheduled.department || '',
           scheduleId: scheduled.id,
           scheduledStart: scheduled.scheduledStart,
           scheduledEnd: scheduled.scheduledEnd,
@@ -1421,7 +1424,7 @@ async function syncActionItemsToItProject(
     if (guestMeeting) store.transact(() => { const person = meeting.participants.get(cleanId); person.guestTokenIssued = true; person.leftAt = null; person.lastSeen = new Date().toISOString(); });
 
     // Asynchronously record meeting in PostgreSQL if configured
-    saveMeeting({ id: meeting.id, roomName: meeting.roomName, status: 'active', createdAt: meeting.createdAt }).catch(() => {});
+    saveMeeting(meeting).catch(() => {});
     const participant = meeting.participants.get(cleanId);
     const microphoneIsRestricted = Boolean(participant?.moderatorMuted);
 
@@ -1482,6 +1485,7 @@ async function syncActionItemsToItProject(
           roomName: item.roomName,
           roomCode: item.roomCode,
           hostId: item.hostId,
+          creatorDepartment: item.department || '',
           scheduleId: item.id,
           scheduledStart: item.scheduledStart,
           scheduledEnd: item.scheduledEnd,
@@ -1588,6 +1592,7 @@ async function syncActionItemsToItProject(
       roomName: schedule.roomName,
       roomCode: schedule.roomCode || requestedRoomCode,
       hostId: schedule.hostId,
+      creatorDepartment: schedule.department || '',
       scheduleId: schedule.id,
       scheduledStart: schedule.scheduledStart,
       scheduledEnd: schedule.scheduledEnd,
@@ -1674,6 +1679,7 @@ async function syncActionItemsToItProject(
       roomName: updated.roomName,
       roomCode: updated.roomCode,
       hostId: updated.hostId,
+      creatorDepartment: updated.department || '',
       scheduleId: updated.id,
       scheduledStart: updated.scheduledStart,
       scheduledEnd: updated.scheduledEnd,
@@ -2926,11 +2932,26 @@ async function syncActionItemsToItProject(
     });
   }));
 
+  function archiveAllowed(req, attendees, meeting, archive) {
+    return !config.authEnabled || canReadSummary(req.auth?.user, attendees, meeting, archive);
+  }
+
+  function denyArchive(res) {
+    return res.status(403).json({ code: 'SUMMARY_ACCESS_DENIED', error: 'Anda tidak memiliki akses ke notulen rapat ini.' });
+  }
+
+  async function recordingAllowed(req, meeting) {
+    if (archiveAllowed(req, [], meeting)) return true;
+    const archive = await getArchiveAccess(req.params.id, req.auth?.user?.employeeId);
+    return archiveAllowed(req, archive ? [archive] : [], meeting, archive);
+  }
+
   app.get('/api/meetings/:id/recording', asyncRoute(async (req, res) => {
     if (req.auth?.user?.isGuest) {
       return res.status(403).json({ error: 'Tamu tidak diizinkan mengakses rekaman rapat.' });
     }
     const storeMeeting = store.get(req.params.id);
+    if (!await recordingAllowed(req, storeMeeting)) return denyArchive(res);
     const rec = await getMeetingRecordingInfo(req.params.id, storeMeeting);
     res.json({
       success: true,
@@ -2947,6 +2968,7 @@ async function syncActionItemsToItProject(
       return res.status(403).json({ error: 'Tamu tidak diizinkan mengunduh rekaman rapat.' });
     }
     const storeMeeting = store.get(req.params.id);
+    if (!await recordingAllowed(req, storeMeeting)) return denyArchive(res);
     await storage.egress.sendDownload(req.params.id, storeMeeting, req, res);
   }));
 
@@ -3352,47 +3374,18 @@ async function syncActionItemsToItProject(
   // Persisted summaries and details from PostgreSQL + in-memory store
   app.get('/api/meetings/db-summaries', asyncRoute(async (req, res) => {
     const limit = parseInt(req.query.limit, 10) || 20;
-    const isCompanyAdmin = !config.authEnabled || Boolean(req.auth?.user?.isSuperAdmin || req.auth?.user?.isOperationsAdmin);
-    const requesterId = (req.auth?.user?.employeeId || '').trim().toLowerCase();
-    const requesterName = (req.auth?.user?.name || '').trim().toLowerCase();
-    const requesterDept = (req.auth?.user?.department || '').trim().toLowerCase();
-
-    const canAccessSummary = (summaryRow, storeMeeting) => {
-      if (isCompanyAdmin) return true;
-      if (!requesterId && !requesterName && !requesterDept) return false;
-      const attendees = Array.isArray(summaryRow.attendees) ? summaryRow.attendees : [];
-      const matchDbAttendee = attendees.some(att => {
-        const id = (att.employeeId || '').trim().toLowerCase();
-        const name = (att.employeeName || '').trim().toLowerCase();
-        const dept = (att.department || '').trim().toLowerCase();
-        return (requesterId && id === requesterId) ||
-          (requesterName && name && name.includes(requesterName)) ||
-          (requesterDept && dept && dept === requesterDept);
-      });
-      if (matchDbAttendee) return true;
-      if (storeMeeting) {
-        const participants = [...storeMeeting.participants.values()];
-        const matchStoreParticipant = participants.some(p => {
-          const id = (p.employeeId || '').trim().toLowerCase();
-          const name = (p.employeeName || '').trim().toLowerCase();
-          const dept = (p.department || '').trim().toLowerCase();
-          return (requesterId && id === requesterId) ||
-            (requesterName && name && name.includes(requesterName)) ||
-            (requesterDept && dept && dept === requesterDept);
-        });
-        if (matchStoreParticipant) return true;
-      }
-      const attSummary = Array.isArray(summaryRow.attendance_summary) ? summaryRow.attendance_summary : [];
-      return attSummary.some(entry => {
-        const lower = String(entry || '').toLowerCase();
-        return (requesterId && lower.includes(requesterId)) ||
-          (requesterName && lower.includes(requesterName)) ||
-          (requesterDept && lower.includes(requesterDept));
-      });
-    };
-
+    res.set('Cache-Control', 'private, no-store');
     const summaries = await getMeetingSummaries(limit);
-    const visibleSummaries = summaries.filter(s => canAccessSummary(s, store.get(s.meeting_id)));
+    const visibleSummaries = summaries.flatMap(row => {
+      const { attendees, ...summary } = row;
+      if (!config.authEnabled) return [summary];
+      const user = req.auth?.user;
+      const meeting = store.get(row.meeting_id);
+      if (!canReadSummary(user, attendees, meeting, row)) return [];
+      const personalScope = !(user?.isOperationsAdmin || user?.isSuperAdmin) ||
+        inPersonalScope(user, attendees, meeting, row);
+      return [{ ...summary, personalScope }];
+    });
 
     const enrichedSummaries = await Promise.all(visibleSummaries.map(async s => {
       const rec = await getMeetingRecordingInfo(s.meeting_id, store.get(s.meeting_id));
@@ -3407,7 +3400,7 @@ async function syncActionItemsToItProject(
     if (store && store.meetings) {
       for (const [id, meeting] of store.meetings.entries()) {
         if (inFlightSummarize.has(id)) {
-          if (!canAccessSummary({ attendees: [], attendance_summary: [] }, meeting)) continue;
+          if (!archiveAllowed(req, [], meeting)) continue;
           const rec = await getMeetingRecordingInfo(id, meeting);
           inProgress.push({
             meetingId: id,
@@ -3433,8 +3426,12 @@ async function syncActionItemsToItProject(
   }));
 
   app.get('/api/meetings/db-details/:meetingId', asyncRoute(async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
     const details = await getMeetingDetails(req.params.meetingId);
     const storeMeeting = store.get(req.params.meetingId);
+    if ((details || storeMeeting) && !archiveAllowed(req, details?.attendees, storeMeeting, details?.meeting)) {
+      return denyArchive(res);
+    }
     const rec = await getMeetingRecordingInfo(req.params.meetingId, storeMeeting);
 
     if (!details) {
@@ -3494,6 +3491,7 @@ async function syncActionItemsToItProject(
     }
 
     if (
+      (config.authEnabled && (claims.sub !== req.auth?.user?.employeeId || !archiveAllowed(req, [], meeting))) ||
       claims.video?.room !== meeting.livekitRoom ||
       !claims.video?.roomJoin ||
       !meeting.participants.has(claims.sub)

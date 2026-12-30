@@ -93,6 +93,9 @@ export async function initDb(customUrl) {
         );
       `);
       await client.query(`ALTER TABLE balicall_meetings ADD COLUMN IF NOT EXISTS duration_seconds INTEGER;`);
+      await client.query(`ALTER TABLE balicall_meetings
+        ADD COLUMN IF NOT EXISTS creator_id VARCHAR(64),
+        ADD COLUMN IF NOT EXISTS creator_department VARCHAR(128);`);
 
       // 2. Create balicall_summaries table
       await client.query(`
@@ -307,9 +310,14 @@ export async function saveMeeting(meeting) {
     if (Number.isFinite(computed) && computed >= 0) durationSeconds = computed;
   }
   const query = `
-    INSERT INTO balicall_meetings (id, room_name, status, created_at, ended_at, duration_seconds)
-    VALUES ($1, $2, $3, $4, $5, $6)
+    INSERT INTO balicall_meetings (id, room_name, status, created_at, ended_at, duration_seconds, creator_id, creator_department)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
     ON CONFLICT (id) DO UPDATE SET
+      creator_id = COALESCE(balicall_meetings.creator_id, EXCLUDED.creator_id),
+      creator_department = CASE
+        WHEN balicall_meetings.creator_id IS NULL OR balicall_meetings.creator_id = EXCLUDED.creator_id
+        THEN COALESCE(balicall_meetings.creator_department, EXCLUDED.creator_department)
+        ELSE balicall_meetings.creator_department END,
       status = EXCLUDED.status,
       ended_at = COALESCE(EXCLUDED.ended_at, balicall_meetings.ended_at),
       duration_seconds = COALESCE(EXCLUDED.duration_seconds, balicall_meetings.duration_seconds)
@@ -323,6 +331,8 @@ export async function saveMeeting(meeting) {
       createdAt,
       endedAt,
       durationSeconds,
+      meeting.creatorId || null,
+      meeting.creatorId ? meeting.creatorDepartment || null : null,
     ]);
     return res.rows[0];
   } catch (err) {
@@ -492,6 +502,7 @@ export async function getMeetingSummaries(limit = 20) {
       s.created_at,
       m.created_at as meeting_created_at,
       m.ended_at as meeting_ended_at,
+      m.creator_id, m.creator_department,
       m.status as meeting_status
     FROM balicall_summaries s
     LEFT JOIN balicall_meetings m ON s.meeting_id = m.id
@@ -505,7 +516,7 @@ export async function getMeetingSummaries(limit = 20) {
     const meetingIds = [...new Set(res.rows.map(row => row.meeting_id))];
     const [batches, attendeesRes] = await Promise.all([
       activePool.query('SELECT meeting_id,result FROM balicall_post_meeting_batches WHERE meeting_id = ANY($1::varchar[])', [meetingIds]),
-      activePool.query('SELECT meeting_id, employee_id, employee_name, department FROM balicall_attendees WHERE meeting_id = ANY($1::varchar[])', [meetingIds]),
+      activePool.query('SELECT meeting_id, employee_id, employee_name, department, joined_at FROM balicall_attendees WHERE meeting_id = ANY($1::varchar[])', [meetingIds]),
     ]);
     const byId = new Map(batches.rows.filter(row => row.result?.status === 'done').map(row => [row.meeting_id, row.result]));
     const attendeesByMeeting = new Map();
@@ -513,6 +524,7 @@ export async function getMeetingSummaries(limit = 20) {
       if (!attendeesByMeeting.has(att.meeting_id)) attendeesByMeeting.set(att.meeting_id, []);
       attendeesByMeeting.get(att.meeting_id).push({
         employeeId: att.employee_id,
+        joinedAt: att.joined_at,
         employeeName: att.employee_name,
         department: att.department,
       });
@@ -527,6 +539,19 @@ export async function getMeetingSummaries(limit = 20) {
     console.error('[DB] ❌ Failed to fetch meeting summaries:', err.message);
     return [];
   }
+}
+
+// Check archived recording access without loading summaries or transcripts.
+export async function getArchiveAccess(meetingId, employeeId) {
+  const activePool = getPool();
+  if (!activePool || !isConnected || !employeeId) return null;
+  const { rows } = await activePool.query(
+    `SELECT m.creator_id, m.creator_department, a.employee_id, a.joined_at
+     FROM balicall_meetings m LEFT JOIN balicall_attendees a
+       ON a.meeting_id = m.id AND a.employee_id = $2
+     WHERE m.id = $1`, [meetingId, employeeId]
+  );
+  return rows[0] || null;
 }
 
 /**

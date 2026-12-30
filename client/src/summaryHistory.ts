@@ -24,6 +24,7 @@ export interface SummaryRecord {
   meetingId: string; roomName: string; savedAt: string; summary: MeetingSummary; transcripts: TranscriptEntry[];
   hostId?: string; hostName?: string; department?: string;
   hasRecording?: boolean; recordingSize?: number;
+  personalScope?: boolean;
 }
 export interface InProgressRecord {
   meetingId: string; roomName: string; token?: string; transcripts: TranscriptEntry[]; startedAt: string;
@@ -211,7 +212,8 @@ export function normalizeDbSummary(raw: any): SummaryRecord {
     transcripts: normalizeArchiveTranscripts(raw.transcripts),
     hostId: raw.host_id || raw.hostId,
     hostName: raw.host_name || raw.hostName,
-    department: raw.department,
+    department: raw.creator_department || raw.department,
+    ...(typeof raw.personalScope === 'boolean' ? { personalScope: raw.personalScope } : {}),
     hasRecording,
     recordingSize,
   };

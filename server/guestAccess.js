@@ -68,6 +68,7 @@ export function createGuestAccess(store, { getSchedules } = {}) {
             roomName: scheduled.roomName,
             roomCode: scheduled.roomCode,
             hostId: scheduled.hostId || '',
+            creatorDepartment: scheduled.department || '',
             scheduleId: scheduled.id,
             scheduledStart: scheduled.scheduledStart,
             scheduledEnd: scheduled.scheduledEnd,

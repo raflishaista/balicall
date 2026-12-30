@@ -3,7 +3,7 @@ import { recordingDownloadName } from './recordingDownload';
 import { usePostMeetingBatch } from './usePostMeetingBatch';
 import type { PostMeetingBatchJob } from './usePostMeetingBatch';
 import { lazy, Suspense, useState, useEffect, useRef, useCallback, useId } from 'react';
-import { apiRequest, meetingPath, API_BASE, featureError } from './api';
+import { ApiError, apiRequest, meetingPath, API_BASE, featureError } from './api';
 import { SettingsPage } from './SettingsPage';
 import { DocumentationPage } from './DocumentationPage';
 import { isServerTranscriptionUnavailable, useBackendHealth } from './useBackendHealth';
@@ -133,6 +133,8 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
 
   const [inProgressList, setInProgressList] = useState<InProgressRecord[]>(() => readInProgressSummaries());
   const [summaryHistory, setSummaryHistory] = useState(initialSummaryState.history);
+  // A previous browser session may predate a change of permissions.
+  const [verifiedHistory, setVerifiedHistory] = useState<SummaryRecord[]>([]);
   const [isLoadingDb, setIsLoadingDb] = useState(false);
   const [historyNotice, setHistoryNotice] = useState<string | null>(null);
   const [settingsSection, setSettingsSection] = useState<SettingsSection>(initialRoute.section || 'overview');
@@ -301,6 +303,12 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     initialSession?.noSpeech && !selectedInitialSummary ? NO_SPEECH_MESSAGE : null
   );
   const [summaryMeetingId, setSummaryMeetingId] = useState<string | null>(initialRoute.view === 'summary' ? initialRoute.meetingId || null : null);
+  // Never paint a cached archive while its current account permissions are unknown.
+  const [archiveLoad, setArchiveLoad] = useState<{ id: string; error?: string; denied?: boolean } | null>(() => {
+    if (!summaryMeetingId || initialSession?.noSpeech ||
+        (initialSession?.isSummarizing && !selectedInitialSummary)) return null;
+    return authUser || !selectedInitialSummary ? { id: summaryMeetingId } : null;
+  });
   const [summaryToken, setSummaryToken] = useState<string | null>(initialSession?.token || (routeSummaryRecord ? summaryTokenFor(routeSummaryRecord.meetingId) : null));
   const [summaryRoomName, setSummaryRoomName] = useState<string>(selectedInitialSummary?.roomName || initialSession?.roomName || '');
   const [summaryHasRecording, setSummaryHasRecording] = useState<boolean>(Boolean(selectedInitialSummary?.hasRecording));
@@ -571,6 +579,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       return;
     }
 
+    if (sanitized.view !== 'summary' || !sanitized.meetingId) setArchiveLoad(null);
     setView(sanitized.view);
     if (sanitized.view === 'settings') {
       setSettingsSection(sanitized.section || 'overview');
@@ -608,29 +617,58 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   }, [initialRoute]);
 
   useEffect(() => {
-    const id = initialRoute.meetingId;
-    if (initialRoute.view !== 'summary' || !id || selectedInitialSummary) return;
-    // Active summaries and silent meetings have their own recovery flow.
-    if (initialSession) return;
+    if (!archiveLoad) return;
+    if (view !== 'summary' || archiveLoad.id !== summaryMeetingId) {
+      setArchiveLoad(null);
+      return;
+    }
+    if (archiveLoad.error) return;
+    const { id } = archiveLoad;
     const controller = new AbortController();
-    void apiRequest<any>(`/meetings/db-details/${encodeURIComponent(id)}`, {signal:controller.signal})
+    const current = () => !controller.signal.aborted && currentRouteRef.current.view === 'summary'
+      && currentRouteRef.current.meetingId === id;
+    void apiRequest<any>(`/meetings/db-details/${encodeURIComponent(id)}`, { signal: controller.signal })
       .then(details => {
-        if (controller.signal.aborted || currentRouteRef.current.view !== 'summary' || currentRouteRef.current.meetingId !== id) return;
+        if (!current()) return;
         if (!details.summary) throw new Error('Belum ada notulen untuk rapat ini.');
-        const record = normalizeDbSummary({...details,meeting_id:id,room_name:details.meeting?.room_name || details.roomName});
-        setSummary(record.summary); setTranscripts(record.transcripts); setSummaryRoomName(record.roomName);
-        setSummaryHasRecording(Boolean(record.hasRecording)); setIsSummarizing(false);
+        const record = normalizeDbSummary({ ...details, meeting_id: id, room_name: details.meeting?.room_name || details.roomName });
+        const token = summaryTokenFor(id);
+        setSummary(record.summary);
+        setTranscripts(record.transcripts);
+        setSummaryRoomName(record.roomName);
+        setSummaryHasRecording(Boolean(record.hasRecording));
+        setSummaryToken(token);
+        setSummaryError(null);
+        setIsSummarizing(false);
+        saveSummarySession({ meetingId: id, roomName: record.roomName, token, transcripts: record.transcripts, open: true, isSummarizing: false });
+        setArchiveLoad(null);
       }).catch(error => {
-        if (!controller.signal.aborted && currentRouteRef.current.view === 'summary' && currentRouteRef.current.meetingId === id) {
-          setIsSummarizing(false); setSummaryError(error instanceof Error ? error.message : 'Notulen belum dapat dimuat.');
+        if (!current()) return;
+        const denied = error instanceof ApiError && error.status === 403;
+        setSummary(null);
+        setTranscripts([]);
+        setSummaryRoomName('');
+        setSummaryHasRecording(false);
+        setSummaryToken(null);
+        setIsSummarizing(false);
+        if (denied) {
+          setSummaryHistory(previous => previous.filter(item => item.meetingId !== id));
+          setVerifiedHistory(previous => previous.filter(item => item.meetingId !== id));
+          setRecentMeetings(previous => previous.filter(item => item.meetingId !== id));
+          saveSummaryHistory(readSummaryHistory().filter(item => item.meetingId !== id));
+          if (readSummarySession()?.meetingId === id) {
+            saveSummarySession({ meetingId: '', roomName: '', token: '', transcripts: [], open: false, isSummarizing: false });
+          }
         }
+        setArchiveLoad({ id, denied, error: denied ? 'Akun Anda tidak memiliki akses ke notulen ini.'
+          : 'Periksa tautan atau coba buka kembali notulen dari daftar.' });
       });
     return () => controller.abort();
-  }, [initialRoute, initialSession, selectedInitialSummary]);
+  }, [archiveLoad, view, summaryMeetingId, summaryTokenFor, readSummarySession, saveSummarySession, readSummaryHistory, saveSummaryHistory]);
 
   // History rows can omit transcripts. Hydrate completed summaries on list open,
   // reload and browser navigation, without overwriting another meeting's session.
-  const archiveId = view === 'summary' && summary && !isSummarizing && !transcripts.length
+  const archiveId = !authUser && !archiveLoad && view === 'summary' && summary && !isSummarizing && !transcripts.length
     && (summaryHistory.some(item => item.meetingId === summaryMeetingId) || recentMeetings.some(item => item.meetingId === summaryMeetingId))
     ? summaryMeetingId : null;
   useEffect(() => {
@@ -701,6 +739,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         setAdminSection(nextRoute.adminSection ?? 'overview');
       }
       if (nextRoute.view === 'summary') {
+        setArchiveLoad(null);
         const targetMeetingId = nextRoute.meetingId || null;
         setSummaryMeetingId(targetMeetingId);
         if (!targetMeetingId) {
@@ -711,7 +750,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
           if (session) saveSummarySession({ ...session, meetingId: '', open: true });
         } else {
           const found = summaryHistory.find(item => item.meetingId === targetMeetingId);
-          if (found) {
+          if (found && !authUser) {
             setSummary(found.summary);
             setTranscripts(found.transcripts);
             setIsSummarizing(false);
@@ -720,15 +759,8 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
             setSummaryRoomName(found.roomName);
             setSummaryToken(summaryTokenFor(found.meetingId));
           } else {
-            apiRequest<{ success: boolean; summary?: MeetingSummary; transcripts?: TranscriptEntry[]; meeting?: { room_name?: string } }>(
-              `/meetings/db-details/${encodeURIComponent(targetMeetingId)}`
-            ).then(details => {
-              if (details?.summary) {
-                setSummary(details.summary);
-                if (details.transcripts) setTranscripts(normalizeArchiveTranscripts(details.transcripts));
-                if (details.meeting?.room_name) setSummaryRoomName(details.meeting.room_name);
-              }
-            }).catch(() => {});
+            summaryGeneration.current++;
+            setArchiveLoad({ id: targetMeetingId });
           }
         }
       }
@@ -787,7 +819,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   // Robust reload recovery: poll for in-progress summaries without immediately throwing errors
   useEffect(() => {
     const session = initialSession;
-    if (!session || session.noSpeech || initialSummaryState.selected || !session.meetingId) return;
+    if (!session?.isSummarizing || session.noSpeech || initialSummaryState.selected || !session.meetingId) return;
     let cancelled = false;
     const controller = new AbortController();
     const generation = ++summaryGeneration.current;
@@ -899,6 +931,12 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
 
   const openSavedSummary = (record: SummaryRecord) => {
     summaryGeneration.current++;
+    if (authUser) {
+      setCopied(false);
+      setArchiveLoad({ id: record.meetingId });
+      navigateTo({ view: 'summary', meetingId: record.meetingId });
+      return;
+    }
     setIsSummarizing(false);
     setSummaryError(null);
     setCopied(false);
@@ -971,6 +1009,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       const data = await apiRequest<{ success: boolean; summaries: any[]; inProgress?: any[] }>('/meetings/db-summaries', {}, 5000);
       if (data?.summaries && Array.isArray(data.summaries)) {
         const dbRecords = data.summaries.map(normalizeDbSummary);
+        if (authUser) setVerifiedHistory(dbRecords);
         setSummaryHistory(prev => {
           const merged = mergeSummaryRecords(prev, dbRecords);
           saveSummaryHistory(merged);
@@ -981,12 +1020,14 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       }
     } catch (err) {
       console.warn('DB summaries fetch note:', err);
-      setHistoryNotice('Menggunakan arsip notulen lokal (database standby).');
+      if (authUser) setVerifiedHistory([]);
+      setHistoryNotice(authUser ? 'Daftar notulen belum dapat diverifikasi. Coba sinkronkan kembali.'
+        : 'Menggunakan arsip notulen lokal (database standby).');
       setTimeout(() => setHistoryNotice(null), 3500);
     } finally {
       setIsLoadingDb(false);
     }
-  }, [saveSummaryHistory]);
+  }, [authUser, saveSummaryHistory]);
 
   useEffect(() => {
     if (!isGuest) void fetchDbSummaries();
@@ -1048,7 +1089,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     setInProgressList(readInProgressSummaries());
   }, [summaryMeetingId, summaryRoomName, readSummaryHistory, saveSummaryHistory, removeInProgressSummary, readInProgressSummaries]);
   const postMeetingBatchState = usePostMeetingBatch({meetingId:summaryMeetingId, token:summaryToken,
-    enabled:view === 'summary', onResult:applyPostMeetingBatch});
+    enabled:view === 'summary' && !archiveLoad, onResult:applyPostMeetingBatch});
 
   const handleCancelSchedule = async (id: string) => {
     await apiRequest<{ success: boolean }>(`/schedules/${encodeURIComponent(id)}`, {
@@ -2552,7 +2593,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
           />
         )}
 
-        {view === 'summary' && postMeetingBatchState && <p role="status" className="settings-notice">
+        {view === 'summary' && !archiveLoad && postMeetingBatchState && <p role="status" className="settings-notice">
           {postMeetingBatchState.status === 'done' ? 'Batch audio Qwen + Nemotron selesai. Transkrip dan notulen batch tersimpan.'
             : postMeetingBatchState.status === 'waiting' ? 'Batch audio menunggu seluruh peserta keluar dan rekaman Egress selesai.'
             : postMeetingBatchState.status === 'failed' || postMeetingBatchState.status === 'timeout' ? `Batch audio belum berhasil: ${postMeetingBatchState.error || 'Coba kembali setelah layanan siap.'} Transkrip live tetap tersedia.`
@@ -2671,7 +2712,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
 
         {view === 'summary' && !summaryMeetingId && !isSummarizing && (
           <SummaryHistoryView
-            summaryHistory={summaryHistory}
+            summaryHistory={authUser ? mergeSummaryRecords(recentMeetings, verifiedHistory) : summaryHistory}
             inProgressList={inProgressList}
             employeeId={employeeId}
             employeeName={employeeName}
@@ -2695,7 +2736,26 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
           />
         )}
 
-        {view === 'summary' && (summaryMeetingId || isSummarizing) && (
+        {view === 'summary' && archiveLoad && (
+          <div className="summary-page archive-status-page">
+            <section className="summary-card" aria-labelledby="archive-status">
+              {archiveLoad.error ? (
+                <>
+                  <div role="alert">
+                    <AlertCircle size={32} aria-hidden="true" />
+                    <h1 id="archive-status">{archiveLoad.denied ? 'Akses notulen dibatasi' : 'Notulen belum dapat dibuka'}</h1>
+                    <p>{archiveLoad.error}</p>
+                  </div>
+                  <button type="button" className="button-primary" onClick={() => navigateTo({ view: 'summary', meetingId: null })}>
+                    Kembali ke daftar notulen
+                  </button>
+                </>
+              ) : <p id="archive-status" role="status">Memuat notulen…</p>}
+            </section>
+          </div>
+        )}
+
+        {view === 'summary' && !archiveLoad && (summaryMeetingId || isSummarizing) && (
           <SummaryView
             key={summaryMeetingId || 'active-summary'}
             summary={summary}
