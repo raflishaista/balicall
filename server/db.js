@@ -502,9 +502,27 @@ export async function getMeetingSummaries(limit = 20) {
   try {
     const res = await activePool.query(query, [limit]);
     if (!res.rows.length) return res.rows;
-    const batches = await activePool.query('SELECT meeting_id,result FROM balicall_post_meeting_batches WHERE meeting_id = ANY($1::varchar[])', [[...new Set(res.rows.map(row => row.meeting_id))]]);
+    const meetingIds = [...new Set(res.rows.map(row => row.meeting_id))];
+    const [batches, attendeesRes] = await Promise.all([
+      activePool.query('SELECT meeting_id,result FROM balicall_post_meeting_batches WHERE meeting_id = ANY($1::varchar[])', [meetingIds]),
+      activePool.query('SELECT meeting_id, employee_id, employee_name, department FROM balicall_attendees WHERE meeting_id = ANY($1::varchar[])', [meetingIds]),
+    ]);
     const byId = new Map(batches.rows.filter(row => row.result?.status === 'done').map(row => [row.meeting_id, row.result]));
-    return res.rows.map(row => byId.has(row.meeting_id) ? batchSummaryRow(byId.get(row.meeting_id).summary, {...row,transcript_count:byId.get(row.meeting_id).transcripts.length}) : row);
+    const attendeesByMeeting = new Map();
+    for (const att of attendeesRes.rows) {
+      if (!attendeesByMeeting.has(att.meeting_id)) attendeesByMeeting.set(att.meeting_id, []);
+      attendeesByMeeting.get(att.meeting_id).push({
+        employeeId: att.employee_id,
+        employeeName: att.employee_name,
+        department: att.department,
+      });
+    }
+    return res.rows.map(row => {
+      const enriched = { ...row, attendees: attendeesByMeeting.get(row.meeting_id) || [] };
+      return byId.has(row.meeting_id)
+        ? batchSummaryRow(byId.get(row.meeting_id).summary, { ...enriched, transcript_count: byId.get(row.meeting_id).transcripts.length })
+        : enriched;
+    });
   } catch (err) {
     console.error('[DB] ❌ Failed to fetch meeting summaries:', err.message);
     return [];

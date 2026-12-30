@@ -3327,9 +3327,49 @@ async function syncActionItemsToItProject(
   // Persisted summaries and details from PostgreSQL + in-memory store
   app.get('/api/meetings/db-summaries', asyncRoute(async (req, res) => {
     const limit = parseInt(req.query.limit, 10) || 20;
-    const summaries = await getMeetingSummaries(limit);
+    const isCompanyAdmin = !config.authEnabled || Boolean(req.auth?.user?.isSuperAdmin || req.auth?.user?.isOperationsAdmin);
+    const requesterId = (req.auth?.user?.employeeId || '').trim().toLowerCase();
+    const requesterName = (req.auth?.user?.name || '').trim().toLowerCase();
+    const requesterDept = (req.auth?.user?.department || '').trim().toLowerCase();
 
-    const enrichedSummaries = await Promise.all(summaries.map(async s => {
+    const canAccessSummary = (summaryRow, storeMeeting) => {
+      if (isCompanyAdmin) return true;
+      if (!requesterId && !requesterName && !requesterDept) return false;
+      const attendees = Array.isArray(summaryRow.attendees) ? summaryRow.attendees : [];
+      const matchDbAttendee = attendees.some(att => {
+        const id = (att.employeeId || '').trim().toLowerCase();
+        const name = (att.employeeName || '').trim().toLowerCase();
+        const dept = (att.department || '').trim().toLowerCase();
+        return (requesterId && id === requesterId) ||
+          (requesterName && name && name.includes(requesterName)) ||
+          (requesterDept && dept && dept === requesterDept);
+      });
+      if (matchDbAttendee) return true;
+      if (storeMeeting) {
+        const participants = [...storeMeeting.participants.values()];
+        const matchStoreParticipant = participants.some(p => {
+          const id = (p.employeeId || '').trim().toLowerCase();
+          const name = (p.employeeName || '').trim().toLowerCase();
+          const dept = (p.department || '').trim().toLowerCase();
+          return (requesterId && id === requesterId) ||
+            (requesterName && name && name.includes(requesterName)) ||
+            (requesterDept && dept && dept === requesterDept);
+        });
+        if (matchStoreParticipant) return true;
+      }
+      const attSummary = Array.isArray(summaryRow.attendance_summary) ? summaryRow.attendance_summary : [];
+      return attSummary.some(entry => {
+        const lower = String(entry || '').toLowerCase();
+        return (requesterId && lower.includes(requesterId)) ||
+          (requesterName && lower.includes(requesterName)) ||
+          (requesterDept && lower.includes(requesterDept));
+      });
+    };
+
+    const summaries = await getMeetingSummaries(limit);
+    const visibleSummaries = summaries.filter(s => canAccessSummary(s, store.get(s.meeting_id)));
+
+    const enrichedSummaries = await Promise.all(visibleSummaries.map(async s => {
       const rec = await getMeetingRecordingInfo(s.meeting_id, store.get(s.meeting_id));
       return {
         ...s,
@@ -3342,6 +3382,7 @@ async function syncActionItemsToItProject(
     if (store && store.meetings) {
       for (const [id, meeting] of store.meetings.entries()) {
         if (inFlightSummarize.has(id)) {
+          if (!canAccessSummary({ attendees: [], attendance_summary: [] }, meeting)) continue;
           const rec = await getMeetingRecordingInfo(id, meeting);
           inProgress.push({
             meetingId: id,

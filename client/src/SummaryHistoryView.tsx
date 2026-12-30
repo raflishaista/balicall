@@ -36,6 +36,7 @@ export interface SummaryHistoryViewProps {
   employeeId: string;
   employeeName: string;
   department: string;
+  canViewAllCompanySummaries?: boolean;
   onSelectSummary: (record: SummaryRecord) => void;
   onSelectInProgress: (record: InProgressRecord) => void;
   onBackToHome: () => void;
@@ -52,6 +53,7 @@ export function SummaryHistoryView({
   employeeId,
   employeeName,
   department,
+  canViewAllCompanySummaries = false,
   onSelectSummary,
   onSelectInProgress,
   onBackToHome,
@@ -62,6 +64,7 @@ export function SummaryHistoryView({
   onUploadAudio,
 }: SummaryHistoryViewProps) {
   const [scope, setScope] = useState<'my' | 'all'>('my');
+  const effectiveScope: 'my' | 'all' = canViewAllCompanySummaries ? scope : 'my';
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDept, setSelectedDept] = useState<string>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -137,7 +140,7 @@ export function SummaryHistoryView({
   const filteredHistory = useMemo(() => {
     return summaryHistory.filter(record => {
       // 1. Scope filter
-      if (scope === 'my' && (cleanEmployeeId || cleanEmployeeName || cleanDepartment)) {
+      if (effectiveScope === 'my' && (cleanEmployeeId || cleanEmployeeName || cleanDepartment)) {
         const matchHostId = record.hostId && record.hostId.toLowerCase() === cleanEmployeeId;
         const matchHostName = record.hostName && cleanEmployeeName && record.hostName.toLowerCase().includes(cleanEmployeeName);
         const matchDept = record.department && cleanDepartment && record.department.toLowerCase() === cleanDepartment;
@@ -156,7 +159,7 @@ export function SummaryHistoryView({
       }
 
       // 2. Department filter
-      if (selectedDept !== 'all' && record.department && record.department !== selectedDept) {
+      if (effectiveScope === 'all' && selectedDept !== 'all' && record.department && record.department !== selectedDept) {
         return false;
       }
 
@@ -177,7 +180,7 @@ export function SummaryHistoryView({
 
       return true;
     });
-  }, [summaryHistory, scope, selectedDept, searchQuery, cleanEmployeeId, cleanEmployeeName, cleanDepartment]);
+  }, [summaryHistory, effectiveScope, selectedDept, searchQuery, cleanEmployeeId, cleanEmployeeName, cleanDepartment]);
 
   return (
     <div className="history-page">
@@ -256,20 +259,22 @@ export function SummaryHistoryView({
           <div className="history-scope-switch" role="group" aria-label="Pilih cakupan notulen">
             <button
               type="button"
-              className={`history-scope-btn ${scope === 'my' ? 'active' : ''}`}
+              className={`history-scope-btn ${effectiveScope === 'my' ? 'active' : ''}`}
               onClick={() => setScope('my')}
             >
               <Building2 size={15} />
               <span>Notulen Saya & Divisi</span>
             </button>
-            <button
-              type="button"
-              className={`history-scope-btn ${scope === 'all' ? 'active' : ''}`}
-              onClick={() => setScope('all')}
-            >
-              <Users size={15} />
-              <span>Semua Notulen Perusahaan (Universal Demo)</span>
-            </button>
+            {canViewAllCompanySummaries && (
+              <button
+                type="button"
+                className={`history-scope-btn ${effectiveScope === 'all' ? 'active' : ''}`}
+                onClick={() => setScope('all')}
+              >
+                <Users size={15} />
+                <span>Semua Notulen Perusahaan</span>
+              </button>
+            )}
           </div>
 
           {/* Search bar matching .workspace-search */}
@@ -298,23 +303,23 @@ export function SummaryHistoryView({
 
         {/* Callout box matching .schedule-help-note */}
         <div className="history-scope-callout">
-          {scope === 'my' ? <ShieldCheck size={16} /> : <Globe size={16} />}
+          {effectiveScope === 'my' ? <ShieldCheck size={16} /> : <Globe size={16} />}
           <div>
-            {scope === 'my' ? (
+            {effectiveScope === 'my' ? (
               <span>
                 <strong>Cakupan Terproteksi:</strong> Menampilkan rapat yang Anda hadiri atau relevan dengan divisi Anda{' '}
-                <code>{department || 'NOC & Core Network'}</code>.
+                <code>{department || 'General'}</code>.
               </span>
             ) : (
               <span>
-                <strong>Mode Demo Universal:</strong> Menampilkan seluruh arsip notulen perusahaan lintas divisi untuk kemudahan evaluasi tanpa memerlukan kredensial seluruh akun karyawan.
+                <strong>Cakupan Perusahaan (Admin):</strong> Menampilkan seluruh arsip notulen perusahaan lintas divisi.
               </span>
             )}
           </div>
         </div>
 
         {/* Department Filter Chips */}
-        {departments.length > 1 && (
+        {canViewAllCompanySummaries && effectiveScope === 'all' && departments.length > 1 && (
           <div className="history-dept-chips">
             <span className="history-dept-label">Filter Divisi:</span>
             <button
@@ -411,7 +416,7 @@ export function SummaryHistoryView({
             <h2>Daftar Notulen Rapat ({filteredHistory.length})</h2>
           </div>
           <span className="subtle-tag">
-            {scope === 'my' ? 'Notulen Terpilih' : 'Semua Notulen'}
+            {effectiveScope === 'my' ? 'Notulen Saya & Divisi' : 'Semua Notulen'}
           </span>
         </header>
 
@@ -424,11 +429,13 @@ export function SummaryHistoryView({
             <p>
               {searchQuery
                 ? 'Tidak ada notulen yang cocok dengan kata kunci pencarian Anda. Coba kata kunci lain atau bersihkan pencarian.'
-                : scope === 'my'
-                ? 'Belum ada notulen yang tercatat untuk divisi Anda. Coba aktifkan mode "Semua Notulen Perusahaan (Universal Demo)" untuk memeriksa seluruh arsip.'
+                : effectiveScope === 'my'
+                ? canViewAllCompanySummaries
+                  ? 'Belum ada notulen yang tercatat untuk divisi Anda. Coba pilih "Semua Notulen Perusahaan" untuk memeriksa seluruh arsip.'
+                  : 'Belum ada notulen yang tercatat untuk Anda atau divisi Anda.'
                 : 'Belum ada riwayat notulen rapat yang tersimpan.'}
             </p>
-            {scope === 'my' && !searchQuery && (
+            {canViewAllCompanySummaries && effectiveScope === 'my' && !searchQuery && (
               <button
                 type="button"
                 className="text-action"

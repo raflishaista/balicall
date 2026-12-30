@@ -2662,6 +2662,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             employeeId={employeeId}
             employeeName={employeeName}
             department={department}
+            canViewAllCompanySummaries={Boolean(authUser?.isSuperAdmin || authUser?.isOperationsAdmin)}
             onSelectSummary={openSavedSummary}
             onSelectInProgress={openInProgressSummary}
             onBackToHome={() => {
