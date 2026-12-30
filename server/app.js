@@ -1436,10 +1436,18 @@ async function syncActionItemsToItProject(
     if (previousHostId) syncHostPermissions(meeting, previousHostId);
     if (guestMeeting) store.transact(() => {
       let person = meeting.participants.get(cleanId);
+      let prevPerson = null;
+      if (!person || !person.guestSessionHash) {
+        for (const m of store.meetings.values()) {
+          if (m.id === meeting.id) continue;
+          const candidate = m.participants.get(cleanId);
+          if (candidate?.guestSessionHash) {
+            prevPerson = candidate;
+            break;
+          }
+        }
+      }
       if (!person) {
-        const prevPerson = req.auth?.user?.guestMeetingId
-          ? store.get(req.auth.user.guestMeetingId)?.participants.get(cleanId)
-          : null;
         person = {
           employeeId: cleanId,
           employeeName: employeeName.trim(),
@@ -1449,18 +1457,18 @@ async function syncActionItemsToItProject(
           leftAt: null,
           connected: false,
           lastSeen: new Date().toISOString(),
-          ...(prevPerson?.guestSessionHash ? {
-            guestSessionHash: prevPerson.guestSessionHash,
-            guestSessionExpiresAt: prevPerson.guestSessionExpiresAt,
-          } : {}),
         };
         meeting.participants.set(cleanId, person);
+      }
+      if (!person.guestSessionHash && prevPerson?.guestSessionHash) {
+        person.guestSessionHash = prevPerson.guestSessionHash;
+        person.guestSessionExpiresAt = prevPerson.guestSessionExpiresAt;
       }
       person.guestTokenIssued = true;
       person.leftAt = null;
       person.lastSeen = new Date().toISOString();
     });
-    
+
     // Asynchronously record meeting in PostgreSQL if configured
     saveMeeting(meeting).catch(() => {});
     const participant = meeting.participants.get(cleanId);
