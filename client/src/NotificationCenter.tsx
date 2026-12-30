@@ -93,6 +93,17 @@ export function NotificationCenter({ onJoin, onSummary, onRecording }: {
     return () => { alive.current = false; request.current?.abort(); clearInterval(timer); window.removeEventListener('focus', refresh); navigator.serviceWorker?.removeEventListener('message', received); };
   }, [refresh]);
   useEffect(() => { if (open) dialog.current?.querySelector<HTMLButtonElement>('button')?.focus(); }, [open]);
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    const dismissOutside = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node) || dialog.current?.contains(target) || button.current?.contains(target)) return;
+      setOpen(false);
+    };
+    document.addEventListener('pointerdown', dismissOutside, true);
+    return () => document.removeEventListener('pointerdown', dismissOutside, true);
+  }, [open]);
+
   const close = () => { setOpen(false); button.current?.focus(); };
   const markAllRead = useCallback(() => {
     setItems(old => old.map(notice => notice.readAt ? notice : { ...notice, readAt: new Date().toISOString() }));

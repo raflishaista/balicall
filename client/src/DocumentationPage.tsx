@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import { useEffect } from 'react';
 import { BookOpen, FileText, Mic2 } from 'lucide-react';
 import './DocumentationPage.css';
 
@@ -16,21 +16,30 @@ const contents = [
 const problems = [
   ['Mikrofon tidak menangkap suara', 'Izinkan mikrofon di browser. Pilih perangkat yang benar di preview atau Lainnya → Perangkat audio & video, dan pastikan mikrofon tidak mute.'],
   ['Tidak dapat masuk ruang rapat', 'Periksa nama ruang dan koneksi jaringan. Jika ada kesalahan token atau sinyal, muat ulang halaman dan coba lagi. Bila berulang, minta pengelola memeriksa API dan LiveKit.'],
-  ['Model Server tidak tersedia', 'Gunakan Browser bila didukung, atau minta pengelola memeriksa layanan STT. Model yang tidak muncul atau dinonaktifkan belum siap dipakai di server itu.'],
+  ['Model Server tidak tersedia', 'Gunakan Browser jika opsinya aktif, atau minta pengelola memeriksa layanan STT. Model yang tidak muncul atau dinonaktifkan belum siap dipakai di server itu.'],
   ['Transkrip kosong', 'Buka Transkrip, pastikan mikrofon aktif dan status mendengarkan. Di Lainnya pilih Mulai transkrip atau Coba transkripsi lagi, lalu ucapkan satu kalimat jelas.'],
   ['Notulen gagal dibuat', 'Pastikan transkrip final sudah ada, lalu pilih Coba Buat Notulen Lagi. Transkrip tetap dapat dibaca ketika AI gagal.'],
   ['PDF dari riwayat tidak dapat diunduh', 'Sesi akses rapat mungkin sudah berakhir. Gunakan Salin notulen atau Export JSON; PDF server memerlukan sesi akses yang masih berlaku.'],
 ] as const;
 
 export function DocumentationPage() {
+  useEffect(() => {
+    const followSection = () => {
+      const id = window.location.hash.slice(1);
+      if (!contents.some(([key]) => key === id)) return;
+      const target = document.getElementById(id);
+      target?.scrollIntoView({ block: 'start' });
+      target?.focus({ preventScroll: true });
+    };
+    const frame = window.requestAnimationFrame(followSection);
+    window.addEventListener('hashchange', followSection);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('hashchange', followSection);
+    };
+  }, []);
+
   const asset = import.meta.env.BASE_URL + 'docs/assets/';
-  const scrollToSection = (event: MouseEvent<HTMLAnchorElement>, id: string) => {
-    event.preventDefault();
-    const target = typeof document !== 'undefined' ? document.getElementById(id) : null;
-    if (!target) return;
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    target.focus?.({ preventScroll: true });
-  };
   return <div className="documentation-page">
     <header className="documentation-heading">
       <img className="documentation-logo" src={asset + 'balitower-logo.png'} alt="Bali Tower" />
@@ -41,7 +50,7 @@ export function DocumentationPage() {
 
     <nav className="documentation-toc" aria-label="Isi dokumentasi">
       <strong>Di halaman ini</strong>
-      <div>{contents.map(([id, label]) => <a key={id} href={'#' + id} onClick={event => scrollToSection(event, id)}>{label}</a>)}</div>
+      <div>{contents.map(([id, label]) => <a key={id} href={'#' + id}>{label}</a>)}</div>
     </nav>
 
     <section className="documentation-section" aria-labelledby="docs-start">
@@ -50,7 +59,7 @@ export function DocumentationPage() {
       <ol className="documentation-steps">
         <li>Buka <strong>Ruang rapat</strong> di menu, lalu pilih <strong>Buat rapat</strong>. Isi identitas dan <strong>Nama ruang rapat</strong>, misalnya <code>rapat-noc-senin</code>.</li>
         <li>Di <strong>Preview lokal</strong>, pilih mikrofon dan kamera. Jalankan tes mikrofon; izinkan akses saat browser memintanya.</li>
-        <li>Di <strong>Layanan transkripsi</strong>, biarkan <strong>Otomatis</strong> atau pilih <strong>Server</strong> dan model yang tersedia. Lihat <a href="#docs-models" onClick={event => scrollToSection(event, 'docs-models')}>panduan pemilihan model</a>.</li>
+        <li>Di <strong>Layanan transkripsi</strong>, pilih opsi yang aktif. Jika hanya <strong>Server</strong> yang tersedia, gunakan opsi itu dan pilih model jika menunya muncul. Lihat <a href="#docs-models">panduan pemilihan model</a>.</li>
         <li>Jika beberapa orang berbicara melalui satu mikrofon, aktifkan <strong>Mode Mikrofon Ruang Rapat</strong> hanya bila opsinya tersedia.</li>
         <li>Tekan <strong>Mulai rapat</strong>, lalu bagikan nama ruang kepada peserta.</li>
       </ol>
@@ -103,7 +112,7 @@ export function DocumentationPage() {
 
     <section className="documentation-section" aria-labelledby="docs-models">
       <div className="documentation-section-heading"><h2 id="docs-models" tabIndex={-1}>6. Memilih transkripsi</h2><span>Tergantung kesiapan server</span></div>
-      <p>Di preview, <strong>Otomatis</strong> memilih jalur terbaik sesuai dukungan browser dan konfigurasi server. <strong>Browser</strong> memakai pengenalan suara bawaan browser; <strong>Server</strong> menampilkan model transkripsi server yang aktif.</p>
+      <p>Periksa pilihan yang aktif di ruang rapat. Jika tersedia, <strong>Otomatis</strong> memilih layanan sesuai browser dan konfigurasi. <strong>Browser</strong> memakai pengenalan suara perangkat. Untuk <strong>Server</strong>, pilih model yang tersedia jika diminta. Abaikan opsi yang dinonaktifkan di Pengaturan.</p>
       <div className="documentation-table-wrap"><table><thead><tr><th>Pilihan</th><th>Kegunaan</th><th>Periksa dahulu</th></tr></thead><tbody>
         <tr><td>Otomatis</td><td>Memilih transkripsi sesuai kesiapan browser atau default server.</td><td>Izin mikrofon diberikan di browser.</td></tr>
         <tr><td>Browser (Web Speech API)</td><td>Transkripsi ringan per perangkat pada browser berbasis Chromium.</td><td>Izin mikrofon dan dukungan Web Speech API di browser.</td></tr>

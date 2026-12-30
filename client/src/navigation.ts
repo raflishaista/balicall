@@ -251,7 +251,9 @@ export function sanitizeRouteForUser(route: RouteState, user?: { isGuest?: boole
 
 export function syncBrowserHistory(route: RouteState, replace = false): void {
   if (typeof window === 'undefined' || !window.history) return;
-  const targetHash = routeToHash(route);
+  const targetHash = replace && route.view === 'documentation' && window.location.hash.startsWith('#docs-')
+    ? window.location.hash
+    : routeToHash(route);
   if (window.location.hash !== targetHash) {
     if (replace) {
       window.history.replaceState(route, '', targetHash);
