@@ -7,6 +7,39 @@ const SIGNAL_CLOSE = 9;
 const CONNECTION_TIMEOUT = 14;
 const NETWORK_GRACE_MS = 120_000;
 
+const HOST_REFRESH_GRACE_MS = 10_000;
+
+function eligibleHost(person) {
+  return person && !person.leftAt && !person.kickedAt && !person.isGuest &&
+    !person.guestTokenIssued && !person.employeeId.startsWith('GUEST-');
+}
+
+// Only automatic substitutions are reversible. Keep the original host across
+// multiple disconnects, and restore a deputy's previous co-host privileges.
+function assignHost(meeting, next, temporary) {
+  const previous = meeting.participants.get(meeting.hostId);
+  const substitution = meeting.hostSubstitution;
+  const coHosts = new Set(meeting.coHostIds || []);
+  const wasCoHost = coHosts.has(next.employeeId);
+  coHosts.delete(next.employeeId);
+  coHosts.delete(meeting.hostId);
+  if (previous) {
+    if (substitution?.wasCoHost && !previous.kickedAt && (temporary || next.employeeId === substitution.hostId)) coHosts.add(previous.employeeId);
+    previous.role = coHosts.has(previous.employeeId) ? 'co-host' : 'participant';
+  }
+  if (temporary) {
+    meeting.hostSubstitution = { hostId: substitution?.hostId || meeting.hostId, wasCoHost };
+  } else {
+    delete meeting.hostSubstitution;
+    meeting.recentWebhookHostTransfer = null;
+  }
+  delete meeting.hostVacant;
+  delete meeting.hostDisconnectUntil;
+  meeting.coHostIds = [...coHosts];
+  meeting.hostId = next.employeeId;
+  next.role = 'host';
+}
+
 function isStale(person) {
   return person.leftAt || (Date.now() - Date.parse(person.lastSeen) >= 45000 &&
     !(person.reconnectUntil > Date.now()));
@@ -218,6 +251,7 @@ export class MeetingStore {
         connected: false,
         leftAt: null,
       });
+      this.handleHostJoin(meeting, meeting.participants.get(participant.employeeId));
       return meeting;
     });
     
@@ -286,9 +320,8 @@ export class MeetingStore {
       const target = meeting.participants.get(targetId);
       if (!target || target.leftAt) fail('Peserta tidak ditemukan atau sudah keluar.', 404);
       if (targetId === actorId) fail('Peserta sudah menjadi host.', 400);
-      if (target.guestTokenIssued || targetId.startsWith('GUEST-')) fail('Host harus akun karyawan.', 403);
-      meeting.coHostIds = (meeting.coHostIds || []).filter(id => id !== targetId && id !== actorId);
-      actor.role = 'participant'; target.role = 'host'; meeting.hostId = targetId;
+      if (!eligibleHost(target) || target.livekitLeftAt) fail('Host harus akun karyawan aktif.', 403);
+      assignHost(meeting, target, false);
       return { employeeId: targetId, role: 'host', hostId: targetId, coHostIds: [...meeting.coHostIds] };
     });
   }
@@ -333,6 +366,11 @@ export class MeetingStore {
       meeting.coHostIds ||= [];
 
       if (makeCoHost) {
+        if (!eligibleHost(target)) {
+          const error = new Error('Co-host harus akun karyawan aktif.');
+          error.status = 403;
+          throw error;
+        }
         // Tambahkan co-host tanpa menduplikasi ID.
         if (!meeting.coHostIds.includes(targetId)) {
           meeting.coHostIds.push(targetId);
@@ -409,6 +447,7 @@ export class MeetingStore {
           participant.connected = !participant.leftAt;
           participant.lastSeen = at;
           meeting.livekitLatestJoinMs = Math.max(meeting.livekitLatestJoinMs || 0, eventMs);
+          this.handleHostJoin(meeting, participant);
           if (meeting.recentWebhookHostTransfer?.previousHostId === participant.employeeId) {
             meeting.recentWebhookHostTransfer = null;
           }
@@ -426,12 +465,13 @@ export class MeetingStore {
           participant.connected = false;
           participant.lastSeen = at;
           // leftAt is the API authorization boundary; do not reject queued STT just because media disconnected.
-          if (participant.employeeId === meeting.hostId && meeting.status === 'active') {
+          if (!participant.leftAt && participant.employeeId === meeting.hostId && meeting.status === 'active') {
             meeting.recentWebhookHostTransfer = {
               previousHostId: participant.employeeId,
               at: Date.now(),
             };
-            this.electSuccessorHost(meeting, participant.employeeId);
+            // A browser reload also produces participant_left. Explicit API exits bypass this delay.
+            meeting.hostDisconnectUntil ??= Date.now() + HOST_REFRESH_GRACE_MS;
           }
         }
       }
@@ -497,18 +537,39 @@ export class MeetingStore {
       return participant;
     });
   }
+  handleHostJoin(meeting, person) {
+    if (meeting.status !== 'active' || !eligibleHost(person)) return;
+    if (person.employeeId === meeting.hostId) {
+      delete meeting.hostVacant;
+      delete meeting.hostDisconnectUntil;
+    } else if (person.employeeId === meeting.hostSubstitution?.hostId) {
+      assignHost(meeting, person, false);
+    } else if (meeting.hostVacant) {
+      // An employee can arrive after a period with only guests in the room.
+      this.electSuccessorHost(meeting, meeting.hostId);
+    }
+  }
+  settleHostDisconnect(id, now = Date.now()) {
+    const meeting = this.get(id);
+    if (meeting?.status !== 'active' || meeting.attendanceFinalization ||
+        !meeting.hostDisconnectUntil || now < meeting.hostDisconnectUntil) return;
+    this.transact(() => {
+      delete meeting.hostDisconnectUntil;
+      const host = meeting.participants.get(meeting.hostId);
+      if (host?.livekitLeftAt) this.electSuccessorHost(meeting, meeting.hostId);
+    });
+  }
   electSuccessorHost(meeting, departingHostId) {
     if (meeting.status !== 'active') return null;
     const now = Date.now();
-    const activeCandidates = [...meeting.participants.values()].filter(p =>
-      p.employeeId !== departingHostId &&
-      !p.leftAt &&
+    const pool = [...meeting.participants.values()].filter(p =>
+      p.employeeId !== departingHostId && eligibleHost(p) && !p.livekitLeftAt &&
       (p.connected || now - Date.parse(p.lastSeen || 0) < 45000)
     );
-    if (!activeCandidates.length) return null;
-
-    const employees = activeCandidates.filter(p => !p.guestTokenIssued && !p.employeeId.startsWith('GUEST-'));
-    const pool = employees.length ? employees : activeCandidates;
+    if (!pool.length) {
+      meeting.hostVacant = true;
+      return null;
+    }
 
     // Prioritaskan co-host aktif terlebih dahulu jika ada
     const coHosts = pool.filter(p =>
@@ -526,15 +587,8 @@ export class MeetingStore {
     });
 
     const successor = candidates[0];
-    if (successor) {
-      meeting.hostId = successor.employeeId;
-      successor.role = 'host';
-      meeting.coHostIds = (meeting.coHostIds || []).filter(id => id !== successor.employeeId && id !== departingHostId);
-      const departing = meeting.participants.get(departingHostId);
-      if (departing) departing.role = 'participant';
-      return successor;
-    }
-    return null;
+    assignHost(meeting, successor, true);
+    return successor;
   }
   leave(id, speakerId, endMeeting = false) {
     return this.transact(() => {
@@ -580,6 +634,7 @@ export class MeetingStore {
           if (Number.isFinite(elapsed) && elapsed >= 0) meeting.durationSeconds = elapsed;
         }
       } else if (speakerId === meeting.hostId && meeting.status === 'active') {
+        delete meeting.hostDisconnectUntil;
         this.electSuccessorHost(meeting, speakerId);
       }
       return meeting;

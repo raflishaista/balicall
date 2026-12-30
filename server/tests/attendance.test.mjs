@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { AccessToken } from 'livekit-server-sdk';
+import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
 
 process.env.DATABASE_URL = '';
 const { createApp } = await import('../app.js');
@@ -49,6 +49,55 @@ async function fixture(t, overrides = {}, dependencies = {}) {
   };
   return { meeting, event, webhook, request, token, meetingId, get store() { return context.store; }, get base() { return base; }, async restart() { await stop(); await start(); } };
 }
+
+test('RRP-080: refresh keeps one meeting, then a longer outage temporarily promotes the co-host', async t => {
+  const sources = new Map();
+  t.mock.method(RoomServiceClient.prototype, 'listParticipants', async () => [{ identity: 'BT-99001' }, { identity: 'BT-99002' }]);
+  t.mock.method(RoomServiceClient.prototype, 'updateParticipant', async (_room, id, options) => {
+    sources.set(id, options.permission.canPublishSources);
+  });
+  const f = await fixture(t);
+  f.store.transact(() => { f.meeting().screenSharePolicy = 'host'; });
+  const member = await f.request('/token', { roomName: 'Attendance QC', employeeId: 'BT-99002', employeeName: 'Deputy' });
+  assert.equal(member.data.meetingId, f.meetingId);
+  f.store.setCoHost(f.meetingId, 'BT-99001', 'BT-99002', true);
+  const role = async token => {
+    const response = await fetch(f.base + '/api/meetings/' + f.meetingId + '/transcript', {
+      headers: { Authorization: 'Bearer ' + token },
+    });
+    assert.equal(response.status, 200);
+    return (await response.json()).currentRole;
+  };
+  const send = async (type, sid) => {
+    const result = await f.webhook(f.event(type, { participant: { identity: 'BT-99001', sid } }));
+    assert.equal(result.status, 200);
+    return result.data;
+  };
+  await send('participant_joined', 'PA_first');
+  await send('participant_left', 'PA_first');
+  assert.equal(await role(member.data.token), 'co-host');
+  await send('participant_joined', 'PA_second');
+  assert.equal((await send('participant_left', 'PA_first')).ignored, 'stale-participant-event');
+  assert.equal(await role(f.token), 'host');
+  assert.equal(f.meeting().hostDisconnectUntil, undefined);
+
+  await send('participant_left', 'PA_second');
+  f.store.transact(() => { f.meeting().hostDisconnectUntil = Date.now() - 1; });
+  assert.equal(await role(member.data.token), 'host');
+  assert.ok(sources.get('BT-99002').includes(3));
+  assert.equal((await send('participant_joined', 'PA_second')).ignored, 'stale-participant-event');
+  assert.equal(await role(member.data.token), 'host');
+  await send('participant_joined', 'PA_third');
+  assert.equal(await role(f.token), 'host');
+  assert.equal(await role(member.data.token), 'co-host');
+  assert.ok(!sources.get('BT-99002').includes(3));
+  assert.ok(sources.get('BT-99001').includes(3));
+  assert.deepEqual(f.meeting().coHostIds, ['BT-99002']);
+  assert.equal(f.meeting().participants.size, 2);
+  assert.equal(f.meeting().status, 'active');
+  assert.equal(f.store.meetings.size, 1);
+  assert.equal(f.meeting().summary, null);
+});
 
 test('webhooks require real SDK signature and exact body digest even in development', async t => {
   const f = await fixture(t); const event = f.event('participant_joined');

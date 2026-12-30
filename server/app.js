@@ -1209,6 +1209,13 @@ async function syncActionItemsToItProject(
     }
   }
 
+  function syncHostPermissions(meeting, previousHostId) {
+    if (meeting.status === 'active' && meeting.screenSharePolicy && meeting.screenSharePolicy !== 'all' &&
+        previousHostId !== meeting.hostId) {
+      void syncLivekitPublishPermissions(meeting, previousHostId ? [previousHostId, meeting.hostId] : null);
+    }
+  }
+
   app.post('/api/token', asyncRoute(async (req, res) => {
     const rawEmployeeId = String(req.body?.employeeId || '').trim();
     if (rawEmployeeId.startsWith('observer-')) {
@@ -1371,7 +1378,9 @@ async function syncActionItemsToItProject(
 
     const targetWaitingMeeting = guestMeeting || active;
     if (targetWaitingMeeting?.waitingRoom) {
-      const isPrivileged = cleanId === targetWaitingMeeting.hostId || (targetWaitingMeeting.coHostIds || []).includes(cleanId);
+      const isPrivileged = cleanId === targetWaitingMeeting.hostId ||
+        (cleanId === targetWaitingMeeting.hostSubstitution?.hostId && !duplicate?.kickedAt && !req.auth?.user?.isGuest) ||
+        (targetWaitingMeeting.coHostIds || []).includes(cleanId);
       const isAdmitted = (targetWaitingMeeting.admittedIds || []).includes(cleanId);
       if (!isPrivileged && !isAdmitted) {
         store.transact(() => {
@@ -1398,6 +1407,7 @@ async function syncActionItemsToItProject(
       }
     }
 
+    const previousHostId = targetWaitingMeeting?.hostId;
     const meeting = guestMeeting || store.join(active ? active.roomName : (scheduled ? scheduled.roomName : roomName.trim()), {
       employeeId: cleanId,
       employeeName: employeeName.trim(),
@@ -1407,6 +1417,7 @@ async function syncActionItemsToItProject(
       intent,
       waitingRoom: Boolean(waitingRoom),
     }, { requireExisting: intent === 'join' && !active && !scheduled });
+    if (previousHostId) syncHostPermissions(meeting, previousHostId);
     if (guestMeeting) store.transact(() => { const person = meeting.participants.get(cleanId); person.guestTokenIssued = true; person.leftAt = null; person.lastSeen = new Date().toISOString(); });
 
     // Asynchronously record meeting in PostgreSQL if configured
@@ -2453,7 +2464,11 @@ async function syncActionItemsToItProject(
   }));
 
   app.get('/api/meetings/:id/transcript', (req, res) => {
+    // Active clients poll roles here even in silent rooms. The persisted deadline survives restarts.
     const meeting = store.get(req.meetingId);
+    const previousHostId = meeting.hostId;
+    store.settleHostDisconnect(req.meetingId);
+    syncHostPermissions(meeting, previousHostId);
     const currentParticipant = meeting.participants.get(req.speakerId);
 
     const currentRole = currentParticipant
@@ -2804,7 +2819,9 @@ async function syncActionItemsToItProject(
   app.post('/api/meetings/:id/leave', asyncRoute(async (req, res) => {
     const beforeLeave = store.get(req.meetingId);
     const activeBreakoutRooms = (beforeLeave?.breakout?.rooms || []).map(r => r.livekitRoom).filter(Boolean);
+    const previousHostId = beforeLeave?.hostId;
     const updated = store.leave(req.meetingId, req.speakerId, req.body?.endMeeting);
+    syncHostPermissions(updated, previousHostId);
 
     if (updated.status === 'ended') {
       if (updated.scheduleId) {
@@ -3812,6 +3829,9 @@ async function syncActionItemsToItProject(
     if (applied.meetingId) postMeetingBatch.schedule(applied.meetingId);
     if (applied.meetingId && !applied.duplicate) {
       const meeting = store.get(applied.meetingId);
+      if (!applied.ignored && event.event === 'participant_joined' && event.participant?.identity === meeting.hostId) {
+        syncHostPermissions(meeting);
+      }
       await saveMeeting(meeting);
       await saveAttendees(meeting.id, [...meeting.participants.values()]);
     }

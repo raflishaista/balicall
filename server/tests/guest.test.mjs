@@ -33,6 +33,28 @@ async function fixture(t) {
   return { request, admit, hostSession, token, meetingId, invitation, get store(){return context.store;}, async restart(){await stop();await start();} };
 }
 
+test('RRP-096: a guest left alone cannot manage the meeting and its host can return', async t => {
+  const f = await fixture(t);
+  const guest = await f.admit();
+  const joined = await f.request('/token', { roomName: 'Guest QC' }, guest);
+  assert.equal(joined.status, 200);
+  const path = '/meetings/' + f.meetingId;
+  const changeRole = path + '/participants/' + guest.user.employeeId + '/role';
+  for (const role of ['host', 'co-host']) {
+    assert.equal((await f.request(changeRole, { role }, f.hostSession, f.token, 'PATCH')).status, 403);
+  }
+  assert.equal((await f.request(path + '/leave', { endMeeting: false }, f.hostSession, f.token)).status, 200);
+  const state = await f.request(path + '/transcript', undefined, guest, joined.data.token);
+  assert.equal(state.data.currentRole, 'participant');
+  assert.equal(state.data.status, 'active');
+  assert.equal((await f.request(changeRole, { role: 'host' }, guest, joined.data.token, 'PATCH')).status, 403);
+  const back = await f.request('/token', { roomName: 'Guest QC' }, f.hostSession);
+  assert.equal(back.data.meetingId, f.meetingId);
+  const restored = await f.request(path + '/transcript', undefined, f.hostSession, back.data.token);
+  assert.equal(restored.data.currentRole, 'host');
+  assert.equal(f.store.meetings.size, 1);
+});
+
 test('guest invitation is random, requires active employee meeting and validates input', async t => {
   const f = await fixture(t);
   assert.match(f.invitation.data.inviteCode,/^[\w-]{22}$/);

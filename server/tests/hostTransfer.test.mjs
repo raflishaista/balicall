@@ -59,6 +59,8 @@ test('host leaving or disconnecting automatically transfers host role to the ear
   room:{name:m.livekitRoom,sid:'room-sid-1'},
   participant:{identity:'first-joiner',sid:'p-sid-1'},
  },10000);
+ assert.equal(m.hostId,'first-joiner');
+ store.settleHostDisconnect(m.id,Date.now()+10001);
  assert.equal(m.hostId,'second-joiner');
  assert.equal(m.participants.get('second-joiner').role,'host');
 });
@@ -93,6 +95,8 @@ test('host leaving promotes co-host to host before regular participants',t=>{
   room:{name:m.livekitRoom,sid:'room-sid-2'},
   participant:{identity:'cohost-1',sid:'p-sid-cohost-1'},
  },10000);
+ assert.equal(m.hostId,'cohost-1');
+ store.settleHostDisconnect(m.id,Date.now()+10001);
  assert.equal(m.hostId,'cohost-2');
  assert.equal(m.participants.get('cohost-2').role,'host');
  assert.equal(m.coHostIds.includes('cohost-2'),false);
@@ -101,6 +105,50 @@ test('host leaving promotes co-host to host before regular participants',t=>{
  store.leave(m.id,'cohost-2');
  assert.equal(m.hostId,'early-participant');
  assert.equal(m.participants.get('early-participant').role,'host');
+});
+
+test('RRP-096: returning host supersedes automatic deputies across reloads, never a manual transfer', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'balicall-deputy-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'store.json');
+  let store = new MeetingStore(path);
+  const enter = employeeId => store.join('QC', { employeeId, employeeName: employeeId });
+  const { id } = enter('owner');
+  enter('deputy');
+  enter('staff');
+  store.setCoHost(id, 'owner', 'deputy', true);
+  store.leave(id, 'owner');
+  assert.equal(store.get(id).hostId, 'deputy');
+  store.leave(id, 'deputy');
+  assert.equal(store.get(id).hostId, 'staff');
+  store = new MeetingStore(path);
+  const m = enter('owner');
+  assert.equal(m.hostId, 'owner');
+  assert.equal(m.participants.get('staff').role, 'participant');
+  assert.equal(enter('deputy').participants.get('deputy').role, 'co-host');
+  store.leave(id, 'owner');
+  store.transferHost(id, 'deputy', 'staff');
+  assert.equal(enter('owner').hostId, 'staff');
+  assert.equal(m.participants.get('owner').role, 'participant');
+  assert.equal(m.participants.get('deputy').role, 'participant');
+});
+
+test('RRP-096: no guest, kicked or disconnected participant becomes acting host', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'balicall-eligible-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const store = new MeetingStore(join(dir, 'store.json'));
+  const enter = (employeeId, extra = {}) => store.join('QC', { employeeId, ...extra });
+  const m = enter('owner');
+  enter('GUEST-one');
+  enter('two', { guestTokenIssued: true });
+  enter('three', { isGuest: true });
+  enter('removed', { kickedAt: new Date().toISOString() });
+  enter('offline', { livekitLeftAt: new Date().toISOString() });
+  store.leave(m.id, 'owner');
+  assert.equal(m.hostId, 'owner');
+  assert.equal(enter('employee').hostId, 'employee');
+  assert.equal(enter('owner').hostId, 'owner');
+  assert.equal(m.participants.get('employee').role, 'participant');
 });
 
 test('when host explicitly ends meeting to summarize, host identity is preserved and meeting ends',t=>{

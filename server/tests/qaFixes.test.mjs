@@ -266,7 +266,9 @@ test('RRP-049/050: host ending meeting still ends room even if LiveKit participa
     participant: { identity: 'BT-10001', sid: 'PA_host1' },
   }, 5000);
 
-  // Webhook promoted another participant temporarily while POST /leave { endMeeting: true } is in flight
+  // A delayed POST /leave may arrive even after the refresh grace period.
+  assert.equal(meeting.hostId, 'BT-10001');
+  store.settleHostDisconnect(meeting.id, Date.now() + 10001);
   assert.notEqual(store.get(meeting.id).hostId, 'BT-10001');
 
   // Now POST /leave { endMeeting: true } from the departing host arrives
