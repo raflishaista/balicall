@@ -34,7 +34,21 @@
 .page-identity strong { color: #223d60; font-size: 13px; font-weight: 600; }
 .header-meta { display: flex; align-items: center; gap: 18px; }
 .service-status { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border-radius: 6px; background: #f1f8f6; color: #3c7769; font-size: 11px; white-space: nowrap; }
-.service-status.is-offline { color: #a35a56; background: #fff0ed; }
+.service-status.is-offline { color: #922f24; background: #fff0ed; }
+.service-status.is-checking { color: #465e71; background: #eef3f8; }
+.availability-warning {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 8px 16px; padding: 12px 16px; margin: 12px clamp(12px, 3vw, 36px);
+  background: #fff5e8; border: 1px solid #edc189; border-radius: 10px;
+  color: #713708; font-size: 14px; line-height: 1.5;
+}
+.availability-warning p { margin: 0; }
+.availability-warning button {
+  background: white; border: 1px solid #a65b22; color: #743803; border-radius: 6px;
+  min-height: 40px; padding: 6px 14px; cursor: pointer; font-weight: 600;
+}
+.dashboard-content .connection-card:has(.offline) { background: #fff0ed; border-color: #edb6af; }
+.dashboard-content .connection-card:has(.offline) strong { color: #922f24; }
 .status-dot { display: inline-block; flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: #98aabd; }
 .online,.is-online .status-dot { background: #0db58a; }
 .offline,.is-offline .status-dot { background: #e26665; }

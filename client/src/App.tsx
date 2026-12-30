@@ -879,6 +879,11 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const healthStatus = useBackendHealth();
   const backendHealth = healthStatus.health;
   const healthChecked = healthStatus.checked;
+  const meetingReady = backendHealth?.livekitStatus === 'reachable';
+  const [creationBlocked, setCreationBlocked] = useState(false);
+  useEffect(() => {
+    if (meetingReady || view !== 'home') setCreationBlocked(false);
+  }, [meetingReady, view]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1051,6 +1056,14 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     joinPending.current = true;
     setJoinError(null); setCallError(null); setSyncError(null); setIsJoining(true);
     try {
+      if (currentIntent === 'create') {
+        const latest = await apiRequest<{ status: string; livekitStatus?: string }>('/health', {}, 5000).catch(() => null);
+        if (generation !== joinGeneration.current) return;
+        if (latest?.status !== 'ok' || latest.livekitStatus !== 'reachable') {
+          setJoinError('Layanan rapat tidak tersedia. Rapat belum dibuat. Silakan coba lagi.');
+          return;
+        }
+      }
       const payload: Record<string, any> = {
         roomName: roomName.trim() || currentRoomCode,
         employeeId: cleanId,
@@ -2176,14 +2189,14 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
           {isGuest && <span className="service-status">Akses tamu</span>}
           {view === 'in-call' ? <div className="call-clock"><Clock size={15} />{callDuration}</div> : (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div className={`service-status ${backendHealth ? 'is-online' : healthChecked ? 'is-offline' : 'is-checking'}`} role="status">
+              <div className={`service-status ${meetingReady ? 'is-online' : healthChecked ? 'is-offline' : 'is-checking'}`} role="status">
                 <span className="status-dot" />
-                {backendHealth ? `Layanan ${backendHealth.livekitStatus === 'reachable' ? 'siap' : 'terbatas'}` : healthChecked ? 'Layanan tidak tersambung' : 'Memeriksa layanan'}
+                {meetingReady ? 'Layanan siap' : !healthChecked ? 'Memeriksa layanan' : backendHealth ? 'Rapat tidak tersedia' : 'Layanan tidak tersambung'}
               </div>
               {backendHealth?.database && (
-                <div className={`service-status ${backendHealth.database.connected ? 'is-online' : 'is-checking'}`} title={backendHealth.database.connected ? 'Database PostgreSQL Terhubung' : 'Database PostgreSQL Standby'} style={{ fontSize: '11px', padding: '4px 8px' }}>
-                  <span className="status-dot" style={{ backgroundColor: backendHealth.database.connected ? '#10b981' : '#f59e0b' }} />
-                  {backendHealth.database.connected ? 'DB: Aktif' : 'DB: Standby'}
+                <div className={`service-status ${backendHealth.database.connected ? 'is-online' : 'is-offline'}`} title={backendHealth.database.connected ? 'Database PostgreSQL Terhubung' : 'Database tidak terhubung'} style={{ fontSize: '11px', padding: '4px 8px' }}>
+                  <span className="status-dot" />
+                  {backendHealth.database.connected ? 'DB: Aktif' : 'DB: Terputus'}
                 </div>
               )}
             </div>
@@ -2263,6 +2276,18 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             />
           </Suspense>
         )}
+        {(view === 'home' || view === 'lobby') && healthChecked && (!meetingReady || backendHealth?.database?.connected === false) && (
+          <div className="availability-warning" role="status">
+            <div>
+              {!meetingReady && <p>{creationBlocked ? 'Rapat belum bisa dibuat. ' : ''}
+                {backendHealth ? 'Layanan rapat tidak tersedia.' : 'Layanan tidak tersambung. Periksa koneksi internet Anda.'}</p>}
+              {backendHealth?.database?.connected === false && <p>Database terputus. Perubahan dan notulen mungkin belum tersimpan.</p>}
+            </div>
+            <button type="button" disabled={healthStatus.checking} onClick={() => void healthStatus.refresh()}>
+              {healthStatus.checking ? 'Memeriksa…' : 'Periksa ulang'}
+            </button>
+          </div>
+        )}
         {view === 'home' && <HomeDashboard
           backendHealth={backendHealth}
           recentMeetings={recentMeetings.map(record => ({
@@ -2284,7 +2309,13 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             navigateTo({ view: 'summary', meetingId: null });
           }}
           employeeName={employeeName}
-          onCreate={() => openLobby('create')}
+          onCreate={() => {
+            if (meetingReady) openLobby('create');
+            else {
+              setCreationBlocked(true);
+              document.querySelector('.availability-warning')?.scrollIntoView({ block: 'nearest' });
+            }
+          }}
           onJoin={(code?: string) => {
             if (code) {
               handleJoinScheduledRoom(code);
