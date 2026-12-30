@@ -1434,8 +1434,33 @@ async function syncActionItemsToItProject(
       waitingRoom: Boolean(waitingRoom),
     }, { requireExisting: intent === 'join' && !active && !scheduled });
     if (previousHostId) syncHostPermissions(meeting, previousHostId);
-    if (guestMeeting) store.transact(() => { const person = meeting.participants.get(cleanId); person.guestTokenIssued = true; person.leftAt = null; person.lastSeen = new Date().toISOString(); });
-
+    if (guestMeeting) store.transact(() => {
+      let person = meeting.participants.get(cleanId);
+      if (!person) {
+        const prevPerson = req.auth?.user?.guestMeetingId
+          ? store.get(req.auth.user.guestMeetingId)?.participants.get(cleanId)
+          : null;
+        person = {
+          employeeId: cleanId,
+          employeeName: employeeName.trim(),
+          department: department.trim() || 'Tamu',
+          isGuest: true,
+          joinedAt: null,
+          leftAt: null,
+          connected: false,
+          lastSeen: new Date().toISOString(),
+          ...(prevPerson?.guestSessionHash ? {
+            guestSessionHash: prevPerson.guestSessionHash,
+            guestSessionExpiresAt: prevPerson.guestSessionExpiresAt,
+          } : {}),
+        };
+        meeting.participants.set(cleanId, person);
+      }
+      person.guestTokenIssued = true;
+      person.leftAt = null;
+      person.lastSeen = new Date().toISOString();
+    });
+    
     // Asynchronously record meeting in PostgreSQL if configured
     saveMeeting(meeting).catch(() => {});
     const participant = meeting.participants.get(cleanId);
