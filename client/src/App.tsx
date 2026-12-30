@@ -6,7 +6,7 @@ import { lazy, Suspense, useState, useEffect, useRef, useCallback, useId } from 
 import { apiRequest, meetingPath, API_BASE, featureError } from './api';
 import { SettingsPage } from './SettingsPage';
 import { DocumentationPage } from './DocumentationPage';
-import { useBackendHealth } from './useBackendHealth';
+import { isServerTranscriptionUnavailable, useBackendHealth } from './useBackendHealth';
 import { UserAvatar } from './ProfileEditor';
 import { NotificationCenter } from './NotificationCenter';
 import { EmployeeInvites } from './EmployeeInvites';
@@ -922,6 +922,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const backendHealth = healthStatus.health;
   const healthChecked = healthStatus.checked;
   const meetingReady = backendHealth?.livekitStatus === 'reachable';
+  const transcriptionUnavailable = isServerTranscriptionUnavailable(backendHealth);
   const [creationBlocked, setCreationBlocked] = useState(false);
   useEffect(() => {
     if (meetingReady || view !== 'home') setCreationBlocked(false);
@@ -2241,9 +2242,9 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
           {isGuest && <span className="service-status">Akses tamu</span>}
           {view === 'in-call' ? <div className="call-clock"><Clock size={15} />{callDuration}</div> : (
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div className={`service-status ${meetingReady ? 'is-online' : healthChecked ? 'is-offline' : 'is-checking'}`} role="status">
+              <div className={`service-status ${meetingReady ? (transcriptionUnavailable ? 'is-limited' : 'is-online') : healthChecked ? 'is-offline' : 'is-checking'}`} role="status">
                 <span className="status-dot" />
-                {meetingReady ? 'Layanan siap' : !healthChecked ? 'Memeriksa layanan' : backendHealth ? 'Rapat tidak tersedia' : 'Layanan tidak tersambung'}
+                {meetingReady ? (transcriptionUnavailable ? 'Transkripsi terbatas' : 'Layanan siap') : !healthChecked ? 'Memeriksa layanan' : backendHealth ? 'Rapat tidak tersedia' : 'Layanan tidak tersambung'}
               </div>
               {backendHealth?.database && (
                 <div className={`service-status ${backendHealth.database.connected ? 'is-online' : 'is-offline'}`} title={backendHealth.database.connected ? 'Database PostgreSQL Terhubung' : 'Database tidak terhubung'} style={{ fontSize: '11px', padding: '4px 8px' }}>
@@ -2342,6 +2343,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
         )}
         {view === 'home' && <HomeDashboard
           backendHealth={backendHealth}
+          transcriptionUnavailable={transcriptionUnavailable}
           recentMeetings={recentMeetings.map(record => ({
             meetingId: record.meetingId,
             title: record.summary.title,

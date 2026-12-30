@@ -15,6 +15,13 @@ export interface BackendHealth {
   outboundWebhookConfigured?: boolean;
 }
 
+export function isServerTranscriptionUnavailable(health: BackendHealth | null) {
+  return health?.sttProvider === 'server' && (
+    !health.sttConfigured ||
+    (health.sttModel === 'qwen3-asr-1.7b-live' && health.qwenLiveReady === false)
+  );
+}
+
 export function useBackendHealth() {
   const [health, setHealth] = useState<BackendHealth | null>(null);
   const [checking, setChecking] = useState(true), [checked, setChecked] = useState(false);

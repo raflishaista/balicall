@@ -129,8 +129,8 @@ function MeetingGuide({ onClose, onStart }: { onClose: () => void; onStart: () =
   </div>;
 }
 
-export function HomeDashboard({ backendHealth, recentMeetings, onOpenRecent, onViewAll, employeeName, onCreate, onJoin, onSchedule, upcomingSchedules }: {
-  backendHealth: WorkspaceHealth | null; recentMeetings: RecentMeeting[]; onOpenRecent: (id: string) => void; onViewAll: () => void; employeeName: string;
+export function HomeDashboard({ backendHealth, transcriptionUnavailable, recentMeetings, onOpenRecent, onViewAll, employeeName, onCreate, onJoin, onSchedule, upcomingSchedules }: {
+  backendHealth: WorkspaceHealth | null; transcriptionUnavailable: boolean; recentMeetings: RecentMeeting[]; onOpenRecent: (id: string) => void; onViewAll: () => void; employeeName: string;
   onCreate: () => void; onJoin: (code?: string) => void; onSchedule?: () => void; upcomingSchedules?: any[];
 }) {
   const [query, setQuery] = useState('');
@@ -226,7 +226,16 @@ export function HomeDashboard({ backendHealth, recentMeetings, onOpenRecent, onV
 
       <section className="surface-card assistant-card"><header className="card-heading"><div><span className="section-kicker">MEETING ASSISTANT</span><h2>Fokus pada percakapan.</h2></div><span className="assistant-symbol"><AudioLines size={23} /></span></header><p className="assistant-intro">Bawa hasil rapat menjadi langkah nyata, tanpa kehilangan konteks.</p>
         <div className="assistant-feature"><span><Mic size={18} /></span><div><strong>Transkrip percakapan</strong><p>Ikuti ucapan peserta selama rapat berlangsung.</p></div></div><div className="assistant-feature"><span><FileText size={18} /></span><div><strong>Notulen setelah rapat</strong><p>Ringkasan, keputusan, dan tindak lanjut dalam satu tempat.</p></div></div>
-        <div className="connection-card"><span className={ready ? 'status-dot online' : 'status-dot offline'} /><div><strong>{ready ? 'Layanan rapat terhubung' : 'Layanan rapat belum siap'}</strong><p>{backendHealth ? backendHealth.sttProvider === 'server' ? backendHealth.sttConfigured ? 'Transkripsi server tersedia' : 'Transkripsi server belum dikonfigurasi' : 'Transkripsi menggunakan browser' : 'Periksa koneksi backend sebelum mulai'}</p></div><Activity size={17} /></div>
+        <div className={ready && transcriptionUnavailable ? 'connection-card is-limited' : 'connection-card'} role="status">
+          <span className={!ready ? 'status-dot offline' : transcriptionUnavailable ? 'status-dot' : 'status-dot online'} />
+          <div>
+            <strong>{ready ? 'Layanan rapat terhubung' : 'Layanan rapat belum siap'}</strong>
+            <p>{!backendHealth ? 'Periksa koneksi backend sebelum mulai'
+              : transcriptionUnavailable ? 'Transkripsi server tidak tersedia'
+              : backendHealth.sttProvider === 'server' ? 'Transkripsi server tersedia' : 'Transkripsi menggunakan browser'}</p>
+          </div>
+          <Activity size={17} />
+        </div>
       </section>
     </div>
     <footer className="dashboard-footer"><span>Bali Tower Sentra · Internal Meeting & AI Minutes</span><span>Connecting people, one conversation at a time.</span></footer>

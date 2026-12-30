@@ -46,3 +46,14 @@ test('background tabs skip health polling and refresh when visible again',async 
   await act(async()=>root.unmount());root=null;assert.equal(removed,true);
  }finally{await act(async()=>root?.unmount());globalThis.document=previous;}
 });
+
+test('BRD-087 warns only for unavailable server transcription on the selected model',()=>{
+ const {isServerTranscriptionUnavailable: unavailable}=load(async()=>{});
+ const healthy={sttProvider:'server',sttConfigured:true,sttModel:'qwen3-asr-1.7b-live',qwenLiveReady:true};
+ assert.equal(unavailable(null),false);
+ assert.equal(unavailable(healthy),false);
+ assert.equal(unavailable({...healthy,sttConfigured:false}),true);
+ assert.equal(unavailable({...healthy,qwenLiveReady:false}),true);
+ assert.equal(unavailable({...healthy,sttModel:'small',qwenLiveReady:false}),false);
+ assert.equal(unavailable({sttProvider:'browser',sttConfigured:false}),false);
+});

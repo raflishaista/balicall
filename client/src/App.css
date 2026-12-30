@@ -85,9 +85,9 @@
 .quick-action small { color: #7189a6; font-size: 11px; line-height: 1.4; }
 .quick-action-icon { display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; border-radius: 8px; color: #075fed; background: #edf4ff; }
 .quick-action > svg { flex-shrink: 0; color: #94a8c2; }
-.quick-action.primary { background: linear-gradient(110deg,#0870f7,#0658df); border-color: transparent; color: #fff; box-shadow: 0 6px 15px #0965ec24; }
+.quick-action.primary { background: linear-gradient(110deg,#0863dc,#0658df); border-color: transparent; color: #fff; box-shadow: 0 6px 15px #0965ec24; }
 .quick-action.primary .quick-action-icon { color: #fff; background: #ffffff1c; }
-.quick-action.primary small { color: #cfdeff; }
+.quick-action.primary small { color: #fff; }
 .quick-action.primary > svg { color: #bbd2ff; }
 .dashboard-columns { display: grid; flex: 1; min-height: 0; align-items: stretch; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: 16px; }
 .surface-card { min-width: 0; padding: 17px 20px; border: 1px solid #e0e8f2; border-radius: 12px; background: #fff; box-shadow: 0 4px 14px #164a7803; }
@@ -3259,6 +3259,15 @@ dialog.breakout-modal-backdrop::backdrop { background: transparent; }
   .quick-action:not(.primary) small, .dashboard-heading p:not(.page-kicker), .dashboard-footer span) { color: #4b6078; }
 .dashboard-content .connection-card strong { color: #17644d; }
 .dashboard-content .connection-card p { color: #465e71; }
+.service-status.is-limited, .dashboard-content .connection-card.is-limited {
+  color: #783b06;
+  background: #fff5df;
+  border-color: #e4b671;
+}
+.is-limited .status-dot { background: #ad5700; }
+.dashboard-content .connection-card.is-limited strong,
+.dashboard-content .connection-card.is-limited p,
+.dashboard-content .connection-card.is-limited > svg { color: inherit; }
 .sidebar-menu-toggle { display: none; }
 #workspace-menu { display: contents; }
 .quick-actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
