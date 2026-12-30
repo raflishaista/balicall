@@ -1,3 +1,4 @@
+import { useRoomCodeCooldown } from './useRoomCodeCooldown';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Eye, EyeOff, Loader2, LockKeyhole, Mail, User } from 'lucide-react';
 import { apiRequest, setAuthCsrfToken, AUTH_EXPIRED_EVENT } from './api';
@@ -196,6 +197,8 @@ export function LoginPage({checking,serviceError,unavailable,portalLoginEnabled=
   const [pendingInviteCode, setPendingInviteCode] = useState(() => readPendingInviteCode());
   const [portalInitial] = useState(() => readPortalCallbackState());
   const [mode,setMode]=useState<'login'|'activate'|'request'|'guest'>(() => portalInitial.conflictEmail || portalInitial.error ? 'login' : pendingInviteCode ? 'guest' : 'login');
+  const roomCodeCooldown = useRoomCodeCooldown();
+  const guestCooldown = mode === 'guest' ? roomCodeCooldown.message : '';
   const [guestName,setGuestName]=useState(''),[inviteCode,setInviteCode]=useState(() => pendingInviteCode),[requestName,setRequestName]=useState('');
   const [email,setEmail]=useState(''), [password,setPassword]=useState(''), [code,setCode]=useState('');
   const [show,setShow]=useState(false), [pending,setPending]=useState(false);
@@ -244,7 +247,7 @@ export function LoginPage({checking,serviceError,unavailable,portalLoginEnabled=
   };
   const submit=async(event:React.SyntheticEvent|{preventDefault?:()=>void},force=false)=>{
     if('preventDefault' in event && typeof event.preventDefault==='function')event.preventDefault();
-    if(lock.current||checking||unavailable)return;
+    if(lock.current||checking||unavailable||guestCooldown)return;
     lock.current=true;setPending(true);setError(null);setNotice(null);
     try {
       if(mode==='guest') {
@@ -272,6 +275,7 @@ export function LoginPage({checking,serviceError,unavailable,portalLoginEnabled=
         onAuthenticated(next);
       }
     } catch(err:any) {
+      if (mode === 'guest' && roomCodeCooldown.handleLimit(err)) return;
       if(mode==='login' && (err?.status===409 || err?.code==='ACCOUNT_ALREADY_LOGGED_IN' || err?.data?.alreadyLoggedIn)) {
         setConflictModal({email,name:err?.data?.employeeName,message:err instanceof Error?err.message:'Akun ini sedang aktif di sesi atau perangkat lain.'});
       } else {
@@ -291,6 +295,7 @@ export function LoginPage({checking,serviceError,unavailable,portalLoginEnabled=
       <div className="login-form-content"><span className="login-kicker">BaliCall</span><h2>{mode==='guest'?'Gabung sebagai tamu':mode==='login'?'Masuk ke BaliCall':mode==='request'?'Request aktivasi akun':'Aktivasi akun BaliCall'}</h2>
       <p className="login-description" data-compact-hint={mode === 'login' && !pendingInviteCode}>{mode==='guest'?(pendingInviteCode?`Anda diundang ke ruang rapat (${pendingInviteCode}). Masukkan nama Anda untuk masuk sebagai tamu, atau masuk dengan akun perusahaan di bawah.`:'Gunakan kode undangan tamu dari peserta rapat. Tidak perlu akun perusahaan.'):mode==='login'?(pendingInviteCode?`Masuk dengan akun perusahaan untuk langsung bergabung ke ruang ${pendingInviteCode}.`:'Gunakan akun perusahaan untuk melanjutkan.'):mode==='request'?'Isi nama, email, dan kata sandi yang diinginkan. Permintaan akan ditinjau oleh admin sebelum akun diaktifkan untuk masuk.':'Masukkan kode dari admin dan tentukan kata sandi Anda.'}</p>
       {checking && <p role="status" className="login-notice"><Loader2 className="ui-spinner" size={17} />Memeriksa sesi…</p>}
+      {guestCooldown && <p role="timer" id="guest-code-cooldown" className="login-error">{guestCooldown}</p>}
       {(error||serviceError) && <p role="alert" className="login-error">{error||serviceError}</p>}
       {notice && <p role="status" className="login-notice">{notice}</p>}
       {unavailable && <button className="login-text-button" type="button" onClick={()=>void onRetry()}>Coba hubungkan lagi</button>}
@@ -308,7 +313,7 @@ export function LoginPage({checking,serviceError,unavailable,portalLoginEnabled=
         {mode==='request' && <p id="password-hint" className="login-help">Gunakan 8–128 karakter. Admin akan meninjau permintaan Anda dan mengaktifkan akun agar dapat digunakan untuk masuk.</p>}
         {mode==='login' && <button type="button" className="login-text-button login-forgot" disabled={disabled} onClick={()=>{switchMode('activate');setNotice('Hubungi admin untuk kode aktivasi ulang. Kode ini digunakan untuk membuat kata sandi baru.');}}>Lupa kata sandi?</button>}
         </>}
-        <button type="submit" className="login-submit" disabled={disabled}>{pending?<><Loader2 size={20} className="ui-spinner"/>Memproses…</>:mode==='guest'?'Lanjut ke pemeriksaan perangkat':mode==='login'?'Masuk':mode==='request'?'Kirim Permintaan':'Simpan kata sandi'}</button>
+        <button type="submit" className="login-submit" disabled={disabled || !!guestCooldown} aria-describedby={guestCooldown ? 'guest-code-cooldown' : undefined}>{pending?<><Loader2 size={20} className="ui-spinner"/>Memproses…</>:mode==='guest'?'Lanjut ke pemeriksaan perangkat':mode==='login'?'Masuk':mode==='request'?'Kirim Permintaan':'Simpan kata sandi'}</button>
       </form>
       {portalLoginEnabled && (mode==='login' || mode==='guest') && (
         <>

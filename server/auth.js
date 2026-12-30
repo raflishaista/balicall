@@ -1,3 +1,4 @@
+import { createRoomCodeLimit } from './roomCodeLimit.js';
 import { Router } from 'express';
 import { promisify } from 'node:util';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
@@ -94,7 +95,7 @@ export function isOriginAllowed(origin, config, req) {
   return false;
 }
 
-export function attachAuth(app, config, injectedStore, guestAccess, { fetchImpl = fetch } = {}) {
+export function attachAuth(app, config, injectedStore, guestAccess, { fetchImpl = fetch, limitRoomCode = createRoomCodeLimit() } = {}) {
   const store = injectedStore || new PgAuthStore();
   const enabled = config.authEnabled;
   const portalLoginEnabled = Boolean(enabled && config.portalOAuthEnabled && config.portalOAuthClientId);
@@ -170,7 +171,7 @@ export function attachAuth(app, config, injectedStore, guestAccess, { fetchImpl 
     if (guestToken) { guestAccess?.revoke(guestToken); res.clearCookie(guestCookie, clearOptions(req)); }
     res.cookie(COOKIE, token, cookieOptions(req)).json({ enabled: true, user: publicUser(account), csrfToken: csrfFor(token) });
   }));
-  router.post('/guest', wrap(async (req, res) => {
+  router.post('/guest', limitRoomCode, wrap(async (req, res) => {
     if (!guestAccess) return res.status(503).json({ error: 'Akses tamu belum tersedia.' });
     const employeeToken = cookieToken(req);
     if (employeeToken && await store.session(hashToken(employeeToken))) return res.status(409).json({ error: 'Keluar dari akun karyawan sebelum masuk sebagai tamu.' });

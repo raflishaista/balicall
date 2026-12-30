@@ -3276,7 +3276,7 @@ dialog.breakout-modal-backdrop::backdrop { background: transparent; }
 .speak-request-popup > span { min-width: 0; overflow-wrap: anywhere; }
 .speak-request-popup .waiting-room-popup-actions { flex-shrink: 0; }
 .prejoin-refresh-status:not(:empty) { display: block; margin-top: 6px; color: #375576; font-size: 13px; }
-#quick-code-error { color: #a02333; font-size: 13px; margin: 6px 0 0; }
+#quick-code-cooldown, #quick-code-error { color: #a02333; font-size: 13px; margin: 6px 0 0; }
 .quick-join input[aria-invalid="true"] { border-color: #b33240; }
 .dashboard-content :is(.page-kicker, .section-kicker, .subtle-tag, .empty-meetings p, .quick-join label,
   .quick-action:not(.primary) small, .dashboard-heading p:not(.page-kicker), .dashboard-footer span) { color: #4b6078; }

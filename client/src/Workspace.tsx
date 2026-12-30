@@ -129,8 +129,8 @@ function MeetingGuide({ onClose, onStart }: { onClose: () => void; onStart: () =
   </div>;
 }
 
-export function HomeDashboard({ backendHealth, transcriptionUnavailable, recentMeetings, onOpenRecent, onViewAll, employeeName, onCreate, onJoin, onSchedule, upcomingSchedules }: {
-  backendHealth: WorkspaceHealth | null; transcriptionUnavailable: boolean; recentMeetings: RecentMeeting[]; onOpenRecent: (id: string) => void; onViewAll: () => void; employeeName: string;
+export function HomeDashboard({ codeCooldown, backendHealth, transcriptionUnavailable, recentMeetings, onOpenRecent, onViewAll, employeeName, onCreate, onJoin, onSchedule, upcomingSchedules }: {
+  codeCooldown: string; backendHealth: WorkspaceHealth | null; transcriptionUnavailable: boolean; recentMeetings: RecentMeeting[]; onOpenRecent: (id: string) => void; onViewAll: () => void; employeeName: string;
   onCreate: () => void; onJoin: (code?: string) => void; onSchedule?: () => void; upcomingSchedules?: any[];
 }) {
   const [query, setQuery] = useState('');
@@ -202,6 +202,7 @@ export function HomeDashboard({ backendHealth, transcriptionUnavailable, recentM
 
         <form className="quick-join" noValidate onSubmit={event => {
           event.preventDefault();
+          if (codeCooldown) return;
           if (!/^[A-Z0-9]{5}$/.test(code)) {
             setCodeError(invalidCodeMessage);
             codeInput.current?.focus();
@@ -212,15 +213,16 @@ export function HomeDashboard({ backendHealth, transcriptionUnavailable, recentM
           <label htmlFor="quick-meeting-code">Sudah punya kode ruang?</label>
           <div>
             <input ref={codeInput} id="quick-meeting-code" value={code} autoCapitalize="characters"
-              aria-invalid={!!codeError} aria-describedby={codeError ? 'quick-code-error' : undefined}
+              aria-invalid={!!codeError} aria-describedby={codeCooldown ? 'quick-code-cooldown' : codeError ? 'quick-code-error' : undefined}
               onChange={event => {
                 const value = event.target.value.replace(/[a-z]/g, letter => letter.toUpperCase());
                 setCode(value);
                 setCodeError(/[^A-Z0-9]/.test(value) || value.length > 5 ? invalidCodeMessage : '');
               }} placeholder="5 karakter (contoh K9X2P)" pattern="[A-Z0-9]{5}" required />
-            <button className="button-primary" type="submit">Gabung <ArrowRight size={15} /></button>
+            <button className="button-primary" type="submit" disabled={!!codeCooldown}>Gabung <ArrowRight size={15} /></button>
           </div>
-          {codeError && <p id="quick-code-error" role="alert">{codeError}</p>}
+          {codeCooldown && <p id="quick-code-cooldown" role="timer">{codeCooldown}</p>}
+          {!codeCooldown && codeError && <p id="quick-code-error" role="alert">{codeError}</p>}
         </form>
       </section>
 
@@ -268,7 +270,7 @@ export function LobbyView({
   department, setDepartment, profileDepartment,
   roomName, setRoomName,
   roomCode, setRoomCode, onRegenerateCode,
-  isJoining, joinError, scheduleExpired, onJoin,
+  isJoining, joinError, codeCooldown, scheduleExpired, onJoin,
   mediaPreview, personas,
   identityLocked = false, isGuest = false,
   waitingRoom = false, setWaitingRoom,
@@ -277,7 +279,7 @@ export function LobbyView({
   employeeId: string; setEmployeeId: (value: string) => void; employeeName: string; setEmployeeName: (value: string) => void;
   department: string; profileDepartment?: string; setDepartment: (value: string) => void; roomName: string; setRoomName: (value: string) => void;
   roomCode?: string; setRoomCode?: (value: string) => void; onRegenerateCode?: () => void;
-  isJoining: boolean; joinError: string | null; scheduleExpired?: boolean; onJoin: () => void; mediaPreview: ReactNode;
+  isJoining: boolean; codeCooldown: string; joinError: string | null; scheduleExpired?: boolean; onJoin: () => void; mediaPreview: ReactNode;
   identityLocked?: boolean; isGuest?: boolean;
   waitingRoom?: boolean; setWaitingRoom?: (value: boolean) => void;
   personas: {id: string; name: string; dept: string}[];
@@ -385,8 +387,9 @@ export function LobbyView({
             </div>
           )}
           <div className="form-note"><AudioLines size={18} /><span>Pilihan perangkat dan status mic/kamera di preview dipakai saat masuk. Preview berhenti sebelum koneksi dimulai. Kamu bisa bergabung dengan kamera atau mikrofon nonaktif.</span></div>
-          {joinError && <div className="form-error" role="alert">{joinError}</div>}
-          <button className="button-primary full-width lobby-submit" disabled={isJoining} type="submit" aria-busy={isJoining}>{isJoining ? <><Loader2 className="ui-spinner" size={16} aria-hidden="true" />Menghubungkan...</> : <>{intent === 'create' ? 'Mulai rapat' : 'Gabung rapat'}<ArrowRight size={17} /></>}</button>
+          {codeCooldown && <div className="form-error" role="timer" id="join-code-cooldown">{codeCooldown}</div>}
+          {!codeCooldown && joinError && <div className="form-error" role="alert">{joinError}</div>}
+          <button className="button-primary full-width lobby-submit" disabled={isJoining || !!codeCooldown} aria-describedby={codeCooldown ? 'join-code-cooldown' : undefined} type="submit" aria-busy={isJoining}>{isJoining ? <><Loader2 className="ui-spinner" size={16} aria-hidden="true" />Menghubungkan...</> : <>{intent === 'create' ? 'Mulai rapat' : 'Gabung rapat'}<ArrowRight size={17} /></>}</button>
         </form>
         {import.meta.env.DEV && !identityLocked && <details className="dev-tools"><summary>Data demo untuk pengujian lokal</summary><div className="persona-list">{personas.map(persona => <button key={persona.id} onClick={() => { setEmployeeId(persona.id); setEmployeeName(persona.name); setDepartment(persona.dept); }}><strong>{persona.name}</strong><span>{persona.id}</span></button>)}</div></details>}
       </section>

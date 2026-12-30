@@ -15,6 +15,7 @@ import { AccessToken, TokenVerifier, RoomServiceClient, WebhookReceiver, EgressC
 import { MeetingStore } from './meetingStore.js';
 import { canReadSummary, inPersonalScope } from './summaryAccess.js';
 import { createAttendanceFinalizer } from './attendanceFinalizer.js';
+import { createRoomCodeLimit } from './roomCodeLimit.js';
 import { createGuestAccess } from './guestAccess.js';
 import { WorkspaceStore } from './workspaceStore.js';
 import { attachWorkspaceApi } from './workspaceApi.js';
@@ -829,7 +830,8 @@ async function syncActionItemsToItProject(
     },
   }));
 
-  attachAuth(app, config, authStore, createGuestAccess(store, { getSchedules: getUpcomingSchedules }), { fetchImpl });
+  const limitRoomCode = createRoomCodeLimit();
+  attachAuth(app, config, authStore, createGuestAccess(store, { getSchedules: getUpcomingSchedules }), { fetchImpl, limitRoomCode });
   attachWorkspaceApi(app,config,workspace);
   const { recordingCapabilities, retryUpload, deleteRecording } = attachRecordingUploads(app, config, {
     fetchImpl, notify: config.authEnabled ? workspace.notify.bind(workspace) : undefined, storage,
@@ -1218,7 +1220,14 @@ async function syncActionItemsToItProject(
     }
   }
 
-  app.post('/api/token', asyncRoute(async (req, res) => {
+  app.post('/api/token', (req, res, next) => {
+    const { intent, roomCode, roomName } = req.body || {};
+    if (!req.auth?.user?.isGuest && intent === 'create') return next();
+    if (intent === 'join' || roomCode || /^[a-z0-9]{5}$/i.test(String(roomName || '').trim())) {
+      return limitRoomCode(req, res, next);
+    }
+    next();
+  }, asyncRoute(async (req, res) => {
     const rawEmployeeId = String(req.body?.employeeId || '').trim();
     if (rawEmployeeId.startsWith('observer-')) {
       new PgAdminStore().recordAudit({
@@ -1355,6 +1364,10 @@ async function syncActionItemsToItProject(
 
       scheduledHostId = scheduled?.hostId || '';
 
+      // Creating a room must not silently join a different meeting by code.
+      if (intent === 'create' && (active || scheduled)) {
+        return res.status(409).json({ error: 'Kode ruang sudah digunakan. Acak ulang kode untuk membuat rapat baru.' });
+      }
       if (scheduled && !active) {
         active = store.ensureScheduledRoom({
           roomName: scheduled.roomName,

@@ -129,3 +129,38 @@ test('guest can join with 5-character alphanumeric roomCode', async t => {
   assert.equal(tokenRes.status, 200);
   assert.equal(tokenRes.data.roomName, 'Guest QC');
 });
+
+test('BRD-080 / RRP-019: bad room codes share a budget across lobbies, not accounts', async t => {
+  const f = await fixture(t);
+  const valid = f.store.get(f.meetingId).roomCode;
+  for (let i = 0; i < 12; i++) {
+    const roomCode = (valid.startsWith('BAD') ? 'ALT0' : 'BAD0') + (i % 5);
+    const result = await f.request('/token', {
+      intent: 'join', employeeId: 'ignored-' + i,
+      ...(i % 2 ? { roomName: roomCode } : { roomCode }),
+    }, f.hostSession);
+    assert.equal(result.status, i < 5 ? 404 : 429);
+    if (i < 5) continue;
+    assert.equal(result.data.code, 'ROOM_CODE_RATE_LIMITED');
+    assert.equal(result.response.headers.get('retry-after'), String(result.data.retryAfterSeconds));
+    assert.ok(result.data.retryAfterSeconds > 0 && result.data.retryAfterSeconds <= 60);
+  }
+  assert.equal((await f.request('/token', { intent: 'join', roomCode: valid }, f.hostSession)).status, 429);
+  assert.equal((await f.request('/token', { intent: 'create', roomName: 'Separate room' }, f.hostSession)).status, 200);
+  assert.equal((await f.request('/token', { intent: 'create', roomName: 'Collision', roomCode: valid }, f.hostSession)).status, 409);
+  assert.equal((await f.request('/auth/guest', { name: 'Guest', inviteCode: valid })).status, 200);
+});
+
+test('guest room-code limit counts failed invitations, not successful joins or names', async t => {
+  const f = await fixture(t);
+  for (let i = 0; i < 6; i++) await f.admit('Guest ' + i);
+  const code = f.store.get(f.meetingId).roomCode === 'ZZZZZ' ? 'YYYYY' : 'ZZZZZ';
+  const attempts = await Promise.all(Array.from({ length: 12 }, (_, i) =>
+    f.request('/auth/guest', { name: 'New guest ' + i, inviteCode: code })));
+  assert.equal(attempts.filter(r => r.status === 404).length, 5);
+  assert.equal(attempts.filter(r => r.status === 429).length, 7);
+  const limited = await f.request('/auth/guest', { name: 'Other guest', inviteCode: code });
+  assert.equal(limited.data.code, 'ROOM_CODE_RATE_LIMITED');
+  assert.ok(limited.data.retryAfterSeconds > 1);
+  assert.equal((await f.request('/token', { intent: 'join', roomCode: code }, f.hostSession)).status, 404);
+});

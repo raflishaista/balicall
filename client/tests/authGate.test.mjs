@@ -7,6 +7,7 @@ import {act,create} from 'react-test-renderer';
 import ts from 'typescript';
 const require=createRequire(import.meta.url);
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+const cooldownModule = { useRoomCodeCooldown: () => ({ message: '', handleLimit: () => false }) };
 function fixture({enabled=true,user={employeeId:'qc-user',name:'QC'},failLogout=false,failPush=false}={}) {
   let logoutCalls=0,cleared=0,scope='initial',appLoads=0;
   globalThis.window={addEventListener(){},removeEventListener(){}};
@@ -17,6 +18,7 @@ function fixture({enabled=true,user={employeeId:'qc-user',name:'QC'},failLogout=
       assert.equal(path,'/auth/logout');logoutCalls++;if(failLogout)throw Error('Network unavailable');return {success:true};
     }},'./accountScope':{setAccountScope:value=>{scope=value;}},
     './summaryHistory':{clearSummarySession:()=>{cleared++;}},
+    './useRoomCodeCooldown': cooldownModule,
     './usePreferences':{usePreferences:()=>({preferences:{}})},
     './BalitowerLoading':{BalitowerLoading:()=>null},
     './pushNotifications':{disablePush:async()=>{if(failPush)throw Error('Push unavailable');}},
@@ -91,6 +93,7 @@ test('duplicate login attempt triggers active session popup, allowing cancel or 
     },
     './accountScope': { setAccountScope() {} },
     './summaryHistory': { clearSummarySession() {} },
+    './useRoomCodeCooldown': cooldownModule,
     './usePreferences': { usePreferences: () => ({ preferences: {} }) },
     './BalitowerLoading': { BalitowerLoading: () => null },
     './pushNotifications': { disablePush: async () => {} },
@@ -181,6 +184,7 @@ test('invite link defaults unauthenticated user to guest join with pre-filled co
     },
     './accountScope': { setAccountScope() {} },
     './summaryHistory': { clearSummarySession() {} },
+    './useRoomCodeCooldown': cooldownModule,
     './usePreferences': { usePreferences: () => ({ preferences: {} }) },
     './BalitowerLoading': { BalitowerLoading: () => null },
     './pushNotifications': { disablePush: async () => {} },
@@ -249,6 +253,7 @@ test('Portal BaliTower SSO button is hidden by default and preserves invite code
     './api': { AUTH_EXPIRED_EVENT: 'expired', setAuthCsrfToken() {}, apiRequest: async () => ({ enabled: true, user: null }) },
     './accountScope': { setAccountScope() {} },
     './summaryHistory': { clearSummarySession() {} },
+    './useRoomCodeCooldown': cooldownModule,
     './usePreferences': { usePreferences: () => ({ preferences: {} }) },
     './BalitowerLoading': { BalitowerLoading: () => null },
     './pushNotifications': { disablePush: async () => {} },
@@ -344,6 +349,7 @@ test('multi-tab storage sync writes deterministic session marker once and never 
     },
     './accountScope': { setAccountScope() {} },
     './summaryHistory': { clearSummarySession() {} },
+    './useRoomCodeCooldown': cooldownModule,
     './usePreferences': { usePreferences: () => ({ preferences: {} }) },
     './BalitowerLoading': { BalitowerLoading: () => null },
     './pushNotifications': { disablePush: async () => {} },
@@ -402,6 +408,7 @@ test('same-tab hashchange to invite link updates guest room code and clears stal
     },
     './accountScope': { setAccountScope() {} },
     './summaryHistory': { clearSummarySession() {} },
+    './useRoomCodeCooldown': cooldownModule,
     './usePreferences': { usePreferences: () => ({ preferences: {} }) },
     './BalitowerLoading': { BalitowerLoading: () => null },
     './pushNotifications': { disablePush: async () => {} },

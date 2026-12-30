@@ -1,3 +1,4 @@
+import { useRoomCodeCooldown } from './useRoomCodeCooldown';
 import { SummaryEvidence } from './SummaryEvidence';
 import { recordingDownloadName } from './recordingDownload';
 import { usePostMeetingBatch } from './usePostMeetingBatch';
@@ -197,6 +198,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       : authUser?.guestRoomCode || initialRoute.roomCode || (initialRoute.intent === 'join' ? '' : generateRoomCode())
   );
   const [isJoining, setIsJoining] = useState(false);
+  const roomCodeCooldown = useRoomCodeCooldown(isGuest ? undefined : authUser?.employeeId);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [personas, setPersonas] = useState(PRESET_PERSONAS);
   const userPreferences = usePreferences();
@@ -1133,7 +1135,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   };
 
   const handleJoin = async () => {
-    if (joinPending.current) return;
+    if (joinPending.current || (meetingIntent === 'join' && roomCodeCooldown.message)) return;
     const userDept = department.trim() || 'General';
     const currentIntent = typeof meetingIntent !== 'undefined' ? meetingIntent : 'create';
     const currentRoomCode = (typeof roomCode !== 'undefined' ? roomCode : '').trim().toUpperCase();
@@ -1282,7 +1284,11 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
           setRecordingError(err instanceof Error ? err.message : 'Gagal memulai rekaman batch Qwen otomatis.');
         });
       }
-    } catch (error) { if (generation === joinGeneration.current) setJoinError(error instanceof Error ? error.message : 'Gagal bergabung'); }
+    } catch (error) {
+      if (generation !== joinGeneration.current) return;
+      if (currentIntent === 'join' && roomCodeCooldown.handleLimit(error)) return;
+      setJoinError(error instanceof Error ? error.message : 'Gagal bergabung');
+    }
     finally { if (generation === joinGeneration.current) { joinPending.current = false; setIsJoining(false); } }
   };
 
@@ -2415,6 +2421,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
           </div>
         )}
         {view === 'home' && <HomeDashboard
+          codeCooldown={roomCodeCooldown.message}
           backendHealth={backendHealth}
           transcriptionUnavailable={transcriptionUnavailable}
           recentMeetings={recentMeetings.map(record => ({
@@ -2563,6 +2570,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             setRoomCode={setRoomCode}
             onRegenerateCode={() => setRoomCode(generateRoomCode())}
             isJoining={isJoining}
+            codeCooldown={meetingIntent === 'join' ? roomCodeCooldown.message : ''}
             joinError={joinError}
             scheduleExpired={scheduleFeed.expiredCodes.has(roomCode.trim().toUpperCase())}
             onJoin={handleJoin}

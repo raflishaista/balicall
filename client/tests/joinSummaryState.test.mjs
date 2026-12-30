@@ -18,6 +18,7 @@ const code = ts.transpileModule(`exports.join = ${handler};`, { compilerOptions:
 function fixture(apiRequest = async () => ({ token:'qc-token', url:'ws://qc', meetingId:'new-room', sttProvider:'server' })) {
   const state = { isSummarizing: true, summary: {title:'Previous room'}, summaryMeetingId:'previous-room' };
   const scope = {
+    meetingIntent:'create', roomCodeCooldown:{message:'',handleLimit:()=>false},
     joinPending:{current:false}, joinGeneration:{current:0}, summaryGeneration:{current:5}, endingMeeting:{current:false},
     department:'QC', employeeId:'qc-owner', employeeName:'QC', roomName:'New room',
     preJoinMedia:{prepareJoin:()=>({microphoneEnabled:false,cameraEnabled:false})}, apiRequest:(path,...args)=>path==='/health' ? Promise.resolve({status:'ok',livekitStatus:'reachable'}) : apiRequest(path,...args),
@@ -99,4 +100,27 @@ test('BRD-058 checks room availability before creation and never posts on failur
     assert.match(f.state.joinError,/Rapat belum dibuat/);
     assert.equal(f.scope.joinPending.current,false);
   }
+});
+
+test('BRD-080 / RRP-019: a code cooldown prevents joining but still permits creation', async () => {
+  let calls = 0;
+  const f = fixture(async () => {
+    calls++;
+    throw new Error('Too many attempts');
+  });
+  f.scope.meetingIntent = 'join';
+  f.scope.roomCode = 'ZZZZZ';
+  f.scope.roomCodeCooldown.handleLimit = () => {
+    f.scope.roomCodeCooldown.message = 'Tunggu';
+    return true;
+  };
+  await f.join();
+  assert.equal(f.state.joinError, null);
+  assert.equal(f.scope.joinPending.current, false);
+  await f.join();
+  assert.equal(calls, 1);
+  f.scope.meetingIntent = 'create';
+  await f.join();
+  assert.equal(calls, 2);
+  assert.equal(f.state.joinError, 'Too many attempts');
 });
