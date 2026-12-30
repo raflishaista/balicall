@@ -216,6 +216,7 @@ interface MeetingRoomProps {
   spotlightIdentity: string | null;
   microphonePending: boolean;
   connectionState: ConnectionState;
+  recovery?: { message: string; retry?: () => void };
   mirrorLocalVideo?: boolean;
   callPreferences?: MeetingPreferences;
 
@@ -345,6 +346,7 @@ export function MeetingRoom({
   spotlightIdentity,
   microphonePending,
   connectionState,
+  recovery,
   mirrorLocalVideo = true,
   callPreferences,
   recordingPending,
@@ -1354,8 +1356,11 @@ export function MeetingRoom({
             {reconnecting
               ? 'Koneksi sedang dipulihkan. Kontrol media tersedia lagi setelah tersambung.'
               : connectionState === ConnectionState.Disconnected
-                ? 'Koneksi rapat terputus. Keluar lalu gabung kembali untuk melanjutkan.'
+                ? recovery?.message || 'Koneksi rapat terputus. Periksa jaringan dan akses rapat.'
                 : 'Menyiapkan koneksi ke ruang rapat…'}
+            {connectionState === ConnectionState.Disconnected && recovery?.retry && (
+              <button className="connection-retry" type="button" onClick={recovery.retry}>Sambungkan kembali</button>
+            )}
           </div>
         )}
 

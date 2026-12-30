@@ -162,4 +162,18 @@ test('host can create auto/choice breakout rooms, participants get breakout toke
   assert.ok(guestBreakoutBody.token);
   assert.equal(guestBreakoutBody.room.id, 2);
   assert.equal(guestBreakoutBody.room.livekitRoom, `breakout-${meetingId}-2`);
+
+  const leave = (headers, createdAt = manualBody.breakout.createdAt) =>
+    fetch(`${base}/meetings/${meetingId}/breakout-rooms/leave`, {
+      method: 'POST', headers, body: JSON.stringify({ createdAt }),
+    });
+  assert.equal((await leave(guestHeaders(guestLk), 'stale')).status, 409);
+  assert.equal((await leave(guestHeaders(hostLk))).status, 403);
+  const returned = await leave(guestHeaders(guestLk));
+  assert.equal(returned.status, 200);
+  assert.deepEqual((await returned.json()).breakout.assignments, { 'BT-40002': 1 });
+  assert.equal((await leave(guestHeaders(guestLk))).status, 200);
+  const employeeReturn = await leave(headersFor(p1Token, p1Lk));
+  assert.equal(employeeReturn.status, 200);
+  assert.deepEqual((await employeeReturn.json()).breakout.assignments, {});
 });

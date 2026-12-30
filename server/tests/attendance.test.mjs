@@ -88,6 +88,42 @@ test('out-of-order join fills attendance time without resurrecting a departed pa
   assert.ok(person.livekitJoinedAt); assert.ok(person.livekitLeftAt); assert.equal(person.connected, false);
 });
 
+test('RRP-047: network loss allows the same attendee to restore the room before finalization', async t => {
+  const f = await fixture(t);
+  await f.webhook(f.event('participant_joined'));
+  const left = f.event('participant_left', {
+    participant: { identity: 'BT-99001', sid: 'PA_first', disconnectReason: 'CONNECTION_TIMEOUT' },
+  });
+  assert.equal((await f.webhook(left)).status, 200);
+  const finished = f.event('room_finished');
+  await f.webhook(finished);
+  assert.ok(f.meeting().attendanceFinalization.reconnectUntil > Date.now());
+  const room = { name: finished.room.name, sid: 'RM_recovered' };
+  const stale = f.event('participant_joined', { room });
+  assert.equal((await f.webhook(stale)).data.ignored, 'old-room-instance');
+  const restored = f.event('participant_joined', {
+    room, participant: { identity: 'BT-99001', sid: 'PA_recovered' },
+  });
+  assert.equal((await f.webhook(restored)).data.resumed, true);
+  assert.equal(f.meeting().attendanceFinalization, undefined);
+  assert.equal(f.meeting().status, 'active');
+  assert.equal(f.meeting().participants.get('BT-99001').connected, true);
+  assert.equal((await f.webhook(f.event('room_finished'))).data.ignored, 'old-room-instance');
+  await f.webhook(f.event('room_finished', { room }));
+  await until(() => f.meeting().status === 'ended');
+});
+
+test('RRP-047: intentional disconnect does not extend or reopen the meeting', async t => {
+  const f = await fixture(t);
+  await f.webhook(f.event('participant_joined'));
+  await f.webhook(f.event('participant_left', {
+    participant: { identity: 'BT-99001', sid: 'PA_first', disconnectReason: 'CLIENT_INITIATED' },
+  }));
+  await f.webhook(f.event('room_finished'));
+  await until(() => f.meeting().status === 'ended');
+  assert.equal(f.meeting().attendanceFinalization.reconnectUntil, undefined);
+});
+
 test('unknown rooms/identities and stale room instances cannot mutate authorized roster', async t => {
   const f = await fixture(t);
   assert.equal((await f.webhook(f.event('participant_joined', { participant: { identity: 'BT-99999', sid: 'PA_fake' } }))).data.ignored, 'unknown-participant');

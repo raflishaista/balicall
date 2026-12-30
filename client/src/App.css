@@ -840,6 +840,19 @@ input::placeholder { color: #a1b1c6; }
 .room-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .participant-count { flex-shrink: 0; }
 .call-connection { color: #b0c8da; font-size: 11px; }
+.connection-retry {
+  margin: 4px 0 4px 12px;
+  padding: 8px 12px;
+  min-height: 36px;
+  background: #f1f7ff;
+  color: #123852;
+  border: 1px solid #bbd8f5;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.connection-retry:hover { background: #dbeaff; }
+.connection-retry:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 .connection-notice { padding: 10px 22px; margin-bottom: 12px; background: #173b53; color: #d5e7f5; font-size: 12px; line-height: 1.6; }
 .audio-playback-button { align-self: flex-start; margin: 0 22px 12px; padding: 10px 14px; min-height: 44px; border: 1px solid #69a1ca; border-radius: 7px; background: #163c57; color: #e5f4ff; cursor: pointer; }
 .call-tab-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; }

@@ -5,7 +5,8 @@ export function createGuestAccess(store, { getSchedules } = {}) {
   const isMeetingActiveForGuest = (meeting, person) => Boolean(
     meeting &&
     meeting.status === 'active' &&
-    !meeting.attendanceFinalization &&
+    (!meeting.attendanceFinalization || (meeting.attendanceFinalization.reconnectUntil > Date.now() &&
+      person?.reconnectUntil > Date.now())) &&
     !meeting.closingForUploads &&
     !person?.leftAt
   );

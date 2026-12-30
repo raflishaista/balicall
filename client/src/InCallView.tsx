@@ -1,3 +1,4 @@
+import { useRoomRecovery } from './useRoomRecovery';
 import { useMicrophoneLevel } from './useMicrophoneLevel';
 import { useWhisperLiveTranscription } from './useWhisperLiveTranscription.ts';
 import { useState, useEffect, useEffectEvent, useRef, useCallback, useMemo } from 'react';
@@ -101,9 +102,12 @@ export function InCallView({ callDuration,
     },
     dynacast: true,
   }));
+  // Never replay the original device choices after a full disconnect or a room change.
+  const [resumeMuted, setResumeMuted] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   useEffect(() => {
     setConnectionError(null);
+    if (breakoutToken) setResumeMuted(true);
   }, [activeBreakoutRoomId, breakoutToken]);
   const onRoomError = useCallback((error: Error) => {
     // Camera access errors are handled separately; audio can remain connected.
@@ -122,22 +126,23 @@ export function InCallView({ callDuration,
       onError={onRoomError}
       onConnected={onConnected}
       onDisconnected={reason => {
+        setResumeMuted(true);
         if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
           onKicked?.();
         } else if (reason === DisconnectReason.ROOM_DELETED) {
           onRoomEnded?.();
         }
       }}
-      audio={joinMedia.microphoneEnabled}
+      audio={!resumeMuted && !breakoutToken && joinMedia.microphoneEnabled}
       options={mediaOptions}
       style={{ display: 'flex', flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' }}
     >
       <RoomAudioRenderer />
       <TranscriptRealtimeBridge meetingId={meetingId} token={token} onEntries={onTranscriptEntries} onError={onTranscriptSyncError} onRecordingSync={onRecordingSync} register={registerTranscriptPublisher} />
-      <RoomContent callDuration={callDuration}
+      <RoomContent callDuration={callDuration} serverUrl={serverUrl} mediaToken={breakoutToken || token}
         qwenDiarizationReady={qwenDiarizationReady} onSttModelChanged={onSttModelChanged}
         sttModels={sttModels} defaultSttModel={defaultSttModel} onCreateLiveSession={onCreateLiveSession}
-        startWithCamera={joinMedia.cameraEnabled}
+        startWithCamera={!resumeMuted && !breakoutToken && joinMedia.cameraEnabled}
         qwenBatchConfigured={qwenBatchConfigured}
         recordingPending={recordingPending}
         recordingError={recordingError}
@@ -198,6 +203,7 @@ export function InCallView({ callDuration,
 }
 
 function RoomContent({
+  serverUrl, mediaToken,
   qwenDiarizationReady, onSttModelChanged,
   callDuration,
   sttModels,
@@ -268,6 +274,7 @@ function RoomContent({
   const cameraTracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }], { onlySubscribed: false });
   const screenTracks = useTracks([Track.Source.ScreenShare], { onlySubscribed: true }).filter(isTrackReference).filter(track => !track.publication.isMuted);
   const connectionState = useConnectionState();
+  const recovery = useRoomRecovery(room, meetingId, token, serverUrl, mediaToken);
   const connected = connectionState === ConnectionState.Connected;
   const spotlightIdentity = useSpeakerSpotlight(room, connected);
   const preferredOutputError = usePreferredAudioOutput(room, connected, callPreferences.outputId);
@@ -467,6 +474,7 @@ function RoomContent({
         onToggleCamera={camera.toggleCamera}
         microphonePending={microphone.pending}
         connectionState={connectionState}
+        recovery={recovery}
         screenTracks={screenTracks}
         isScreenShareEnabled={isScreenShareEnabled}
         screenSharePending={screenShare.pending}

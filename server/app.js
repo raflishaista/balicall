@@ -2056,6 +2056,10 @@ async function syncActionItemsToItProject(
     if (!meeting || meeting.status !== 'active') {
       return res.status(404).json({ error: 'Meeting session not found' });
     }
+    if (!writable(req, res)) return;
+    if (meeting.breakout?.active && req.body?.createdAt && req.body.createdAt !== meeting.breakout.createdAt) {
+      return res.status(409).json({ error: 'Sesi ruang kelompok sudah berubah.' });
+    }
     if (
       meeting.breakout?.active &&
       meeting.breakout.assignments &&
@@ -2488,6 +2492,10 @@ async function syncActionItemsToItProject(
       participants: [...meeting.participants.values()].map(publicParticipant),
       summary: meeting.postMeetingBatch?.status === 'done' ? meeting.postMeetingBatch.summary : meeting.summary,
       attendanceFinalization: meeting.attendanceFinalization || null,
+      canReconnect: meeting.status === 'active' && !meeting.closingForUploads &&
+        Boolean(currentParticipant && !currentParticipant.leftAt && !currentParticipant.kickedAt) &&
+        (!meeting.attendanceFinalization || (meeting.attendanceFinalization.reconnectUntil > Date.now() &&
+          currentParticipant.reconnectUntil > Date.now())),
       microphoneRestricted: Boolean(
         meeting.participants.get(req.speakerId)?.moderatorMuted
       ),
@@ -3800,6 +3808,7 @@ async function syncActionItemsToItProject(
     }
 
     const applied = store.applyLivekitEvent(event, config.attendanceGraceMs ?? 10000);
+    if (applied.resumed) attendanceFinalizer.cancel(applied.meetingId);
     if (applied.meetingId) postMeetingBatch.schedule(applied.meetingId);
     if (applied.meetingId && !applied.duplicate) {
       const meeting = store.get(applied.meetingId);

@@ -2,6 +2,16 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
+// LiveKit ParticipantInfo.disconnectReason (protocol enum). Do not extend a deliberate exit.
+const SIGNAL_CLOSE = 9;
+const CONNECTION_TIMEOUT = 14;
+const NETWORK_GRACE_MS = 120_000;
+
+function isStale(person) {
+  return person.leftAt || (Date.now() - Date.parse(person.lastSeen) >= 45000 &&
+    !(person.reconnectUntil > Date.now()));
+}
+
 export class MeetingStore {
   constructor(filename) {
     this.filename = filename;
@@ -80,7 +90,7 @@ export class MeetingStore {
         if (cleanRoomName && value.roomName === cleanRoomName) return true;
         return false;
       });
-      if (meeting && meeting.participants.size > 0 && [...meeting.participants.values()].every(person => person.leftAt || Date.now() - Date.parse(person.lastSeen) >= 45000)) {
+      if (meeting && meeting.participants.size > 0 && [...meeting.participants.values()].every(isStale)) {
         meeting.status = 'ended';
         meeting.endedAt = new Date().toISOString();
         meeting = undefined;
@@ -135,7 +145,7 @@ export class MeetingStore {
         if (participant.intent !== 'create' && value.roomCode && value.roomCode.toUpperCase() === String(roomName).trim().toUpperCase()) return true;
         return false;
       });
-      if (meeting && meeting.participants.size > 0 && [...meeting.participants.values()].every(person => person.leftAt || Date.now() - Date.parse(person.lastSeen) >= 45000)) {
+      if (meeting && meeting.participants.size > 0 && [...meeting.participants.values()].every(isStale)) {
         meeting.status = 'ended';
         meeting.endedAt = new Date().toISOString();
         meeting = undefined;
@@ -349,12 +359,23 @@ export class MeetingStore {
     const eventMs = Number(event.createdAt) * 1000;
     if (!event.id || !event.room?.sid || !Number.isSafeInteger(eventMs) || eventMs <= 0 || eventMs > Date.now() + 300000) return { ignored: 'invalid-event' };
     if ((meeting.webhookReceipts || []).includes(event.id)) return { meetingId: meeting.id, duplicate: true };
-    if (meeting.livekitRoomSid && meeting.livekitRoomSid !== event.room.sid) return { ignored: 'old-room-instance' };
     const participant = meeting.participants.get(event.participant?.identity);
+    const pending = meeting.attendanceFinalization;
+    // Only a new, signed join by an existing attendee can cancel a network timeout.
+    const resumed = event.event === 'participant_joined' && meeting.status === 'active' &&
+      pending?.status === 'pending' && pending.reconnectUntil > Date.now() &&
+      eventMs >= Date.parse(pending.roomFinishedAt) && !meeting.closingForUploads &&
+      participant?.reconnectUntil > Date.now() && !participant.leftAt && !participant.kickedAt &&
+      eventMs >= participant.livekitEventMs && !participant.livekitDepartedSids?.includes(event.participant.sid);
+    if (meeting.livekitRoomSid && meeting.livekitRoomSid !== event.room.sid && !resumed) return { ignored: 'old-room-instance' };
     const isParticipant = ['participant_joined', 'participant_left'].includes(event.event);
     if (isParticipant && (!participant || !event.participant?.sid)) return { ignored: 'unknown-participant' };
     if (!isParticipant && !['room_started', 'room_finished'].includes(event.event)) return { ignored: 'unhandled-event' };
     return this.transact(() => {
+      if (resumed) {
+        meeting.livekitRoomSid = event.room.sid;
+        delete meeting.attendanceFinalization;
+      }
       meeting.livekitRoomSid ||= event.room.sid;
       meeting.webhookReceipts ||= [];
       meeting.webhookReceipts.push(event.id);
@@ -362,7 +383,15 @@ export class MeetingStore {
       const at = new Date(eventMs).toISOString();
       if (event.event === 'room_finished') {
         if (eventMs < (meeting.livekitLatestJoinMs || 0) || meeting.attendanceFinalization) return { meetingId: meeting.id, ignored: 'stale-room-finish' };
-        meeting.attendanceFinalization = { status: 'pending', roomFinishedAt: at, runAt: new Date(Date.now() + graceMs).toISOString(), error: null };
+        const final = { status: 'pending', roomFinishedAt: at, runAt: new Date(Date.now() + graceMs).toISOString(), error: null };
+        const deadline = Math.max(0, ...[...meeting.participants.values()]
+          .filter(person => !person.leftAt && !person.kickedAt)
+          .map(person => person.reconnectUntil || 0));
+        if (meeting.status === 'active' && deadline > Date.now()) {
+          final.reconnectUntil = deadline;
+          final.runAt = new Date(Math.max(deadline, Date.parse(final.runAt))).toISOString();
+        }
+        meeting.attendanceFinalization = final;
         return { meetingId: meeting.id, finalize: true };
       }
       if (isParticipant && !meeting.attendanceFinalization) {
@@ -375,6 +404,7 @@ export class MeetingStore {
           if (eventMs < latest || (participant.livekitDepartedSids || []).includes(sid)) return { meetingId: meeting.id, ignored: 'stale-participant-event' };
           participant.livekitParticipantSid = sid;
           participant.livekitLeftAt = null;
+          delete participant.reconnectUntil;
           participant.livekitEventMs = eventMs;
           participant.connected = !participant.leftAt;
           participant.lastSeen = at;
@@ -387,6 +417,11 @@ export class MeetingStore {
           participant.livekitParticipantSid = sid;
           participant.livekitEventMs = eventMs;
           participant.livekitLeftAt = at;
+          if ([SIGNAL_CLOSE, CONNECTION_TIMEOUT].includes(event.participant.disconnectReason)) {
+            participant.reconnectUntil = Math.min(Date.now(), eventMs) + NETWORK_GRACE_MS;
+          } else {
+            delete participant.reconnectUntil;
+          }
           participant.livekitDepartedSids = [...new Set([...(participant.livekitDepartedSids || []), sid])].slice(-32);
           participant.connected = false;
           participant.lastSeen = at;
@@ -400,7 +435,7 @@ export class MeetingStore {
           }
         }
       }
-      return { meetingId: meeting.id };
+      return resumed ? { meetingId: meeting.id, resumed: true } : { meetingId: meeting.id };
     });
   }
   finalizeAttendance(id) {

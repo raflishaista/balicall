@@ -343,6 +343,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
 
     const syncMeetingRole = async () => {
       const revision = recordingRevision.current;
+      const breakoutRevision = breakoutTransitionRef.current;
       try {
         const data = await apiRequest<{
           status?: string;
@@ -441,15 +442,26 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         setMeetingCoHostIds(data.coHostIds || []);
         if (data.screenSharePolicy) setScreenSharePolicy(data.screenSharePolicy);
         if (typeof data.chatDisabled === 'boolean') setChatDisabled(data.chatDisabled);
-        const nextBreakout = data.breakout || null;
-        setBreakoutState(nextBreakout);
         setPollState(data.poll || null);
         if (Array.isArray(data.pollHistory)) setPollHistory(data.pollHistory);
+        setMicrophoneRestricted(Boolean(data.microphoneRestricted));
+        setSpeakRequestAt(data.speakRequestAt || null);
+        setPendingSpeakRequests(data.pendingSpeakRequests || []);
+        // An older poll must not undo an explicit switch or a confirmed return.
+        if (breakoutRevision !== breakoutTransitionRef.current || data.breakout === undefined) {
+          timer = setTimeout(syncMeetingRole, 2000);
+          return;
+        }
+        const nextBreakout = data.breakout;
+        setBreakoutState(nextBreakout);
         if (!nextBreakout?.active) {
+          if (breakoutAutoAssignInFlightRef.current !== null || activeBreakoutRoomIdRef.current !== null) {
+            breakoutTransitionRef.current++;
+          }
           if (activeBreakoutRoomIdRef.current !== null) {
             setBreakoutNotice('Penyelenggara menutup semua ruang kelompok. Anda telah kembali ke ruang utama.');
           }
-          breakoutOptOutSessionRef.current = null;
+          // A late snapshot may still contain the old assignment. A new session has its own createdAt.
           breakoutAutoAssignInFlightRef.current = null;
           setActiveBreakoutRoomId(null);
           setBreakoutToken(null);
@@ -474,15 +486,16 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
               setBreakoutToken(res.token);
               setBreakoutNotice(`Penyelenggara memindahkan Anda ke Ruang ${assignedId}. Klik "Kembali ke Ruang Utama" jika ingin kembali.`);
             }
-          }).catch(() => {}).finally(() => {
-            if (breakoutAutoAssignInFlightRef.current === assignedId) {
+          }).catch(() => {
+            if (!cancelled && transitionId === breakoutTransitionRef.current) {
+              setBreakoutNotice('Belum bisa masuk ke ruang kelompok. Mencoba lagi…');
+            }
+          }).finally(() => {
+            if (transitionId === breakoutTransitionRef.current && breakoutAutoAssignInFlightRef.current === assignedId) {
               breakoutAutoAssignInFlightRef.current = null;
             }
           });
         }
-        setMicrophoneRestricted(Boolean(data.microphoneRestricted));
-        setSpeakRequestAt(data.speakRequestAt || null);
-        setPendingSpeakRequests(data.pendingSpeakRequests || []);
      
       } catch {
         // Abaikan kegagalan polling sementara; coba lagi pada interval berikutnya.
@@ -1778,34 +1791,35 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   }, [meetingId, token]);
 
   const leaveBreakoutRoom = useCallback(async () => {
-    const previousRoomId = activeBreakoutRoomIdRef.current;
-    const sessionKey = breakoutStateRef.current?.createdAt || '__left__';
-    breakoutOptOutSessionRef.current = sessionKey;
+    if (!meetingId || !token || activeBreakoutRoomIdRef.current === null) return;
+    const session = breakoutStateRef.current?.createdAt;
+    const transition = ++breakoutTransitionRef.current;
     breakoutAutoAssignInFlightRef.current = null;
-    breakoutTransitionRef.current++;
-    if (meetingId && token) {
-      try {
-        const res = await apiRequest<{ breakout?: typeof breakoutState }>(
-          meetingPath(meetingId, 'breakout-rooms/leave'),
-          {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-        if (res && 'breakout' in res) {
-          setBreakoutState(res.breakout || null);
-        }
-      } catch {
-        // Tetap kembalikan peserta ke ruang utama meski sinkronisasi server sempat gagal.
+    try {
+      const res = await apiRequest<{ success: boolean; breakout: typeof breakoutState }>(
+        meetingPath(meetingId, 'breakout-rooms/leave'), {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ createdAt: session }),
+        }, 8000
+      );
+      if (transition !== breakoutTransitionRef.current) return;
+      if (!res.success || res.breakout === undefined || res.breakout?.assignments?.[employeeId]) {
+        throw new Error('Breakout assignment not cleared');
+      }
+      breakoutTransitionRef.current++;
+      breakoutOptOutSessionRef.current = session || null;
+      setBreakoutState(res.breakout);
+      activeBreakoutRoomIdRef.current = null;
+      setActiveBreakoutRoomId(null);
+      setBreakoutToken(null);
+      setBreakoutNotice('Kamu sudah keluar dari ruang kelompok. Mikrofon dan kamera dinonaktifkan.');
+    } catch {
+      if (transition === breakoutTransitionRef.current) {
+        setBreakoutNotice('Belum bisa kembali ke ruang utama. Periksa koneksi lalu tekan Kembali ke Ruang Utama lagi.');
       }
     }
-    activeBreakoutRoomIdRef.current = null;
-    setActiveBreakoutRoomId(null);
-    setBreakoutToken(null);
-    if (previousRoomId !== null) {
-      setBreakoutNotice('Anda telah kembali ke ruang utama.');
-    }
-  }, [meetingId, token]);
+  }, [meetingId, token, employeeId]);
 
   const closeBreakoutRooms = useCallback(async () => {
     if (!meetingId || !token) return;

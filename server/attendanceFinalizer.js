@@ -45,5 +45,9 @@ export function createAttendanceFinalizer({ store, pendingAudio, persist, summar
   };
   // Resume accepted room_finished work after a backend restart.
   for (const meeting of store.meetings.values()) enqueue(meeting.id);
-  return { enqueue, close() { closed = true; for (const timer of jobs.values()) clearTimeout(timer); jobs.clear(); } };
+  function cancel(id) {
+    clearTimeout(jobs.get(id));
+    jobs.delete(id);
+  }
+  return { enqueue, cancel, close() { closed = true; for (const timer of jobs.values()) clearTimeout(timer); jobs.clear(); } };
 }
