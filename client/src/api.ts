@@ -35,11 +35,31 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, tim
     }
     if (csrfToken && !['GET', 'HEAD', 'OPTIONS'].includes((options.method || 'GET').toUpperCase())) headers.set('X-CSRF-Token', csrfToken);
     response = await fetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'include', signal });
-  } catch {
-    throw new ApiError('Koneksi layanan gagal atau melewati batas waktu. Periksa layanan lalu coba kembali.');
+  } catch (err) {
+    const isTimeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+    if (isTimeout) {
+      throw new ApiError('Permintaan melewati batas waktu. Server terlalu lama merespons, silakan coba kembali.');
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new ApiError('Tidak ada koneksi internet. Periksa jaringan Anda lalu coba kembali.');
+    }
+    throw new ApiError('Gagal terhubung ke server BaliCall. Periksa koneksi jaringan atau status server lalu coba kembali.');
   }
   const data = await response.json().catch(() => null);
   return readApiResponse<T>(path, response.status, data, response.headers.get('X-Request-ID'));
+}
+
+function defaultStatusMessage(status: number): string {
+  switch (status) {
+    case 400: return 'Permintaan tidak valid. Periksa kembali data yang dimasukkan.';
+    case 401: return 'Sesi Anda telah berakhir. Silakan masuk kembali.';
+    case 403: return 'Anda tidak memiliki izin untuk melakukan tindakan ini.';
+    case 404: return 'Data atau ruang rapat yang diminta tidak ditemukan.';
+    case 409: return 'Terjadi konflik status pada rapat. Muat ulang halaman lalu coba kembali.';
+    case 413: return 'Ukuran berkas terlalu besar untuk diunggah.';
+    case 429: return 'Terlalu banyak permintaan dalam waktu singkat. Tunggu beberapa saat lalu coba lagi.';
+    default: return `Layanan mengembalikan HTTP ${status}`;
+  }
 }
 
 function readApiResponse<T>(path: string, status: number, data: { error?: string; requestId?: string; code?: string } | null, requestReference: string | null): T {
@@ -50,9 +70,12 @@ function readApiResponse<T>(path: string, status: number, data: { error?: string
   if (status < 200 || status >= 300) {
     const reference=requestReference||data?.requestId;
     const requestId=typeof reference==='string'&&/^[a-f0-9-]{36}$/i.test(reference)?reference:undefined;
-    const message=status>=500
-      ? `Layanan mengalami gangguan (HTTP ${status}). Coba lagi atau hubungi admin.${requestId?` Referensi: ${requestId}.`:''}`
-      : data?.error || `Layanan mengembalikan HTTP ${status}`;
+    const specificServerMsg = status === 503 && typeof data?.error === 'string' && data.error.trim() ? data.error.trim() : null;
+    const message = specificServerMsg
+      ? `${specificServerMsg}${requestId ? ` Referensi: ${requestId}.` : ''}`
+      : status >= 500
+        ? `Layanan mengalami gangguan (HTTP ${status}). Coba lagi atau hubungi admin.${requestId?` Referensi: ${requestId}.`:''}`
+        : data?.error || defaultStatusMessage(status);
     const code = typeof data?.code === 'string' ? data.code : undefined;
     throw new ApiError(message, status, requestId, code, data);
   }

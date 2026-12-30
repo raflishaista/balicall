@@ -247,4 +247,5 @@ test('documentation participates in browser history and preserves route on #docs
   assert.deepEqual(hashToRoute('#/documentation'), {view:'documentation'});
   assert.deepEqual(hashToRoute('#docs-models'), {view:'documentation'});
   assert.deepEqual(hashToRoute('#docs-start', {view:'home'}), {view:'documentation'});
+  assert.deepEqual(sanitizeRouteForGuest({view:'documentation'}, true), {view:'documentation'});
 });

@@ -88,9 +88,11 @@ export async function initDb(customUrl) {
           room_name VARCHAR(128) NOT NULL,
           status VARCHAR(32) DEFAULT 'active',
           created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-          ended_at TIMESTAMP WITH TIME ZONE
+          ended_at TIMESTAMP WITH TIME ZONE,
+          duration_seconds INTEGER
         );
       `);
+      await client.query(`ALTER TABLE balicall_meetings ADD COLUMN IF NOT EXISTS duration_seconds INTEGER;`);
 
       // 2. Create balicall_summaries table
       await client.query(`
@@ -297,13 +299,20 @@ export async function saveMeeting(meeting) {
   const activePool = getPool();
   if (!activePool || !isConnected) return null;
   const status = meeting.status || 'active';
+  const createdAt = meeting.createdAt || new Date().toISOString();
   const endedAt = meeting.endedAt || (status === 'ended' ? new Date().toISOString() : null);
+  let durationSeconds = Number.isFinite(meeting.durationSeconds) ? Math.max(0, Math.round(meeting.durationSeconds)) : null;
+  if (durationSeconds === null && endedAt && createdAt) {
+    const computed = Math.round((Date.parse(endedAt) - Date.parse(createdAt)) / 1000);
+    if (Number.isFinite(computed) && computed >= 0) durationSeconds = computed;
+  }
   const query = `
-    INSERT INTO balicall_meetings (id, room_name, status, created_at, ended_at)
-    VALUES ($1, $2, $3, $4, $5)
+    INSERT INTO balicall_meetings (id, room_name, status, created_at, ended_at, duration_seconds)
+    VALUES ($1, $2, $3, $4, $5, $6)
     ON CONFLICT (id) DO UPDATE SET
       status = EXCLUDED.status,
-      ended_at = COALESCE(EXCLUDED.ended_at, balicall_meetings.ended_at)
+      ended_at = COALESCE(EXCLUDED.ended_at, balicall_meetings.ended_at),
+      duration_seconds = COALESCE(EXCLUDED.duration_seconds, balicall_meetings.duration_seconds)
     RETURNING *;
   `;
   try {
@@ -311,8 +320,9 @@ export async function saveMeeting(meeting) {
       meeting.id,
       meeting.roomName,
       status,
-      meeting.createdAt || new Date().toISOString(),
+      createdAt,
       endedAt,
+      durationSeconds,
     ]);
     return res.rows[0];
   } catch (err) {

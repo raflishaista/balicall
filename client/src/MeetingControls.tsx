@@ -219,7 +219,7 @@ export function MeetingControls({ busy, connected, devicePending, isMuted, micro
               <MessageSquareText size={18} />
               <span>Chat peserta</span>
               <span className={`meeting-more-toggle-pill ${!chatDisabled ? 'on' : 'off'}`}>
-                {!chatDisabled ? 'On' : 'Off'}
+                {!chatDisabled ? 'Aktif' : 'Nonaktif'}
               </span>
             </button>
           )}

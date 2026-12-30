@@ -226,8 +226,11 @@ test('RRP-050: guest cannot join or reuse session after host ends a regular or s
   store.leave(room.id, 'BT-10001', true);
   schedules[0].status = 'ended';
 
-  // Existing guest session must immediately become invalid
-  assert.equal(guestAccess.session(guest.token), null, 'Guest session must be invalidated after meeting ends');
+  // Existing guest session transitions to ended-lobby state (no login bounce) with cleared room code
+  const endedSession = guestAccess.session(guest.token);
+  assert.ok(endedSession, 'Guest session should stay alive for lobby redirect');
+  assert.equal(endedSession.guestMeetingEnded, true, 'Guest session must be marked ended');
+  assert.equal(endedSession.guestRoomCode, '', 'Ended room code must be cleared');
 
   // New guest join attempt with the same room code must be rejected with 404
   await assert.rejects(
@@ -269,9 +272,11 @@ test('RRP-049/050: host ending meeting still ends room even if LiveKit participa
   // Now POST /leave { endMeeting: true } from the departing host arrives
   const ended = store.leave(meeting.id, 'BT-10001', true);
   assert.equal(ended.status, 'ended', 'Meeting must still end when host POST /leave arrives after participant_left webhook');
+  assert.ok(Number.isFinite(ended.durationSeconds) && ended.durationSeconds >= 0, 'Meeting durationSeconds should be recorded');
   for (const person of ended.participants.values()) {
     assert.equal(person.connected, false, `${person.employeeId} should be disconnected`);
     assert.ok(person.leftAt, `${person.employeeId} should have leftAt`);
   }
-  assert.equal(guestAccess.session(guest.token), null, 'Guest session must be invalidated');
+  const endedGuestSession = guestAccess.session(guest.token);
+  assert.equal(endedGuestSession?.guestMeetingEnded, true, 'Guest session must be marked ended');
 });

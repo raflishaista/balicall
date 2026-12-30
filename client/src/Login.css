@@ -59,7 +59,9 @@
 .kicked-modal-backdrop{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.62);backdrop-filter:blur(4px)}
 .kicked-modal{width:min(100%,460px);padding:32px 28px;border-radius:16px;background:#ffffff;box-shadow:0 24px 60px rgba(15,23,42,.3);text-align:center;display:grid;gap:18px;justify-items:center}
 .kicked-modal-icon{width:64px;height:64px;border-radius:999px;background:#fef2f2;color:#dc2626;display:flex;align-items:center;justify-content:center}
-.kicked-modal h2{margin:0;font-size:1.5rem;line-height:1.35;color:#0f172a;font-weight:700}
+.ended-modal-icon{width:64px;height:64px;border-radius:999px;background:#eff6ff;color:#1d4ed8;display:flex;align-items:center;justify-content:center}
+.kicked-modal h2{margin:0;font-size:1.45rem;line-height:1.35;color:#0f172a;font-weight:700}
+.kicked-modal-desc{margin:0;font-size:.95rem;line-height:1.55;color:#475569;max-width:380px}
 .kicked-modal-continue{min-width:160px;padding:12px 24px;border:0;border-radius:10px;background:#0865ed;color:#ffffff;font-size:1rem;font-weight:600;cursor:pointer;transition:background-color .15s ease}
 .kicked-modal-continue:hover{background:#0650be}
 

@@ -225,6 +225,7 @@ export function isSameRoute(a: RouteState, b: RouteState): boolean {
 export function sanitizeRouteForGuest(route: RouteState, isGuest: boolean): RouteState {
   if (!isGuest) return route;
   if (route.view === 'in-call') return route;
+  if (route.view === 'documentation') return route;
   if (route.view === 'settings') {
     return {
       view: 'settings',

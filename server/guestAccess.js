@@ -2,9 +2,28 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { hashToken } from './authStore.js';
 
 export function createGuestAccess(store, { getSchedules } = {}) {
-  const user = (meeting, person) => ({ employeeId: person.employeeId, name: person.employeeName,
-    email: '', department: 'Tamu', position: 'Tamu rapat', isGuest: true,
-    guestMeetingId: meeting.id, guestRoomName: meeting.roomName, guestRoomCode: meeting.roomCode });
+  const isMeetingActiveForGuest = (meeting, person) => Boolean(
+    meeting &&
+    meeting.status === 'active' &&
+    !meeting.attendanceFinalization &&
+    !meeting.closingForUploads &&
+    !person?.leftAt
+  );
+  const user = (meeting, person) => {
+    const active = isMeetingActiveForGuest(meeting, person);
+    return {
+      employeeId: person.employeeId,
+      name: person.employeeName,
+      email: '',
+      department: 'Tamu',
+      position: 'Tamu rapat',
+      isGuest: true,
+      guestMeetingId: active ? meeting.id : '',
+      guestRoomName: active ? meeting.roomName : '',
+      guestRoomCode: active ? meeting.roomCode : '',
+      guestMeetingEnded: !active,
+    };
+  };
   const admitPerson = (meeting, name) => {
     const token = randomBytes(32).toString('base64url');
     const person = { employeeId: 'GUEST-' + randomUUID(), employeeName: name.trim() + ' (Tamu)', department: 'Tamu', isGuest: true,
@@ -60,19 +79,29 @@ export function createGuestAccess(store, { getSchedules } = {}) {
     session(token) {
       if (!token) return null;
       const hash = hashToken(token);
+      let fallbackEnded = null;
       for (const meeting of store.meetings.values()) {
-        if (meeting.status !== 'active' || meeting.attendanceFinalization || meeting.closingForUploads) continue;
         for (const person of meeting.participants.values()) {
-          if (person.isGuest && !person.leftAt && person.guestSessionHash === hash && person.guestSessionExpiresAt > Date.now()) {
-            return user(meeting, person);
+          if (person.isGuest && person.guestSessionHash === hash && person.guestSessionExpiresAt > Date.now()) {
+            if (isMeetingActiveForGuest(meeting, person)) {
+              return user(meeting, person);
+            }
+            fallbackEnded = user(meeting, person);
           }
         }
       }
-      return null;
+      return fallbackEnded;
     },
     revoke(token) {
-      const current = this.session(token);
-      if (current) store.transact(() => { delete store.get(current.guestMeetingId).participants.get(current.employeeId).guestSessionHash; });
+      if (!token) return;
+      const hash = hashToken(token);
+      for (const meeting of store.meetings.values()) {
+        for (const person of meeting.participants.values()) {
+          if (person.isGuest && person.guestSessionHash === hash) {
+            store.transact(() => { delete person.guestSessionHash; });
+          }
+        }
+      }
     },
   };
 }

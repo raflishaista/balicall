@@ -17,7 +17,7 @@ function WorkspaceLoading() {
   return <BalitowerLoading variant="workspace" reduceMotion={preferences.reduceMotion} />;
 }
 
-export interface AuthUser { employeeId: string; name: string; email: string; department: string; position: string; isGuest?: boolean; isSuperAdmin?: boolean; isOperationsAdmin?: boolean; guestMeetingId?: string; guestRoomName?: string; guestRoomCode?: string; legalName?: string; photoVersion?: string|null }
+export interface AuthUser { employeeId: string; name: string; email: string; department: string; position: string; isGuest?: boolean; isSuperAdmin?: boolean; isOperationsAdmin?: boolean; guestMeetingId?: string; guestRoomName?: string; guestRoomCode?: string; guestMeetingEnded?: boolean; legalName?: string; photoVersion?: string|null }
 interface Session { enabled: boolean; user: AuthUser | null; csrfToken?: string | null; portalLoginEnabled?: boolean; portalLoginLabel?: string }
 export function AuthGate() {
   const [session, setSession] = useState<Session | null>(null);
@@ -110,7 +110,7 @@ export function AuthGate() {
         <div className="kicked-modal-icon" aria-hidden="true">
           <AlertCircle size={36} />
         </div>
-        <h2 id="kicked-modal-title">Anda telah di-kick dari ruang meeting.</h2>
+        <h2 id="kicked-modal-title">Anda telah dikeluarkan dari ruang rapat.</h2>
         <button
           type="button"
           className="kicked-modal-continue"

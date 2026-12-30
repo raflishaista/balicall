@@ -416,6 +416,10 @@ export class MeetingStore {
       }
       meeting.status = 'ended';
       meeting.endedAt ||= at;
+      if (meeting.createdAt && meeting.endedAt) {
+        const elapsed = Math.round((Date.parse(meeting.endedAt) - Date.parse(meeting.createdAt)) / 1000);
+        if (Number.isFinite(elapsed) && elapsed >= 0) meeting.durationSeconds = elapsed;
+      }
       meeting.attendanceFinalization.status = meeting.transcripts.length ? 'processing' : 'skipped';
       return meeting;
     });
@@ -519,6 +523,10 @@ export class MeetingStore {
         const endedAt = participant?.leftAt || new Date().toISOString();
         meeting.status = 'ended';
         meeting.endedAt = endedAt;
+        if (meeting.createdAt) {
+          const elapsed = Math.round((Date.parse(endedAt) - Date.parse(meeting.createdAt)) / 1000);
+          if (Number.isFinite(elapsed) && elapsed >= 0) meeting.durationSeconds = elapsed;
+        }
         meeting.breakout = null;
         meeting.recentWebhookHostTransfer = null;
         for (const person of meeting.participants.values()) {
@@ -532,6 +540,10 @@ export class MeetingStore {
       if (!remaining) {
         meeting.status = 'ended';
         meeting.endedAt = participant?.leftAt || new Date().toISOString();
+        if (meeting.createdAt && meeting.endedAt) {
+          const elapsed = Math.round((Date.parse(meeting.endedAt) - Date.parse(meeting.createdAt)) / 1000);
+          if (Number.isFinite(elapsed) && elapsed >= 0) meeting.durationSeconds = elapsed;
+        }
       } else if (speakerId === meeting.hostId && meeting.status === 'active') {
         this.electSuccessorHost(meeting, speakerId);
       }

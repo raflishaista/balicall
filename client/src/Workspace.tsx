@@ -309,7 +309,7 @@ export function LobbyView({
                       checked={waitingRoom}
                       onChange={() => setWaitingRoom?.(true)}
                     />
-                    <span>Waiting Room</span>
+                    <span>Ruang Tunggu</span>
                   </label>
                   <label className={`room-access-radio ${!waitingRoom ? 'selected' : ''}`}>
                     <input
@@ -355,7 +355,7 @@ export function LobbyView({
               <input
                 id="join-room-code"
                 className="room-code-join-input"
-                readOnly={isGuest}
+                readOnly={isGuest && Boolean(roomCode)}
                 value={roomCode ?? roomName}
                 onChange={event => {
                   const cleaned = event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);

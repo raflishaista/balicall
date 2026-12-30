@@ -1235,23 +1235,42 @@ async function syncActionItemsToItProject(
       }
     }
 
-    const guestMeeting = req.auth?.user.isGuest ? store.get(req.auth.user.guestMeetingId) : null;
+    let guestMeeting = req.auth?.user.isGuest && req.auth.user.guestMeetingId ? store.get(req.auth.user.guestMeetingId) : null;
     if (req.auth?.user.isGuest) {
-      if (!guestMeeting || guestMeeting.status !== 'active' || guestMeeting.attendanceFinalization || guestMeeting.closingForUploads) {
-        return res.status(403).json({ error: 'Undangan tamu tidak berlaku untuk ruang ini.' });
+      const currentGuestActive = guestMeeting && guestMeeting.status === 'active' && !guestMeeting.attendanceFinalization && !guestMeeting.closingForUploads;
+      if (!currentGuestActive) {
+        // Guest's previous meeting ended; allow joining a new active room if they provide a valid 5-digit room code.
+        const candidateCode = targetCode || (roomName && /^[A-Za-z0-9]{5}$/.test(roomName.trim()) ? roomName.trim().toUpperCase() : null);
+        if (!candidateCode) {
+          return res.status(404).json({ error: 'Rapat sebelumnya telah berakhir. Masukkan 5 digit kode ruang rapat aktif untuk bergabung lagi.' });
+        }
+        const nextActive = [...store.meetings.values()].find(m =>
+          m.status === 'active' &&
+          !m.attendanceFinalization &&
+          !m.closingForUploads &&
+          m.roomCode &&
+          m.roomCode.toUpperCase() === candidateCode
+        );
+        if (!nextActive) {
+          return res.status(404).json({ error: 'Ruang rapat dengan kode tersebut tidak ditemukan atau sudah berakhir. Periksa kembali 5 digit kode ruang Anda.' });
+        }
+        guestMeeting = nextActive;
+        roomName = nextActive.roomName;
+        targetCode = nextActive.roomCode;
+      } else {
+        const matchByName = roomName && roomName.trim() === guestMeeting.roomName;
+        const matchByCode = targetCode && guestMeeting.roomCode && targetCode.toUpperCase() === guestMeeting.roomCode.toUpperCase();
+        const matchByRoomNameAsCode = roomName && guestMeeting.roomCode && roomName.trim().toUpperCase() === guestMeeting.roomCode.toUpperCase();
+        if (roomName && !matchByName && !matchByCode && !matchByRoomNameAsCode) {
+          return res.status(403).json({ error: 'Undangan tamu tidak berlaku untuk ruang ini.' });
+        }
+        roomName = guestMeeting.roomName;
+        targetCode = guestMeeting.roomCode || targetCode;
       }
-      const matchByName = roomName && roomName.trim() === guestMeeting.roomName;
-      const matchByCode = targetCode && guestMeeting.roomCode && targetCode.toUpperCase() === guestMeeting.roomCode.toUpperCase();
-      const matchByRoomNameAsCode = roomName && guestMeeting.roomCode && roomName.trim().toUpperCase() === guestMeeting.roomCode.toUpperCase();
-      if (roomName && !matchByName && !matchByCode && !matchByRoomNameAsCode) {
-        return res.status(403).json({ error: 'Undangan tamu tidak berlaku untuk ruang ini.' });
-      }
-      roomName = guestMeeting.roomName;
-      targetCode = guestMeeting.roomCode || targetCode;
     }
 
     if (![roomName, employeeId, employeeName].every(value => nonEmpty(value))) {
-      return res.status(400).json({ error: 'Room, employee ID, and name must be non-empty strings (max 160 characters)' });
+      return res.status(400).json({ error: 'Nama ruang, ID pengguna, dan nama lengkap wajib diisi (maksimal 160 karakter).' });
     }
 
     const cleanId = employeeId.trim();
@@ -1347,7 +1366,7 @@ async function syncActionItemsToItProject(
 
     const duplicate = active?.participants.get(cleanId);
     if (duplicate && !duplicate.leftAt && (!req.auth?.user.isGuest || duplicate.guestTokenIssued) && Date.now() - Date.parse(duplicate.lastSeen) < 45000) {
-      return res.status(409).json({ error: 'This employee is already joining or connected. Use a different identity for another test window.' });
+      return res.status(409).json({ error: 'Akun ini sudah terhubung di ruang rapat ini pada tab atau perangkat lain.' });
     }
 
     const targetWaitingMeeting = guestMeeting || active;
@@ -1430,6 +1449,8 @@ async function syncActionItemsToItProject(
       roomName: meeting.roomName,
       roomCode: meeting.roomCode,
       meetingId: meeting.id,
+      startedAt: meeting.createdAt,
+      serverNow: new Date().toISOString(),
       waitingRoom: Boolean(meeting.waitingRoom),
       screenSharePolicy: meeting.screenSharePolicy || 'all',
       chatDisabled: Boolean(meeting.chatDisabled),
@@ -2443,6 +2464,10 @@ async function syncActionItemsToItProject(
       roomName: meeting.roomName,
       roomCode: meeting.roomCode,
       status: meeting.status,
+      startedAt: meeting.createdAt,
+      endedAt: meeting.endedAt || null,
+      durationSeconds: meeting.durationSeconds ?? null,
+      serverNow: new Date().toISOString(),
       kicked: Boolean(currentParticipant?.kickedAt),
       isSummarizing: inFlightSummarize.has(meeting.id),
       hostId: meeting.hostId,
@@ -2722,12 +2747,12 @@ async function syncActionItemsToItProject(
     if (batchRequested && ((meeting.recordingRuns || 0) > 0 || !['id', 'en'].includes(req.body?.language || 'id'))) return res.status(400).json({ error: 'Batch memerlukan satu rekaman utuh dan bahasa id/en. Mulai dari rapat baru.' });
 
     if (meeting.status !== 'active') {
-      return res.status(409).json({ error: 'Meeting sudah selesai.' });
+      return res.status(409).json({ error: 'Rapat sudah selesai.' });
     }
 
     if (meeting.recording?.status === 'active') {
       return res.status(409).json({
-        error: 'Recording sudah berjalan.',
+        error: 'Rekaman sudah berjalan.',
         recording: meeting.recording,
       });
     }
@@ -3027,7 +3052,7 @@ async function syncActionItemsToItProject(
 
         const { text, segments } = await transcribeAudio(req.body, req.get('Content-Type') || '', language, { ...config, sttModel: model, sttDiarization: diarize }, fetchImpl);
         const meeting = store.get(req.meetingId);
-        if (meeting.status !== 'active' || meeting.participants.get(req.speakerId).leftAt) throw new ServiceError('Meeting ended before audio could be saved', 409);
+        if (meeting.status !== 'active' || meeting.participants.get(req.speakerId).leftAt) throw new ServiceError('Rapat telah berakhir sebelum audio dapat disimpan.', 409);
         if (!text) store.saveEmptyAudioRequest(req.meetingId, req.speakerId, requestId);
         return { success: true, text, entry: text ? store.append(req.meetingId, req.speakerId, text, requestId, segments, model) : null };
       })();

@@ -1193,7 +1193,7 @@ export function MeetingRoom({
           <div className="waiting-room-popups" role="region" aria-label="Notifikasi host">
             {waitingPopups.map(popup => (
               <div className="waiting-room-popup" key={`wait-${popup.id}`} role="alert">
-                <span><strong>{popup.name}</strong> sedang menunggu di Waiting Room.</span>
+                <span><strong>{popup.name}</strong> sedang menunggu di Ruang Tunggu.</span>
                 <div className="waiting-room-popup-actions">
                   <button
                     type="button"
@@ -2200,9 +2200,9 @@ export function MeetingRoom({
           })}
           </div>
           {isManager && (waitingRoomEnabled || waitingUsers.length > 0) && (
-            <div className="attendance-waiting-room" aria-label="Daftar Waiting Room">
+            <div className="attendance-waiting-room" aria-label="Daftar Ruang Tunggu">
               <h3>
-                Waiting Room <span>{waitingUsers.length}</span>
+                Ruang Tunggu <span>{waitingUsers.length}</span>
               </h3>
               {waitingUsers.length === 0 ? (
                 <p className="waiting-room-empty">Tidak ada peserta yang menunggu.</p>

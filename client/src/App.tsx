@@ -48,6 +48,24 @@ import { downloadMeetingFile, fetchMeetingFiles, formatFileSize, type MeetingFil
 
 type MeetingRole = 'host' | 'co-host' | 'participant';
 
+function computeSyncedStartMs(startedAt?: string | null, serverNow?: string | null): number | null {
+  const startMs = startedAt ? Date.parse(startedAt) : NaN;
+  if (!Number.isFinite(startMs)) return null;
+  const serverNowMs = serverNow ? Date.parse(serverNow) : NaN;
+  const clockOffset = Number.isFinite(serverNowMs) ? Date.now() - serverNowMs : 0;
+  return startMs + clockOffset;
+}
+
+function formatElapsedDuration(totalSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(clamped / 3600);
+  const minutes = Math.floor((clamped % 3600) / 60);
+  const seconds = clamped % 60;
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+  return hours > 0 ? `${String(hours).padStart(2, '0')}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
 const InCallView = lazy(() => import('./InCallView').then(module => ({ default: module.InCallView })));
 const AdminDashboard = lazy(() => import('./AdminDashboard'));
 const ObserverRoomView = lazy(() => import('./ObserverRoomView').then(module => ({ default: module.ObserverRoomView })));
@@ -290,6 +308,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const [transcriptSaveError, setTranscriptSaveError] = useState<string | null>(null);
   const [pendingSaves, setPendingSaves] = useState(0);
   const [callError, setCallError] = useState<string | null>(null);
+  const [meetingEndedModal, setMeetingEndedModal] = useState<{ roomName: string; isGuest: boolean } | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [recordingPending, setRecordingPending] = useState(false);
   const [recordingError, setRecordingError] = useState<string | null>(null);
@@ -314,6 +333,8 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       try {
         const data = await apiRequest<{
           status?: string;
+          startedAt?: string;
+          serverNow?: string;
           currentRole?: MeetingRole;
           recording?: { status: string } | null;
           hostId?: string;
@@ -379,6 +400,11 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         if (data.status === 'ended' && !endingMeeting.current) {
           handleMeetingEndedByHostRef.current?.();
           return;
+        }
+
+        const syncedStart = computeSyncedStartMs(data.startedAt, data.serverNow);
+        if (syncedStart !== null) {
+          setMeetingStartTime(prev => (prev === null || Math.abs(prev - syncedStart) > 2000 ? syncedStart : prev));
         }
 
         // Role polling continues even when no one speaks. Ignore pre-toggle responses.
@@ -925,10 +951,12 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
 
   useEffect(() => {
     if (view !== 'in-call' || !meetingStartTime) return;
-    const interval = setInterval(() => {
-      const elapsed = Math.floor((Date.now() - meetingStartTime) / 1000);
-      setCallDuration(String(Math.floor(elapsed / 60)).padStart(2, '0') + ':' + String(elapsed % 60).padStart(2, '0'));
-    }, 1000);
+    const tick = () => {
+      const elapsed = Math.max(0, Math.floor((Date.now() - meetingStartTime) / 1000));
+      setCallDuration(formatElapsedDuration(elapsed));
+    };
+    tick();
+    const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);
   }, [view, meetingStartTime]);
 
@@ -1082,6 +1110,8 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         token?: string;
         url?: string;
         meetingId: string;
+        startedAt?: string;
+        serverNow?: string;
         sttProvider?: 'browser' | 'server';
         roomName?: string;
         roomCode?: string;
@@ -1127,16 +1157,20 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
       const activeRoomCode = data.roomCode || currentRoomCode;
       if (data.roomName) setRoomName(data.roomName);
       if (data.roomCode) setRoomCode(data.roomCode);
+      const syncedStart = (typeof computeSyncedStartMs === 'function' ? computeSyncedStartMs(data.startedAt, data.serverNow) : null) ?? Date.now();
       if (typeof saveCallSession === 'function') saveCallSession({
         meetingId: data.meetingId,
         roomName: activeRoomName,
         roomCode: activeRoomCode,
         token: tokenStr,
         serverUrl: serverUrlStr,
-        joinedAt: Date.now(),
+        joinedAt: syncedStart,
       });
       setToken(tokenStr); setMeetingId(data.meetingId); setServerUrl(serverUrlStr); setSttProvider(resolveTranscriptionPreferences(userPreferences.preferences, backendHealth?.sttConfigured || false, backendHealth?.sttModels || [], backendHealth?.sttModel || '', defaultProvider).provider);
-      setTranscripts([]); setCallDuration('00:00'); setMeetingStartTime(Date.now()); setRecordingError(null); setIsRecording(false);
+      const initialDuration = typeof formatElapsedDuration === 'function'
+        ? formatElapsedDuration(Math.max(0, Math.floor((Date.now() - syncedStart) / 1000)))
+        : '00:00';
+      setTranscripts([]); setCallDuration(initialDuration); setMeetingStartTime(syncedStart); setRecordingError(null); setIsRecording(false);
       setGuestInviteCode('');
       if (typeof setMeetingRole === 'function') setMeetingRole('participant');
       if (typeof setMeetingHost === 'function') setMeetingHost(null);
@@ -1185,6 +1219,8 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
           token?: string;
           url?: string;
           meetingId: string;
+          startedAt?: string;
+          serverNow?: string;
           sttProvider?: 'browser' | 'server';
           roomName?: string;
           roomCode?: string;
@@ -1222,19 +1258,20 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         const defaultProvider = latestPrefs.transcriptionProvider === 'auto' ? recommended : (data.sttProvider || 'browser');
         if (data.roomName) setRoomName(data.roomName);
         if (data.roomCode) setRoomCode(data.roomCode);
+        const syncedStart = computeSyncedStartMs(data.startedAt, data.serverNow) ?? Date.now();
         if (typeof saveCallSession === 'function') saveCallSession({
           meetingId: data.meetingId,
           roomName: data.roomName || waitingRoomState.roomName,
           roomCode: data.roomCode || waitingRoomState.roomCode,
           token: data.token,
           serverUrl: normalizeLivekitServerUrl(data.url),
-          joinedAt: Date.now(),
+          joinedAt: syncedStart,
         });
         setToken(data.token);
         setMeetingId(data.meetingId);
         setServerUrl(normalizeLivekitServerUrl(data.url));
         setSttProvider(resolveTranscriptionPreferences(latestPrefs, latestHealth?.sttConfigured || false, latestHealth?.sttModels || [], latestHealth?.sttModel || '', defaultProvider).provider);
-        setTranscripts([]); setCallDuration('00:00'); setMeetingStartTime(Date.now()); setRecordingError(null); setIsRecording(false);
+        setTranscripts([]); setCallDuration(formatElapsedDuration(Math.max(0, Math.floor((Date.now() - syncedStart) / 1000)))); setMeetingStartTime(syncedStart); setRecordingError(null); setIsRecording(false);
         setGuestInviteCode('');
         setMeetingRole('participant');
         setMeetingHost(null);
@@ -1824,20 +1861,19 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     setRecordingPending(false);
     setRecordingError(null);
     setIsRecording(false);
-    setCallError('Rapat telah diakhiri oleh host.');
-    setTimeout(() => setCallError(prev => (prev === 'Rapat telah diakhiri oleh host.' ? null : prev)), 6000);
+    setMeetingEndedModal({ roomName: endedRoomName || 'Rapat', isGuest });
 
     if (isGuest || !endedMeetingId) {
       setTranscripts([]);
-      setJoinError('Rapat telah diakhiri oleh host.');
+      setRoomCode('');
+      setRoomName('');
+      setJoinError(null);
       saveActiveView('lobby');
       navigateTo({ view: 'lobby', intent: 'join' });
       endingMeeting.current = false;
       return;
     }
 
-    setHistoryNotice('Rapat telah diakhiri oleh host. Membuka ringkasan notulen…');
-    setTimeout(() => setHistoryNotice(null), 5500);
     setSummaryMeetingId(endedMeetingId);
     setSummaryToken(endedToken);
     setSummaryRoomName(endedRoomName);
@@ -2387,14 +2423,14 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
               </div>
               <h2>
                 {waitingRoomState.status === 'waiting'
-                  ? 'Waiting Room'
+                  ? 'Ruang Tunggu'
                   : waitingRoomState.status === 'denied'
                     ? 'Permintaan Ditolak'
                     : 'Rapat Telah Berakhir'}
               </h2>
               <p>
                 {waitingRoomState.status === 'waiting'
-                  ? 'Waiting for the host to accept you.'
+                  ? 'Menunggu penyelenggara menyetujui Anda masuk ke rapat.'
                   : waitingRoomState.status === 'denied'
                     ? 'Host tidak mengizinkan Anda masuk ke ruang rapat ini.'
                     : 'Ruang rapat ini sudah berakhir sebelum permintaan Anda disetujui.'}
@@ -2656,6 +2692,29 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
         )}
       </main>
       </div>
+      {meetingEndedModal && (
+        <div className="kicked-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="meeting-ended-modal-title" aria-describedby="meeting-ended-modal-desc">
+          <div className="kicked-modal">
+            <div className="ended-modal-icon" aria-hidden="true">
+              <Info size={32} />
+            </div>
+            <h2 id="meeting-ended-modal-title">Rapat telah diakhiri oleh host</h2>
+            <p id="meeting-ended-modal-desc" className="kicked-modal-desc">
+              {meetingEndedModal.isGuest
+                ? `Sesi rapat "${meetingEndedModal.roomName}" telah berakhir. Anda diarahkan ke halaman gabung rapat untuk mengatur mikrofon/kamera atau memasukkan kode ruang lain.`
+                : `Sesi rapat "${meetingEndedModal.roomName}" telah diakhiri oleh host. Ringkasan notulen rapat sedang disiapkan di halaman ini.`}
+            </p>
+            <button
+              type="button"
+              className="kicked-modal-continue"
+              autoFocus
+              onClick={() => setMeetingEndedModal(null)}
+            >
+              {meetingEndedModal.isGuest ? 'Kembali ke Halaman Gabung' : 'Lihat Ringkasan Notulen'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
