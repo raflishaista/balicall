@@ -2534,6 +2534,11 @@ export function MeetingRoom({
                   setPollError('Minimal 2 opsi polling diperlukan.');
                   return;
                 }
+                const uniqueOptions = new Set(cleanOptions.map(option => option.toLowerCase()));
+                if (uniqueOptions.size !== cleanOptions.length) {
+                  setPollError('Opsi polling tidak boleh sama. Gunakan pilihan yang berbeda.');
+                  return;
+                }
                 setPollBusy(true);
                 setPollError(null);
                 try {
@@ -2573,6 +2578,7 @@ export function MeetingRoom({
                         disabled={pollBusy}
                         onChange={e => {
                           const val = e.target.value;
+                          setPollError(null);
                           setPollOptions(prev => prev.map((item, i) => (i === idx ? val : item)));
                         }}
                       />

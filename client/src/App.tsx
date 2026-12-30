@@ -290,7 +290,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const [serverUrl, setServerUrl] = useState(() => normalizeLivekitServerUrl(shouldRestoreCall ? initialCallSession!.serverUrl : null));
   
   // Active call state
-  const [transcripts, setTranscripts] = useState<TranscriptEntry[]>(selectedInitialSummary?.transcripts || initialSession?.transcripts || []);
+  const [transcripts, setTranscripts] = useState<TranscriptEntry[]>(selectedInitialSummary?.transcripts.length ? selectedInitialSummary.transcripts : initialSession?.transcripts ?? []);
   const [activeTab, setActiveTab] = useState<'transcript' | 'attendance'>('transcript');
   const [callDuration, setCallDuration] = useState('00:00');
   const [meetingStartTime, setMeetingStartTime] = useState<number | null>(() => shouldRestoreCall ? initialCallSession!.joinedAt : null);
@@ -583,13 +583,15 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
 
   useEffect(() => {
     const id = initialRoute.meetingId;
-    if (initialRoute.view !== 'summary' || !id || initialSession || routeSummaryRecord?.transcripts.length) return;
+    if (initialRoute.view !== 'summary' || !id || selectedInitialSummary) return;
+    // Active summaries and silent meetings have their own recovery flow.
+    if (initialSession) return;
     const controller = new AbortController();
     void apiRequest<any>(`/meetings/db-details/${encodeURIComponent(id)}`, {signal:controller.signal})
       .then(details => {
         if (controller.signal.aborted || currentRouteRef.current.view !== 'summary' || currentRouteRef.current.meetingId !== id) return;
         if (!details.summary) throw new Error('Belum ada notulen untuk rapat ini.');
-        const record = normalizeDbSummary({...details,meeting_id:id,room_name:details.meeting?.room_name || routeSummaryRecord?.roomName});
+        const record = normalizeDbSummary({...details,meeting_id:id,room_name:details.meeting?.room_name || details.roomName});
         setSummary(record.summary); setTranscripts(record.transcripts); setSummaryRoomName(record.roomName);
         setSummaryHasRecording(Boolean(record.hasRecording)); setIsSummarizing(false);
       }).catch(error => {
@@ -598,7 +600,32 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         }
       });
     return () => controller.abort();
-  }, [initialRoute, initialSession, routeSummaryRecord]);
+  }, [initialRoute, initialSession, selectedInitialSummary]);
+
+  // History rows can omit transcripts. Hydrate completed summaries on list open,
+  // reload and browser navigation, without overwriting another meeting's session.
+  const archiveId = view === 'summary' && summary && !isSummarizing && !transcripts.length
+    && (summaryHistory.some(item => item.meetingId === summaryMeetingId) || recentMeetings.some(item => item.meetingId === summaryMeetingId))
+    ? summaryMeetingId : null;
+  useEffect(() => {
+    if (!archiveId) return;
+    const controller = new AbortController();
+    void apiRequest<{ transcripts?: TranscriptEntry[]; hasRecording?: boolean }>(
+      `/meetings/db-details/${encodeURIComponent(archiveId)}`, { signal: controller.signal }
+    ).then(details => {
+      if (controller.signal.aborted || currentRouteRef.current.view !== 'summary'
+        || currentRouteRef.current.meetingId !== archiveId) return;
+      if (details.hasRecording) setSummaryHasRecording(true);
+      const entries = normalizeArchiveTranscripts(details.transcripts);
+      if (!entries.length) return;
+      setTranscripts(entries);
+      const session = readSummarySession();
+      if (session?.meetingId === archiveId) saveSummarySession({ ...session, transcripts: entries });
+    }).catch(() => {
+      if (!controller.signal.aborted) setHistoryNotice('Transkrip belum dapat dimuat. Buka kembali notulen untuk mencoba lagi.');
+    });
+    return () => controller.abort();
+  }, [archiveId, readSummarySession, saveSummarySession]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -661,6 +688,9 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
           if (found) {
             setSummary(found.summary);
             setTranscripts(found.transcripts);
+            setIsSummarizing(false);
+            setSummaryError(null);
+            setSummaryHasRecording(Boolean(found.hasRecording));
             setSummaryRoomName(found.roomName);
             setSummaryToken(summaryTokenFor(found.meetingId));
           } else {
@@ -863,20 +893,6 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
     });
     saveActiveView('summary');
     navigateTo({ view: 'summary', meetingId: record.meetingId });
-
-    // If record lacks transcripts, load from DB
-    if (!record.transcripts || record.transcripts.length === 0) {
-      apiRequest<{ success: boolean; transcripts: TranscriptEntry[]; hasRecording?: boolean }>(`/meetings/db-details/${encodeURIComponent(record.meetingId)}`)
-        .then(details => {
-          if (details?.transcripts && details.transcripts.length > 0) {
-            setTranscripts(normalizeArchiveTranscripts(details.transcripts));
-          }
-          if (details?.hasRecording) {
-            setSummaryHasRecording(true);
-          }
-        })
-        .catch(() => {});
-    }
   };
 
   const openInProgressSummary = (record: InProgressRecord) => {

@@ -112,12 +112,13 @@ export function DocumentationPage() {
 
     <section className="documentation-section" aria-labelledby="docs-models">
       <div className="documentation-section-heading"><h2 id="docs-models" tabIndex={-1}>6. Memilih transkripsi</h2><span>Tergantung kesiapan server</span></div>
+      <p>Di panel transkrip saat rapat, buka <strong>Opsi</strong>, lalu pilih <strong>Bahasa Indonesia</strong> atau <strong>English</strong> pada menu <strong>Bahasa</strong>. Belum ada pilihan bahasa campuran. Jika bahasa terkunci, periksa dukungan model yang dipilih.</p>
       <p>Periksa pilihan yang aktif di ruang rapat. Jika tersedia, <strong>Otomatis</strong> memilih layanan sesuai browser dan konfigurasi. <strong>Browser</strong> memakai pengenalan suara perangkat. Untuk <strong>Server</strong>, pilih model yang tersedia jika diminta. Abaikan opsi yang dinonaktifkan di Pengaturan.</p>
       <div className="documentation-table-wrap"><table><thead><tr><th>Pilihan</th><th>Kegunaan</th><th>Periksa dahulu</th></tr></thead><tbody>
         <tr><td>Otomatis</td><td>Memilih transkripsi sesuai kesiapan browser atau default server.</td><td>Izin mikrofon diberikan di browser.</td></tr>
         <tr><td>Browser (Web Speech API)</td><td>Transkripsi ringan per perangkat pada browser berbasis Chromium.</td><td>Izin mikrofon dan dukungan Web Speech API di browser.</td></tr>
-        <tr><td>Qwen3-ASR 1.7B · Live (Server)</td><td>Transkripsi streaming server real-time per mikrofon peserta untuk Bahasa Indonesia &amp; Inggris.</td><td>Status worker Qwen 1.7B Live aktif di server.</td></tr>
-        <tr><td>Qwen3-ASR 1.7B + Nemotron-3 (Unggah Rekaman)</td><td>Transkripsi batch dan pemisahan pembicara (diarization) untuk rekaman MP4/MP3/M4A yang diunggah.</td><td>Worker Qwen 1.7B unggahan dan diarizer Nemotron-3 siap.</td></tr>
+        <tr><td>Qwen3-ASR 1.7B · Live (Server)</td><td>Menyalin ucapan langsung dari mikrofon tiap peserta dalam bahasa yang dipilih.</td><td>Status worker Qwen 1.7B Live aktif di server.</td></tr>
+        <tr><td>Qwen3-ASR 1.7B + Nemotron-3 (Unggah Rekaman)</td><td>Qwen3-ASR menyalin rekaman MP4, MP3, atau M4A. Nemotron-3 memisahkan pembicara jika diaktifkan.</td><td>Worker Qwen 1.7B unggahan dan diarizer Nemotron-3 siap.</td></tr>
       </tbody></table></div>
       <p className="documentation-after-table">Pada rapat live per perangkat, nama pembicara otomatis mengikuti identitas peserta. Untuk rekaman yang diunggah dengan pemisah pembicara Nemotron-3, label “Pembicara 1/2” berlaku dalam satu berkas rekaman dan perlu ditinjau saat suara bertumpuk.</p>
     </section>
@@ -139,6 +140,6 @@ export function DocumentationPage() {
       </div>
       <p className="documentation-caption"><Mic2 size={15} /> Kesiapan server deploy perlu diuji pada lingkungan rapat; panduan ini bukan sertifikasi produksi.</p>
     </section>
-    <footer className="documentation-footer"><FileText size={15} /> Panduan BaliCall · Diperbarui 29 Oktober 2026</footer>
+    <footer className="documentation-footer"><FileText size={15} /> Panduan BaliCall · Diperbarui 30 Desember 2026</footer>
   </div>;
 }
