@@ -2,9 +2,24 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { act, create } from 'react-test-renderer';
-import { useScheduleFeed } from '../src/useScheduleFeed.ts';
+import { scheduleWindow, useScheduleFeed } from '../src/useScheduleFeed.ts';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+test('JDW-036 removes expired bookings at the boundary and keeps reused codes joinable', () => {
+  const now = Date.parse('2026-12-30T09:00:00+07:00');
+  const booking = (roomCode, offset, status = 'scheduled') =>
+    ({ roomCode, status, scheduledEnd: new Date(now + offset).toISOString() });
+  const live = booking('AB123', 60000, 'started');
+  const future = booking('CD456', 120000);
+  const items = [booking('ab123', -1), booking('EF789', 0), booking('GH123', -1, 'cancelled'), live, future];
+  const result = scheduleWindow(items, now);
+  assert.deepEqual(result.upcoming, [live, future]);
+  assert.deepEqual([...result.expiredCodes], ['EF789']);
+  assert.equal(result.nextEnd, now + 60000);
+  assert.deepEqual(scheduleWindow(items, result.nextEnd).upcoming, [future]);
+  assert.equal(scheduleWindow(items, now + 120000).nextEnd, Infinity);
+});
 test('guest mode disables schedule requests, timers and manual refresh', async () => {
   const originals = { window: globalThis.window, document: globalThis.document, fetch, setInterval };
   globalThis.window = new EventTarget(); globalThis.document = new EventTarget();

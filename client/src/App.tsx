@@ -160,7 +160,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   usePageFocus(view, contentRef);
   const [recentMeetings, setRecentMeetings] = useState<SummaryRecord[]>([]);
   const scheduleFeed = useScheduleFeed(!isGuest);
-  const schedules = scheduleFeed.schedules;
+  const schedules = scheduleFeed.upcoming;
   const setSchedules = scheduleFeed.update;
   
   // Lobby state
@@ -307,7 +307,20 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   const [copied, setCopied] = useState(false);
   const [transcriptSaveError, setTranscriptSaveError] = useState<string | null>(null);
   const [pendingSaves, setPendingSaves] = useState(0);
-  const [callError, setCallError] = useState<string | null>(null);
+  const [callError, setCallNotice] = useState<{ message: string } | null>(null);
+  const setCallError = useCallback((update: React.SetStateAction<string | null>) => {
+    setCallNotice(previous => {
+      const message = typeof update === 'function' ? update(previous?.message ?? null) : update;
+      if (typeof update === 'function' && message === previous?.message) return previous;
+      // A repeated error starts a fresh dismissal timer.
+      return message ? { message } : null;
+    });
+  }, []);
+  useEffect(() => {
+    if (!callError) return;
+    const timer = window.setTimeout(() => setCallNotice(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [callError]);
   const [meetingEndedModal, setMeetingEndedModal] = useState<{ roomName: string; isGuest: boolean } | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [recordingPending, setRecordingPending] = useState(false);
@@ -2311,7 +2324,12 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
 
       {(callError || syncError || transcriptSaveError || pendingSaves > 0) && <div className="app-alert" role="status" aria-live="polite" aria-busy={pendingSaves > 0}>
         {pendingSaves > 0 && <Loader2 className="ui-spinner" size={15} aria-hidden="true" />}
-        {callError && <span>{callError}</span>}
+        {callError && <>
+          <span>{callError.message}</span>
+          <button type="button" className="text-button dismiss-call-notice" onClick={() => setCallError(null)}>
+            Tutup pesan
+          </button>
+        </>}
         {syncError && <span>Sinkronisasi rapat: {syncError}</span>}
         {transcriptSaveError && <span>Penyimpanan transkrip: {transcriptSaveError}</span>}
         {pendingSaves > 0 && <span>{pendingSaves} ucapan menunggu tersimpan.</span>}
@@ -2491,6 +2509,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             onRegenerateCode={() => setRoomCode(generateRoomCode())}
             isJoining={isJoining}
             joinError={joinError}
+            scheduleExpired={scheduleFeed.expiredCodes.has(roomCode.trim().toUpperCase())}
             onJoin={handleJoin}
             mediaPreview={<PreJoinPreview
               media={preJoinMedia}

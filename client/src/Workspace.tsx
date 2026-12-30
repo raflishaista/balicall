@@ -268,7 +268,7 @@ export function LobbyView({
   department, setDepartment, profileDepartment,
   roomName, setRoomName,
   roomCode, setRoomCode, onRegenerateCode,
-  isJoining, joinError, onJoin,
+  isJoining, joinError, scheduleExpired, onJoin,
   mediaPreview, personas,
   identityLocked = false, isGuest = false,
   waitingRoom = false, setWaitingRoom,
@@ -277,7 +277,7 @@ export function LobbyView({
   employeeId: string; setEmployeeId: (value: string) => void; employeeName: string; setEmployeeName: (value: string) => void;
   department: string; profileDepartment?: string; setDepartment: (value: string) => void; roomName: string; setRoomName: (value: string) => void;
   roomCode?: string; setRoomCode?: (value: string) => void; onRegenerateCode?: () => void;
-  isJoining: boolean; joinError: string | null; onJoin: () => void; mediaPreview: ReactNode;
+  isJoining: boolean; joinError: string | null; scheduleExpired?: boolean; onJoin: () => void; mediaPreview: ReactNode;
   identityLocked?: boolean; isGuest?: boolean;
   waitingRoom?: boolean; setWaitingRoom?: (value: boolean) => void;
   personas: {id: string; name: string; dept: string}[];
@@ -378,6 +378,11 @@ export function LobbyView({
               />
               <span className="field-hint">Masukkan 5 digit kode alfanumerik yang dibagikan oleh penyelenggara rapat.</span>
             </label>
+          )}
+          {intent === 'join' && scheduleExpired && (
+            <div className="schedule-expiry-notice" role="status">
+              Jadwal rapat ini sudah berakhir. Kamu masih bisa bergabung jika ruang rapat masih aktif.
+            </div>
           )}
           <div className="form-note"><AudioLines size={18} /><span>Pilihan perangkat dan status mic/kamera di preview dipakai saat masuk. Preview berhenti sebelum koneksi dimulai. Kamu bisa bergabung dengan kamera atau mikrofon nonaktif.</span></div>
           {joinError && <div className="form-error" role="alert">{joinError}</div>}

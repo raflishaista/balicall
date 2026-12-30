@@ -54,6 +54,16 @@
 .offline,.is-offline .status-dot { background: #e26665; }
 .app-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .app-alert { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 24px; color: #a64e47; background: #fff0ec; font-size: 12px; }
+.app-alert .dismiss-call-notice { min-height: 32px; padding: 4px 8px; color: #812e22; font-weight: 600; }
+.schedule-expiry-notice {
+  padding: 10px 14px;
+  border-left: 3px solid #ad5700;
+  border-radius: 5px;
+  background: #fff5df;
+  color: #783b06;
+  font-size: 14px;
+  line-height: 1.5;
+}
 .app-alert,.call-error,.transcription-error,.form-error,.interim-transcript { animation: alert-in .22s ease-out both; }
 .ui-spinner { display: inline-block; flex: 0 0 auto; animation: ui-spin .85s linear infinite; }
 .text-button { background: transparent; border: 0; color: #1261ce; cursor: pointer; text-decoration: underline; }
