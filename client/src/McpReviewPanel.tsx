@@ -550,14 +550,14 @@ export function McpReviewPanel({
   return (
     <section
       className="mcp-review"
-      aria-label="Persetujuan pengiriman MCP"
+      aria-label="Persetujuan sinkronisasi tindak lanjut ke IT Project"
       aria-busy={loading || busy}
     >
       <header>
         <ShieldCheck size={25}/>
         <div>
-          <h2>Tinjau sebelum kirim ke MCP</h2>
-          <p>Periksa dan edit setiap item. Lepas centang item yang tidak jadi dikirim.</p>
+          <h2>Tinjau sebelum kirim ke IT Project</h2>
+          <p>Periksa dan edit item tindak lanjut rapat sebelum dikirim ke sistem IT Project (via integrasi MCP). Lepas centang item yang tidak jadi dikirim.</p>
         </div>
         <span className="mcp-review-status" role="status">
           {loading
@@ -623,7 +623,7 @@ export function McpReviewPanel({
                     )}
 
                     <details>
-                      <summary>Detail operasi MCP</summary>
+                      <summary>Detail data pengiriman (MCP)</summary>
                       <pre>{JSON.stringify(args, null, 2)}</pre>
                     </details>
                   </li>
@@ -651,7 +651,7 @@ export function McpReviewPanel({
         </details>
       )}
 
-      {review.canDecide && !loading && (
+      {review.canDecide && !loading && review.operations.length > 0 && (
         <>
           <p>
             {selectedIndexes.length} dari {review.operations.length} item dipilih.

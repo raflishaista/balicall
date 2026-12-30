@@ -185,14 +185,6 @@ export async function createProjectFromSummary({
   }
 }
 
-const TASK_NUMERIC_ID_BY_ENCODED_ID = new Map([
-  ['UJeeXo83zdG0pYJFV7r6', '1'],
-  ['1moX49HDcroSUIwOANWL', '2'],
-  ['bNiTmH27qshwj46Fc8fi', '3'],
-  ['UCeeXo83zdG0pYJFV7r6', '4'],
-  ['BGpapXmIwrE2LC6eY1VT', '5'],
-]);
-
 const TASK_MONTH_NUMBERS = {
   januari: '01',
   februari: '02',
@@ -208,7 +200,7 @@ const TASK_MONTH_NUMBERS = {
   desember: '12',
 };
 
-function normalizeActionStatus(value) {
+ function normalizeActionStatus(value) {
   const key = String(value || '').trim().toLocaleLowerCase('id-ID');
   const aliases = {
     'to do': 'To Do',
@@ -262,13 +254,7 @@ function resolveTaskCreationDefaults({
     throw new Error('Opsi status atau tipe task tidak tersedia di project ini.');
   }
 
-  const numericStatusId = TASK_NUMERIC_ID_BY_ENCODED_ID.get(status.id);
-
-  if (!numericStatusId) {
-    throw new Error('Status awal task belum punya pemetaan numerik.');
-  }
-
-  return { activeSprint, status, defaultType, numericStatusId };
+  return { activeSprint, status, defaultType };
 }
 
 function prepareTaskCreation({
@@ -320,17 +306,6 @@ function prepareTaskCreation({
     : null;
 
   const type = selectedType || defaultType;
-  const numericTypeId = TASK_NUMERIC_ID_BY_ENCODED_ID.get(type.id);
-
-  if (!numericTypeId) {
-    console.warn('[ITPROJECT] Tipe task tidak punya pemetaan numerik; task dilewati.', {
-      meetingId: meeting.id,
-      title,
-      requestedType: item.type || '',
-    });
-    return null;
-  }
-
   const key = createHash('sha256')
     .update([
       meeting.id,
@@ -370,14 +345,11 @@ function prepareTaskCreation({
       current.itProjectTaskDispatch[key] = {
         status: 'failed',
         title,
-        error: `Prioritas '${item.priority}' tidak tersedia atau belum punya pemetaan numerik.`,
+        error: `Prioritas '${item.priority}' tidak tersedia.`,
       };
     });
     return null;
   }
-
-  const numericPriorityId =
-    TASK_NUMERIC_ID_BY_ENCODED_ID.get(priority.id) || null;
 
   // SOLUSI EDGE CASE 2: Smart Name Matching (Bersihkan Sapaan & Partial Match)
   const assigneeName = String(item.assignee || '').trim();
@@ -534,8 +506,7 @@ function prepareTaskCreation({
     previousDispatch,
     selectedStatus,
     type,
-    numericTypeId,
-    numericPriorityId,
+    priority,
     owner,
     description,
     startDate,
@@ -563,8 +534,7 @@ async function createPreparedTask({
     previousDispatch,
     selectedStatus,
     type,
-    numericTypeId,
-    numericPriorityId,
+    priority,
     owner,
     description,
     startDate,
@@ -603,10 +573,10 @@ async function createPreparedTask({
       const result = await reviewClient.createTask({
         project: targetProjectId,
         title,
-        status_id: TASK_NUMERIC_ID_BY_ENCODED_ID.get(status.id),
-        priority_id: numericPriorityId,
-        type_id: numericTypeId,
-        ...(taskCategoryId ? { task_category_id: taskCategoryId } : {}),
+        status_id: status.id,
+        priority_id: priority.id,
+        type_id: type.id,
+        task_category_id: taskCategoryId || '',
         ...(parentId ? { parent_id: parentId } : {}),
         assign_users: owner ? [owner.id] : [],
         description,
