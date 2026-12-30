@@ -84,3 +84,4 @@ __pycache__/
 # Benchmark raw outputs & generated PDF reports
 Laporan_Benchmark_*.pdf
 server/scripts/benchmark-results*.json
+Laporan_Benchmark_BaliCall_PC_10.0.11.59.docx

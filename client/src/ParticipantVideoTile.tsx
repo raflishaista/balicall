@@ -9,10 +9,11 @@ import { AudioLines, Hand, Mic, MicOff, VideoOff } from 'lucide-react';
 import { initials } from './presentation';
 import { meetingName } from './meetingChat';
 
-export function ParticipantVideoTile({ trackRef, spotlight = false, mirrorLocalVideo = true, handRaised = false }: { trackRef: TrackReferenceOrPlaceholder; spotlight?: boolean; mirrorLocalVideo?: boolean; handRaised?: boolean }) {
+export function ParticipantVideoTile({ trackRef, spotlight = false, mirrorLocalVideo = true, handRaised = false, moderatorMuted = false }: { trackRef: TrackReferenceOrPlaceholder; spotlight?: boolean; mirrorLocalVideo?: boolean; handRaised?: boolean; moderatorMuted?: boolean }) {
   const participant = trackRef.participant;
   const cameraMuted = useIsMuted(trackRef);
-  const microphoneMuted = useIsMuted({ participant, source: Track.Source.Microphone });
+  const trackMicrophoneMuted = useIsMuted({ participant, source: Track.Source.Microphone });
+  const microphoneMuted = trackMicrophoneMuted || moderatorMuted;
   const isSpeaking = useIsSpeaking(participant);
   const speaking = isSpeaking && !microphoneMuted;
   const mediaTrack = isTrackReference(trackRef) ? trackRef.publication.track?.mediaStreamTrack : undefined;

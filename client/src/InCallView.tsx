@@ -32,7 +32,7 @@ export function InCallView({ callDuration,
   joinMedia, callPreferences,
   recordingPending, recordingError, isRecording, onToggleRecording, onRecordingSync, qwenBatchConfigured,
   sttProvider, setSttProvider, sttConfigured, saveBlocked, pendingSaves, onAddAudio, onPresence,
-  microphoneRestricted, speakRequestPending, speakRequestAt, pendingSpeakRequests,
+  microphoneRestricted, mutedParticipantIds, speakRequestPending, speakRequestAt, pendingSpeakRequests,
   onRequestToSpeak,
   token,
   serverUrl,
@@ -192,6 +192,7 @@ export function InCallView({ callDuration,
         onClosePoll={onClosePoll}
         onKicked={onKicked}
         microphoneRestricted={microphoneRestricted}
+        mutedParticipantIds={mutedParticipantIds}
         speakRequestPending={speakRequestPending}
         speakRequestAt={speakRequestAt}
         pendingSpeakRequests={pendingSpeakRequests}
@@ -263,6 +264,7 @@ function RoomContent({
   onEndMeeting,
   isSummarizing,
   microphoneRestricted,
+  mutedParticipantIds,
   speakRequestPending,
   speakRequestAt,
   pendingSpeakRequests,
@@ -288,6 +290,10 @@ function RoomContent({
     sampleRate: 48000,
   }), [callPreferences?.sharedRoomMic]);
   const microphone = useMicrophoneControl(localParticipant, connected, audioCaptureOptions);
+  useEffect(() => {
+    if (!connected || !microphoneRestricted || !isMicrophoneEnabled) return;
+    void localParticipant.setMicrophoneEnabled(false).catch(() => {});
+  }, [connected, microphoneRestricted, isMicrophoneEnabled, localParticipant]);
   const [aiNoiseSuppression, setAiNoiseSuppression] = useState<boolean>(() => Boolean(callPreferences?.aiNoiseSuppression));
   const noiseSuppression = useAiNoiseSuppression(localParticipant, isMicrophoneEnabled, connected, aiNoiseSuppression);
 
@@ -455,6 +461,7 @@ function RoomContent({
         onClosePoll={onClosePoll}
         onKicked={onKicked}
         microphoneRestricted={microphoneRestricted}
+        mutedParticipantIds={mutedParticipantIds}
         speakRequestPending={speakRequestPending}
         speakRequestAt={speakRequestAt}
         onRequestToSpeak={onRequestToSpeak}

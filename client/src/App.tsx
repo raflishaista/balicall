@@ -286,6 +286,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
   }>>([]);
   const [meetingParticipantNames, setMeetingParticipantNames] = useState<Record<string, string>>({});
   const [microphoneRestricted, setMicrophoneRestricted] = useState(false);
+  const [mutedParticipantIds, setMutedParticipantIds] = useState<string[]>([]);
   const [speakRequestAt, setSpeakRequestAt] = useState<string | null>(null);
   const [pendingSpeakRequests, setPendingSpeakRequests] = useState<Array<{ identity: string; name: string; speakRequestAt: string }>>([]);
   const [speakRequestPending, setSpeakRequestPending] = useState(false);
@@ -363,7 +364,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
           recording?: { status: string } | null;
           hostId?: string;
           roomCode?: string;
-          participants?: Array<{ employeeId: string; employeeName: string }>;
+          participants?: Array<{ employeeId: string; employeeName: string; moderatorMuted?: boolean }>;
           coHostIds?: string[];
           screenSharePolicy?: 'all' | 'co-hosts' | 'host';
           chatDisabled?: boolean;
@@ -439,10 +440,15 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         setMeetingHostId(data.hostId || null);
         if (Array.isArray(data.participants)) {
           const nextNames: Record<string, string> = {};
+          const nextMutedIds: string[] = [];
           for (const person of data.participants) {
-            if (person.employeeId) nextNames[person.employeeId] = person.employeeName || person.employeeId;
+            if (person.employeeId) {
+              nextNames[person.employeeId] = person.employeeName || person.employeeId;
+              if (person.moderatorMuted) nextMutedIds.push(person.employeeId);
+            }
           }
           setMeetingParticipantNames(nextNames);
+          setMutedParticipantIds(nextMutedIds);
         }
         const hostName = data.participants?.find(person => person.employeeId === data.hostId)?.employeeName;
         setMeetingHost(current => current?.meetingId === meetingId && current.name === hostName
@@ -2019,7 +2025,7 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
 
   const manageParticipant = async (
     participantId: string,
-    action: 'promote' | 'demote' | 'transfer-host' | 'mute' | 'remove' | 'approve-speak'
+    action: 'promote' | 'demote' | 'transfer-host' | 'mute' | 'unmute' | 'remove' | 'approve-speak'
   ) => {
     if (!meetingId || !token) return;
 
@@ -2050,13 +2056,23 @@ export default function App({ authUser = null, onLogout, logoutPending = false, 
         headers,
         body: JSON.stringify({}),
       });
+      setMutedParticipantIds(prev => (prev.includes(participantId) ? prev : [...prev, participantId]));
+    } else if (action === 'unmute') {
+      await apiRequest(`${participantPath}/unmute`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setMutedParticipantIds(prev => prev.filter(id => id !== participantId));
+      setPendingSpeakRequests(prev => prev.filter(req => req.identity !== participantId));
     } else if (action === 'approve-speak') {
       await apiRequest(
         `${participantPath}/approve-speak`,
         {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
-        }); 
+        });
+      setMutedParticipantIds(prev => prev.filter(id => id !== participantId));
+      setPendingSpeakRequests(prev => prev.filter(req => req.identity !== participantId));
     } else {
       await apiRequest(participantPath, {
         method: 'DELETE',
@@ -2673,6 +2689,7 @@ ${summary.actionItems?.map((a, idx) => `| ${idx + 1} | ${a.task} | ${a.assignee 
             onEndMeeting={handleEndMeeting}
             isSummarizing={isSummarizing}
             microphoneRestricted={microphoneRestricted}
+            mutedParticipantIds={mutedParticipantIds}
             speakRequestPending={speakRequestPending}
             speakRequestAt={speakRequestAt}
             pendingSpeakRequests={pendingSpeakRequests}

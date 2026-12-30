@@ -2211,7 +2211,11 @@ async function syncActionItemsToItProject(
           );
 
           const audioTracks = (liveParticipant.tracks || []).filter(
-            track => Number(track.type) === 0 && !track.muted
+            track =>
+              (Number(track.type) === 0 ||
+                String(track.type).toUpperCase() === 'AUDIO' ||
+                Number(track.source) === 2) &&
+              !track.muted
           );
 
           for (const track of audioTracks) {
@@ -2261,83 +2265,97 @@ async function syncActionItemsToItProject(
     })
   );
 
-  // Host/co-host menyetujui permintaan bicara.
-  app.post(
-    '/api/meetings/:id/participants/:participantId/approve-speak',
-    asyncRoute(async (req, res) => {
-      const access = requireMeetingManager(req, res);
-      if (!access) return;
+  async function releaseModeratorMute(req, res, { requireSpeakRequest }) {
+    const access = requireMeetingManager(req, res);
+    if (!access) return;
 
-      const targetId = req.params.participantId;
-      const target = access.meeting.participants.get(targetId);
+    const targetId = req.params.participantId;
+    const target = access.meeting.participants.get(targetId);
 
-      if (!target || target.leftAt) {
-        return res.status(404).json({
-          error: 'Peserta tidak ditemukan atau sudah meninggalkan meeting.',
-        });
-      }
+    if (!target || target.leftAt) {
+      return res.status(404).json({
+        error: 'Peserta tidak ditemukan atau sudah meninggalkan meeting.',
+      });
+    }
 
-      if (
-        access.role === 'co-host' &&
-        (
-          targetId === access.meeting.hostId ||
-          (access.meeting.coHostIds || []).includes(targetId)
-        )
-      ) {
-        return res.status(403).json({
-          error: 'Co-host hanya dapat menyetujui peserta biasa.',
-        });
-      }
+    if (
+      access.role === 'co-host' &&
+      (
+        targetId === access.meeting.hostId ||
+        (access.meeting.coHostIds || []).includes(targetId)
+      )
+    ) {
+      return res.status(403).json({
+        error: 'Co-host hanya dapat menyetujui peserta biasa.',
+      });
+    }
 
+    if (requireSpeakRequest) {
       if (!target.moderatorMuted || !target.speakRequestAt) {
         return res.status(409).json({
           error: 'Tidak ada permintaan izin bicara yang menunggu.',
         });
       }
+    } else if (!target.moderatorMuted) {
+      return res.status(409).json({
+        error: 'Peserta tidak sedang dibatasi mikrofonnya.',
+      });
+    }
 
-      // Hapus pembatasan yang tersimpan.
-      store.setModeratorMute(access.meeting.id, targetId, false);
+    // Hapus pembatasan yang tersimpan.
+    store.setModeratorMute(access.meeting.id, targetId, false);
 
-      try {
-        const participants = await roomService.listParticipants(
-          access.meeting.livekitRoom
+    try {
+      const participants = await roomService.listParticipants(
+        access.meeting.livekitRoom
+      );
+
+      const liveParticipant = participants.find(
+        person => person.identity === targetId
+      );
+
+      if (liveParticipant) {
+        const permission = liveParticipant.permission || {};
+        const sources = allowedPublishSources(access.meeting, targetId);
+
+        await roomService.updateParticipant(
+          access.meeting.livekitRoom,
+          targetId,
+          {
+            permission: {
+              canSubscribe: permission.canSubscribe ?? true,
+              canPublish: permission.canPublish ?? true,
+              canPublishData: permission.canPublishData ?? true,
+              canPublishSources: sources,
+            },
+          }
         );
-
-        const liveParticipant = participants.find(
-          person => person.identity === targetId
-        );
-
-        if (liveParticipant) {
-          const permission = liveParticipant.permission || {};
-          const sources = allowedPublishSources(access.meeting, targetId);
-
-          await roomService.updateParticipant(
-            access.meeting.livekitRoom,
-            targetId,
-            {
-              permission: {
-                canSubscribe: permission.canSubscribe ?? true,
-                canPublish: permission.canPublish ?? true,
-                canPublishData: permission.canPublishData ?? true,
-                canPublishSources: sources,
-              },
-            }
-          );
-        }
-
-        return res.json({
-          success: true,
-          microphoneRestricted: false,
-          // Persetujuan tidak menyalakan mikrofon secara otomatis.
-        });
-      } catch (error) {
-        console.error('Gagal memperbarui izin bicara:', error);
-
-        return res.status(502).json({
-          error: 'Izin bicara tersimpan, tetapi izin LiveKit gagal diperbarui.',
-        });
       }
-    })
+
+      return res.json({
+        success: true,
+        microphoneRestricted: false,
+      // Persetujuan / unmute tidak menyalakan mikrofon secara otomatis.
+      });
+    } catch (error) {
+      console.error('Gagal memperbarui izin bicara:', error);
+
+      return res.status(502).json({
+        error: 'Izin bicara tersimpan, tetapi izin LiveKit gagal diperbarui.',
+      });
+    }
+  }
+
+  // Host/co-host menyetujui permintaan bicara.
+  app.post(
+    '/api/meetings/:id/participants/:participantId/approve-speak',
+    asyncRoute(async (req, res) => releaseModeratorMute(req, res, { requireSpeakRequest: true }))
+  );
+
+  // Host/co-host membuka kembali izin mikrofon peserta yang sedang di-mute.
+  app.post(
+    '/api/meetings/:id/participants/:participantId/unmute',
+    asyncRoute(async (req, res) => releaseModeratorMute(req, res, { requireSpeakRequest: false }))
   );
 
   app.delete(

@@ -10,7 +10,7 @@ import { SpeakerNameEditor } from './SpeakerNameEditor';
 import type { SpeakerNameChange } from './SpeakerNameEditor';
 import type { KeyboardEvent } from 'react';
 import type { Participant } from 'livekit-client';
-import { ConnectionState, RoomEvent } from 'livekit-client';
+import { ConnectionState, RoomEvent, Track } from 'livekit-client';
 import type { TrackReference, TrackReferenceOrPlaceholder } from '@livekit/components-react';
 import {
   AudioLines,
@@ -24,6 +24,7 @@ import {
   MessageSquareText,
   Loader2,
   Mic,
+  MicOff,
   Paperclip,
   Send,
   Users,
@@ -41,7 +42,7 @@ import {
   X,
 } from 'lucide-react';
 import { API_BASE, apiRequest } from './api';
-import { StartAudio, useRoomContext } from '@livekit/components-react';
+import { StartAudio, useIsMuted, useRoomContext } from '@livekit/components-react';
 import { BackgroundSettingsDialog } from './BackgroundSettingsDialog';
 import { LeaveConfirmDialog } from './LeaveConfirmDialog';
 import { shouldMirrorCamera } from './backgroundEffects';
@@ -90,6 +91,7 @@ type ParticipantAction =
   | 'demote'
   | 'transfer-host'
   | 'mute'
+  | 'unmute'
   | 'remove'
   | 'approve-speak';
 
@@ -245,10 +247,22 @@ interface MeetingRoomProps {
     speakRequestAt: string;
   }>;
   speakRequestAt: string | null;
+  mutedParticipantIds?: string[];
   onManageParticipant: (
     participantId: string,
     action: ParticipantAction
   ) => Promise<void>;
+}
+
+function AttendanceMicStatus({ participant, moderatorMuted }: { participant: Participant; moderatorMuted: boolean }) {
+  const trackMuted = useIsMuted({ participant, source: Track.Source.Microphone });
+  const muted = trackMuted || moderatorMuted;
+  const label = moderatorMuted ? 'Mikrofon dimatikan host' : muted ? 'Mikrofon mati' : 'Mikrofon aktif';
+  return (
+    <span className={`attendance-mic-badge ${muted ? 'muted' : 'active'}`} title={label} aria-label={label}>
+      {muted ? <MicOff size={13} /> : <Mic size={13} />}
+    </span>
+  );
 }
 
 const groupModes = {
@@ -370,6 +384,7 @@ export function MeetingRoom({
   speakRequestAt,
   pendingSpeakRequests,
   microphoneRestricted,
+  mutedParticipantIds = [],
   onManageParticipant,
   meetingId,
   token,
@@ -1467,6 +1482,7 @@ export function MeetingRoom({
                 mirrorLocalVideo={mirrorCamera}
                 spotlightIdentity={spotlight.identity}
                 raisedHands={raisedHands}
+                mutedParticipantIds={mutedParticipantIds}
               />
             </div>
           ) : null}
@@ -1478,6 +1494,7 @@ export function MeetingRoom({
               mirrorLocalVideo={mirrorCamera}
               strip={sharing || showingSpeaker}
               raisedHands={raisedHands}
+              mutedParticipantIds={mutedParticipantIds}
             />
           )}
 
@@ -2066,6 +2083,7 @@ export function MeetingRoom({
             const isSelf = participant.identity === employeeId;
             const isHost = participant.identity === meetingHostId;
             const isCoHost = meetingCoHostIds.includes(participant.identity);
+            const isModeratorMuted = mutedParticipantIds.includes(participant.identity);
             const hasRaisedHand = Boolean(raisedHands[participant.identity]);
             const canManage =
               !isSelf &&
@@ -2102,6 +2120,7 @@ export function MeetingRoom({
                   </strong>
                   {!participant.identity.startsWith('GUEST-') && <small title={participant.identity}>{participant.identity}</small>}
                 </div>
+                <AttendanceMicStatus participant={participant} moderatorMuted={isModeratorMuted} />
                 {canManage || canKick ? (
                   <div className="attendance-more-wrap">
                     <button
@@ -2152,26 +2171,16 @@ export function MeetingRoom({
                           <button
                             type="button"
                             role="menuitem"
-                            disabled={busy || !connected}
-                            onClick={() => {
-                              setOpenParticipantMenuId(null);
-                              void handleParticipantAction(participant.identity, 'mute');
-                            }}
-                          >
-                            Mute
-                          </button>
-                        )}
-                        {canManage && actionableSpeakRequests.some(request => request.identity === participant.identity) && (
-                          <button
-                            type="button"
-                            role="menuitem"
                             disabled={busy || !connected || approvingSpeakId !== null}
                             onClick={() => {
                               setOpenParticipantMenuId(null);
-                              void handleParticipantAction(participant.identity, 'approve-speak');
+                              void handleParticipantAction(
+                                participant.identity,
+                                isModeratorMuted ? 'unmute' : 'mute'
+                              );
                             }}
                           >
-                            Izinkan Bicara
+                            {isModeratorMuted ? 'Unmute' : 'Mute'}
                           </button>
                         )}
                         {canKick && (
